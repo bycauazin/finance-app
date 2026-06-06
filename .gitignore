@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+.pytest_cache/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+dist/
+.DS_Store
+
+# Docker
+*.log
+
+# VS Code
+.vscode/settings.json
+.vscode/*.code-workspace
+
+# Alembic
+alembic/versions/*.py
+!alembic/versions/.gitkeep
