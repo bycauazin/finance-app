@@ -17,8 +17,8 @@ docker-compose up --build
 ## Fases de desenvolvimento
 
 - [x] Fase 1 — Ambiente, Git, GitHub
-- [ ] Fase 2 — Banco PostgreSQL
-- [ ] Fase 3 — FastAPI base
+- [x] Fase 2 — Banco PostgreSQL
+- [x] Fase 3 — FastAPI base
 - [ ] Fase 4 — Autenticação JWT
 - [ ] Fase 5 — Categorias
 - [ ] Fase 6 — Receitas
