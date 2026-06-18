@@ -19,8 +19,8 @@ docker-compose up --build
 - [x] Fase 1 — Ambiente, Git, GitHub
 - [x] Fase 2 — Banco PostgreSQL
 - [x] Fase 3 — FastAPI base
-- [ ] Fase 4 — Autenticação JWT
-- [ ] Fase 5 — Categorias
+- [x] Fase 4 — Autenticação JWT
+- [x] Fase 5 — Categorias
 - [ ] Fase 6 — Receitas
 - [ ] Fase 7 — Despesas
 - [ ] Fase 8 — Cartões
