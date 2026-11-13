@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAuth } from "@/auth/AuthProvider";
 import { useNavigate } from "react-router";
 import { PageHeader } from "@/components/ui/Layout";
 import { ErrorState, Skeleton } from "@/components/ui/States";
@@ -16,9 +17,13 @@ const SERIES = [
 ];
 const SERIES_VARS = "[--s1:#2a78d6] [--s2:#eb6834] [--s3:#1baf7a] [--s4:#eda100] dark:[--s1:#3987e5] dark:[--s2:#d95926] dark:[--s3:#199e70] dark:[--s4:#c98500]";
 
+/**
+ * Reports start when the user started using the app (no guessing about the
+ * past): "Desde o início" goes from that month to 5 months ahead;
+ * "Próximos 12" from this month on.
+ */
 const RANGES = [
-  { key: "around", label: "6 antes e 6 depois", from: -6, to: 5 },
-  { key: "past", label: "Últimos 12", from: -11, to: 0 },
+  { key: "start", label: "Desde o início", to: 5 },
   { key: "future", label: "Próximos 12", from: 0, to: 11 },
 ];
 
@@ -170,10 +175,15 @@ function Tile({ label, value, hint, tone }) {
 
 export function ReportsPage() {
   const navigate = useNavigate();
-  const [rangeKey, setRangeKey] = useState("around");
+  const { user } = useAuth();
+  const [rangeKey, setRangeKey] = useState("start");
   const range = RANGES.find((r) => r.key === rangeKey);
   const now = currentMonth();
-  const { data: rows, error, loading, reload } = useApi("/months", { from: shiftMonth(now, range.from), to: shiftMonth(now, range.to) });
+  const start = user?.startMonth && user.startMonth <= now ? user.startMonth : now;
+  const from = range.key === "start" ? start : shiftMonth(now, range.from);
+  // never before the app start, at most 24 months
+  const to = range.key === "start" ? (shiftMonth(now, range.to) < shiftMonth(start, 23) ? shiftMonth(now, range.to) : shiftMonth(start, 23)) : shiftMonth(now, range.to);
+  const { data: rows, error, loading, reload } = useApi("/months", { from: from < start ? start : from, to });
 
   // Months before the app was used have nothing planned: leave them out of the average.
   const hasData = (r) => r.summary.salary.plannedCents > 0 || r.summary.expenses.plannedCents > 0;
@@ -189,7 +199,7 @@ export function ReportsPage() {
       <PageHeader
         eyebrow="Relatórios"
         title="Meses lado a lado"
-        description="O que já passou e a previsão dos próximos meses, com as contas fixas, as faturas e as parcelas que já estão programadas."
+        description="Desde que você começou a usar o app, e a previsão dos próximos meses com as contas fixas, faturas e parcelas já programadas."
         actions={
           <div role="radiogroup" aria-label="Período" className="flex rounded-[10px] bg-sunk p-1">
             {RANGES.map((r) => (
