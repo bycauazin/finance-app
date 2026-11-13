@@ -34,6 +34,7 @@ const router = createBrowserRouter([
               { path: "cartoes", lazy: page(() => import("@/features/cards/CardsPage"), "CardsPage") },
               { path: "emprestimos", lazy: page(() => import("@/features/loans/LoansPage"), "LoansPage") },
               { path: "contas", lazy: page(() => import("@/features/accounts/AccountsPage"), "ManageAccountsPage") },
+              { path: "metas", lazy: page(() => import("@/features/settings/BudgetSettings"), "BudgetSettings") },
               { path: "perfil", lazy: page(() => import("@/features/settings/ProfileSettings"), "ProfileSettings") },
               { path: "categorias", lazy: page(() => import("@/features/categories/CategoriesSettings"), "CategoriesSettings") },
             ],
