@@ -52,6 +52,7 @@ model User {
   loans        Loan[]
   debts        Debt[]
   debtPayments DebtPayment[]
+  prepayments  InstallmentPrepayment[]
   auditLogs    AuditLog[]
 
   @@map("users")
@@ -282,13 +283,15 @@ model MonthItem {
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  recurring   RecurringItem?    @relation(fields: [recurringItemId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
-  card        CreditCard?       @relation(fields: [cardId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
-  loan        Loan?             @relation(fields: [loanId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recurring   RecurringItem?         @relation(fields: [recurringItemId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  card        CreditCard?            @relation(fields: [cardId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  loan        Loan?                  @relation(fields: [loanId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
   /// Set when this line is a payment of a debt to a person.
   debtPayment DebtPayment?
-  account     FinancialAccount? @relation(fields: [accountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  /// Set when this line is the payment of loan installments paid ahead of time.
+  prepayment  InstallmentPrepayment?
+  account     FinancialAccount?      @relation(fields: [accountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
   entry       AccountEntry?
 
   @@unique([id, userId])
@@ -385,8 +388,9 @@ model CardPurchase {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  card CreditCard @relation(fields: [cardId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  user        User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card        CreditCard              @relation(fields: [cardId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  prepayments InstallmentPrepayment[]
 
   @@unique([id, userId])
   @@index([userId, cardId, firstMonth])
@@ -415,11 +419,46 @@ model Loan {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   installments MonthItem[]
+  prepayments  InstallmentPrepayment[]
 
   @@unique([id, userId])
   @@map("loans")
+}
+
+/// Installments paid ahead of time — always the last ones still open — usually
+/// with a discount. Card purchase: the amount paid is charged in the invoice of
+/// `invoiceMonth`. Loan: it is an expense line of that month (`monthItemId`).
+model InstallmentPrepayment {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  purchaseId    String?   @map("purchase_id") @db.Uuid
+  loanId        String?   @map("loan_id") @db.Uuid
+  /// Installment numbers covered, inclusive.
+  fromNumber    Int       @map("from_number")
+  toNumber      Int       @map("to_number")
+  /// The covered installments at their normal value.
+  originalCents Int       @map("original_cents")
+  /// What was actually paid (the discount is the difference).
+  paidCents     Int       @map("paid_cents")
+  date          DateTime  @db.Date
+  /// Card: invoice (due month) where the amount paid is charged.
+  invoiceMonth  DateTime? @map("invoice_month") @db.Date
+  /// Loan: expense line of the month it was paid.
+  monthItemId   String?   @unique @map("month_item_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purchase  CardPurchase? @relation(fields: [purchaseId, userId], references: [id, userId], onDelete: Cascade, onUpdate: NoAction)
+  loan      Loan?         @relation(fields: [loanId, userId], references: [id, userId], onDelete: Cascade, onUpdate: NoAction)
+  monthItem MonthItem?    @relation(fields: [monthItemId, userId], references: [id, userId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([id, userId])
+  @@unique([monthItemId, userId])
+  @@index([userId, purchaseId])
+  @@index([userId, loanId])
+  @@map("installment_prepayments")
 }
 
 /// Money owed to a person (friend, family…) with no due date: paid when possible.
