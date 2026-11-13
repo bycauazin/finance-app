@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { summarizeMonth } from "../../src/utils/monthSummary.js";
+
+const item = (kind, amount, status = "PENDING", dueDate = null) => ({ kind, amountCents: amount * 100, status, dueDate });
+
+// The user's November spreadsheet.
+const november = [
+  item("EXPENSE", 1564, "PAID"), // Fatura Nu
+  item("EXPENSE", 1311, "PAID"), // Fatura Itaú
+  item("EXPENSE", 225, "PAID"), // Comida (mãe)
+  item("EXPENSE", 140, "PAID"), // Fatura Mercado Livre
+  item("EXPENSE", 181), // Gastos do mês passado (cartão)
+  item("EXPENSE", 200), // Psicólogo
+  item("EXPENSE", 170), // Faculdade
+  item("EXPENSE", 120), // Cortar cabelo
+  item("EXPENSE", 30), // Celular
+  item("EXPENSE", 10), // Spotify
+  item("EXPENSE", 90), // Aula de inglês
+  item("EXPENSE", 110, "PENDING", "2026-11-10"), // Internet
+  item("SALARY", 1931, "PAID"),
+];
+
+describe("summarizeMonth", () => {
+  it("reproduces the spreadsheet: bills 4151, salary 1931, result −2220", () => {
+    const s = summarizeMonth(november, "2026-11-11");
+    expect(s.expenses.plannedCents).toBe(415_100);
+    expect(s.salary.plannedCents).toBe(193_100);
+    expect(s.resultCents).toBe(-222_000);
+  });
+
+  it("tracks what is paid and what is left", () => {
+    const s = summarizeMonth(november, "2026-11-11");
+    expect(s.expenses.paidCents).toBe(324_000);
+    expect(s.expenses.remainingCents).toBe(91_100);
+    expect(s.expenses.paidCount).toBe(4);
+    expect(s.expenses.count).toBe(12);
+    expect(s.overdueCount).toBe(1); // Internet, due on the 10th
+  });
+
+  it("never counts extra income in the salary result", () => {
+    const s = summarizeMonth([...november, item("EXTRA_INCOME", 300, "PAID")], "2026-11-11");
+    expect(s.resultCents).toBe(-222_000);
+    expect(s.extras.receivedCents).toBe(30_000);
+  });
+
+  it("ignores skipped items and pending salary is still planned", () => {
+    const s = summarizeMonth(
+      [item("SALARY", 1931), item("EXPENSE", 100), item("EXPENSE", 50, "SKIPPED")],
+      "2026-11-01",
+    );
+    expect(s.expenses.plannedCents).toBe(10_000);
+    expect(s.salary.plannedCents).toBe(193_100);
+    expect(s.salary.receivedCents).toBe(0);
+  });
+
+  it("flags bills due in the next 3 days", () => {
+    const s = summarizeMonth([item("EXPENSE", 10, "PENDING", "2026-11-13"), item("EXPENSE", 10, "PENDING", "2026-11-20")], "2026-11-11");
+    expect(s.dueSoonCount).toBe(1);
+  });
+});
