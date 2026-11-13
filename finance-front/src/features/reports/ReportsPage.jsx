@@ -284,7 +284,7 @@ export function ReportsPage() {
                         <td className="num px-3 py-2.5 text-right font-[600]">{formatBRL(s.expenses.plannedCents)}</td>
                         <td className={cn("num px-3 py-2.5 text-right font-[600]", s.resultCents < 0 ? "text-late" : "text-paid")}>{formatBRL(s.resultCents)}</td>
                         <td className={cn("num px-3 py-2.5 text-right", s.extras.receivedCents ? "text-paid" : "text-faint")}>{formatBRL(s.extras.receivedCents)}</td>
-                        <td className={cn("num px-4 py-2.5 text-right", !s.loansReceived?.receivedCents && "text-faint")}>{formatBRL(s.loansReceived?.receivedCents ?? 0)}</td>
+                        <td className={cn("num px-4 py-2.5 text-right", s.loansReceived?.receivedCents ? "text-paid" : "text-faint")}>{formatBRL(s.loansReceived?.receivedCents ?? 0)}</td>
                       </tr>
                     );
                   })}

@@ -208,7 +208,13 @@ export function LoanFormDialog({ open, onClose, onSaved, loan }) {
                   </Field>
                 )}
                 <p className="text-[12.5px] text-muted sm:col-span-2">
-                  Entra no saldo e aparece no mês como empréstimo recebido. Não conta como renda.
+                  {v.principalCents > 0 ? (
+                    <>
+                      <strong className="num font-[600] text-paid">+{formatBRL(v.principalCents, { reveal: true })}</strong> entra no saldo nessa data e aparece no mês como entrada (empréstimo recebido).
+                    </>
+                  ) : (
+                    "Preencha “Valor que você recebeu” acima: esse valor entra no saldo nessa data."
+                  )}
                 </p>
               </div>
             )}

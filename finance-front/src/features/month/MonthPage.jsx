@@ -419,7 +419,7 @@ export function MonthPage() {
               <TotalLine label="Salário" cents={s.salary.plannedCents} />
               <TotalLine label={s.resultCents < 0 ? "Falta" : "Sobra"} cents={s.resultCents} strong tone={s.resultCents < 0 ? "late" : "paid"} />
               {s.extras.receivedCents > 0 && <TotalLine label="Extras recebidos" cents={s.extras.receivedCents} tone="paid" />}
-              {s.loansReceived?.receivedCents > 0 && <TotalLine label="Empréstimos recebidos" cents={s.loansReceived.receivedCents} />}
+              {s.loansReceived?.receivedCents > 0 && <TotalLine label="Empréstimos recebidos" cents={s.loansReceived.receivedCents} tone="paid" />}
             </div>
           </div>
         )}
