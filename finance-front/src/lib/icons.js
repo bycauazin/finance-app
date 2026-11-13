@@ -48,6 +48,7 @@ import {
   Tag,
   TrendingUp,
   Tv,
+  UserRound,
   Utensils,
   Wallet,
   Wifi,
@@ -121,6 +122,7 @@ export const ICONS = {
   "rotate-ccw": RotateCcw,
   "plus-circle": PlusCircle,
   tag: Tag,
+  "user-round": UserRound,
   "circle-ellipsis": CircleEllipsis,
 };
 
@@ -144,7 +146,7 @@ export const ICON_GROUPS = [
   { key: "fun", label: "Lazer", color: "#d16fa8", icons: ["music", "film", "tv", "gamepad-2", "party-popper", "repeat"] },
   { key: "transport", label: "Transporte", color: "#4fb3c8", icons: ["car", "fuel", "bus", "plane"] },
   { key: "shopping", label: "Compras", color: "#d16570", icons: ["shopping-bag", "shirt", "gift"] },
-  { key: "other", label: "Outros", color: "#8a93a6", icons: ["baby", "paw-print", "shield-check", "wrench", "rotate-ccw", "plus-circle", "tag", "circle-ellipsis"] },
+  { key: "other", label: "Outros", color: "#8a93a6", icons: ["baby", "paw-print", "shield-check", "wrench", "rotate-ccw", "plus-circle", "tag", "user-round", "circle-ellipsis"] },
 ];
 
 /** Color of the theme an icon belongs to ("wifi" → amber, "pill" → teal). */

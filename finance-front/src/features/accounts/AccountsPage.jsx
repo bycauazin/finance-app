@@ -16,6 +16,7 @@ import { ItemChip } from "@/components/ui/ItemIcon";
 import { formatBRL } from "@/lib/money";
 import { currentMonth, monthShort } from "@/lib/months";
 import { useApi } from "@/lib/use-api";
+import { DebtsSection } from "@/features/debts/DebtsSection";
 import { AccountFormDialog } from "./AccountFormDialog";
 import { GROUPS, accountTypeLabel } from "./account-types";
 import { AdjustDialog, BenefitCreditDialog, EntriesDialog, TransferDialog } from "./MoneyMoveDialogs";
@@ -278,6 +279,8 @@ export function AccountsPage({ manage = false }) {
               );
             })}
           </section>
+
+          {!manage && <DebtsSection accounts={accounts} onChanged={reload} />}
         </>
       )}
 
