@@ -1,0 +1,333 @@
+import CardPurchaseDao from "../daos/CardPurchaseDao.js";
+import CreditCardDao from "../daos/CreditCardDao.js";
+import MonthItemDao from "../daos/MonthItemDao.js";
+import { withTransaction } from "../database/transaction.js";
+import { ConflictError, NotFoundError, ValidationError, isUniqueViolation } from "../shared/errors.js";
+import { installmentIn, installmentSchedule, invoiceMonthFor, lastInstallmentMonth } from "../utils/cardUtils.js";
+import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, dbToCivilDate, dbToYearMonth, dueDateIn, yearMonthToDb } from "../utils/dateUtils.js";
+import { formatMonthShort } from "../utils/monthLabel.js";
+import AuditService from "./AuditService.js";
+
+const UPCOMING_MONTHS = 6;
+const duplicateName = () => new ConflictError("Já existe um cartão com esse nome.", { name: "Já existe um cartão com esse nome." });
+
+/**
+ * Credit cards. Each card has one invoice line per month in the sheet
+ * (source CARD_INVOICE): amount = installments of that month + "other
+ * spending" typed by the user (extraCents). Paid invoices are frozen; pending
+ * ones are recalculated whenever purchases change.
+ */
+class CardService {
+  /** Purchase in the shape used by the pure card utils (firstMonth as "YYYY-MM"). */
+  plain(purchase) {
+    return {
+      id: purchase.id,
+      description: purchase.description,
+      icon: purchase.icon,
+      color: purchase.color,
+      totalCents: purchase.totalCents,
+      installmentCount: purchase.installmentCount,
+      firstMonth: dbToYearMonth(purchase.firstMonth),
+    };
+  }
+
+  /** Installments charged in invoice `ym`: [{ purchaseId, description, number, count, amountCents }]. */
+  breakdown(purchases, ym) {
+    const rows = [];
+    for (const p of purchases.map((x) => (x.firstMonth instanceof Date ? this.plain(x) : x))) {
+      const inst = installmentIn(p, ym);
+      if (inst) rows.push({ purchaseId: p.id, description: p.description, icon: p.icon, color: p.color, number: inst.number, count: p.installmentCount, amountCents: inst.amountCents });
+    }
+    return rows.sort((a, b) => b.amountCents - a.amountCents);
+  }
+
+  installmentsTotal(purchases, ym) {
+    return this.breakdown(purchases, ym).reduce((t, r) => t + r.amountCents, 0);
+  }
+
+  /** Values of the invoice line of `card` in month `ym`. */
+  invoiceValues(card, purchases, ym, extraCents = 0) {
+    return {
+      kind: "EXPENSE",
+      name: card.name,
+      icon: card.icon,
+      color: card.color,
+      amountCents: this.installmentsTotal(purchases, ym) + extraCents,
+      dueDate: civilDateToDb(dueDateIn(ym, card.dueDay)),
+    };
+  }
+
+  /** Rows to insert for the invoices of month `ym` (MonthService.materialize). */
+  async invoiceRows(userId, ym, options = {}) {
+    const month = yearMonthToDb(ym);
+    const cards = await CreditCardDao.findActiveInMonth(userId, month, options);
+    if (cards.length === 0) return [];
+    const purchases = await CardPurchaseDao.listStartedBy(userId, cards.map((c) => c.id), month, options);
+    return cards.map((card) => ({
+      userId,
+      month,
+      source: "CARD_INVOICE",
+      cardId: card.id,
+      ...this.invoiceValues(card, purchases.filter((p) => p.cardId === card.id), ym),
+    }));
+  }
+
+  /** Re-applies card data and installments to its pending invoices. */
+  async refreshInvoices(userId, cardId, options = {}) {
+    const card = await CreditCardDao.findOwned(userId, cardId, options);
+    const purchases = await CardPurchaseDao.listByCard(userId, cardId, options);
+    const lines = await MonthItemDao.listByCard(userId, cardId, { status: "PENDING" }, options);
+    for (const line of lines) {
+      await MonthItemDao.updateById(line.id, this.invoiceValues(card, purchases, dbToYearMonth(line.month), line.extraCents), options);
+    }
+  }
+
+  /** Status of each invoice month of a card: Map("YYYY-MM" → line). */
+  linesByMonth(lines) {
+    return new Map(lines.map((l) => [dbToYearMonth(l.month), l]));
+  }
+
+  /** Installment status: before the card was added to the app counts as paid. */
+  installmentStatus(card, lines, ym) {
+    if (ym < dbToYearMonth(card.startMonth)) return "PAID";
+    return lines.get(ym)?.status ?? "PENDING";
+  }
+
+  purchaseDto(card, purchase, lines) {
+    const plain = this.plain(purchase);
+    const installments = installmentSchedule(plain).map((i) => ({ ...i, status: this.installmentStatus(card, lines, i.month) }));
+    const paid = installments.filter((i) => i.status === "PAID");
+    const lockedByApp = installments.some((i) => i.status === "PAID" && i.month >= dbToYearMonth(card.startMonth));
+    return {
+      ...plain,
+      cardId: purchase.cardId,
+      purchaseDate: dbToCivilDate(purchase.purchaseDate),
+      lastMonth: lastInstallmentMonth(plain),
+      notes: purchase.notes,
+      installments,
+      paidCount: paid.length,
+      remainingCents: installments.filter((i) => i.status !== "PAID").reduce((t, i) => t + i.amountCents, 0),
+      isFinished: paid.length === installments.length,
+      /** Has installments in invoices paid in the app: only name, icon and notes can change. */
+      isLocked: lockedByApp,
+    };
+  }
+
+  cardDto(card, purchases, lines, today = currentYearMonth()) {
+    const byMonth = this.linesByMonth(lines);
+    const purchaseDtos = purchases.map((p) => this.purchaseDto(card, p, byMonth));
+    const startMonth = dbToYearMonth(card.startMonth);
+    const firstShown = today < startMonth ? startMonth : today;
+    const upcoming = Array.from({ length: UPCOMING_MONTHS }, (_, i) => {
+      const ym = addMonthsToYearMonth(firstShown, i);
+      const line = byMonth.get(ym);
+      const amountCents = line && line.status === "PAID" ? line.amountCents : this.installmentsTotal(purchases, ym) + (line?.extraCents ?? 0);
+      return { month: ym, amountCents, status: line?.status ?? "PENDING", monthItemId: line?.id ?? null };
+    });
+    const unpaidInstallments = purchaseDtos.reduce((t, p) => t + p.remainingCents, 0);
+    const pendingExtras = lines.filter((l) => l.status === "PENDING" && dbToYearMonth(l.month) >= today).reduce((t, l) => t + l.extraCents, 0);
+    return {
+      id: card.id,
+      name: card.name,
+      icon: card.icon,
+      color: card.color,
+      closingDay: card.closingDay,
+      dueDay: card.dueDay,
+      limitCents: card.limitCents,
+      startMonth,
+      isActive: card.isActive,
+      /** Credit in use: installments not yet paid + other spending on open invoices. */
+      usedCents: unpaidInstallments + pendingExtras,
+      upcoming,
+      activePurchaseCount: purchaseDtos.filter((p) => !p.isFinished).length,
+      purchases: purchaseDtos,
+    };
+  }
+
+  async findCardOrThrow(userId, id, options) {
+    const card = await CreditCardDao.findOwned(userId, id, options);
+    if (!card) throw new NotFoundError("Cartão não encontrado.");
+    return card;
+  }
+
+  async list(userId, filters) {
+    const cards = await CreditCardDao.list(userId, filters);
+    if (cards.length === 0) return [];
+    const ids = cards.map((c) => c.id);
+    const [purchases, lines] = await Promise.all([CardPurchaseDao.listByCards(userId, ids), MonthItemDao.listByCards(userId, ids)]);
+    const today = currentYearMonth();
+    return cards.map((card) =>
+      this.cardDto(
+        card,
+        purchases.filter((p) => p.cardId === card.id),
+        lines.filter((l) => l.cardId === card.id),
+        today,
+      ),
+    );
+  }
+
+  async get(userId, id, options = {}) {
+    const card = await this.findCardOrThrow(userId, id, options);
+    const [purchases, lines] = await Promise.all([CardPurchaseDao.listByCard(userId, id, options), MonthItemDao.listByCard(userId, id, {}, options)]);
+    return this.cardDto(card, purchases, lines);
+  }
+
+  async create(userId, input) {
+    try {
+      const card = await CreditCardDao.create(userId, {
+        name: input.name,
+        icon: input.icon,
+        color: input.color,
+        closingDay: input.closingDay,
+        dueDay: input.dueDay,
+        limitCents: input.limitCents ?? null,
+        startMonth: yearMonthToDb(input.startMonth ?? currentYearMonth()),
+      });
+      return this.cardDto(card, [], []);
+    } catch (error) {
+      if (isUniqueViolation(error)) throw duplicateName();
+      throw error;
+    }
+  }
+
+  /**
+   * Edits a card. Deactivating removes its open invoices from this month on
+   * (paid ones stay as history). Moving the start month later removes open
+   * invoices before it.
+   */
+  async update(userId, id, input) {
+    try {
+      return await withTransaction(async (tx) => {
+        const before = await this.findCardOrThrow(userId, id, { tx });
+        const data = { ...input };
+        if ("limitCents" in input) data.limitCents = input.limitCents ?? null;
+        if (input.startMonth) {
+          data.startMonth = yearMonthToDb(input.startMonth);
+          const paidBefore = (await MonthItemDao.listByCard(userId, id, { status: "PAID" }, { tx })).find((l) => dbToYearMonth(l.month) < input.startMonth);
+          if (paidBefore) {
+            throw new ValidationError("Já existe fatura paga antes desse mês.", { startMonth: `A fatura de ${formatMonthShort(dbToYearMonth(paidBefore.month))} já está paga.` });
+          }
+          await MonthItemDao.deleteManyOwned(userId, { cardId: id, status: { not: "PAID" }, month: { lt: data.startMonth } }, { tx });
+        }
+        await CreditCardDao.updateOwned(userId, id, data, { tx });
+        if (before.isActive && input.isActive === false) {
+          await MonthItemDao.deleteManyOwned(userId, { cardId: id, status: { not: "PAID" }, month: { gte: yearMonthToDb(currentYearMonth()) } }, { tx });
+        }
+        await this.refreshInvoices(userId, id, { tx });
+        return this.get(userId, id, { tx });
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw duplicateName();
+      throw error;
+    }
+  }
+
+  /** A card with paid invoices keeps its history: deactivate it instead. */
+  async remove(userId, id) {
+    await withTransaction(async (tx) => {
+      const card = await this.findCardOrThrow(userId, id, { tx });
+      const paid = await MonthItemDao.listByCard(userId, id, { status: "PAID" }, { tx });
+      if (paid.length > 0) throw new ConflictError("Este cartão tem faturas pagas e não pode ser excluído. Desative-o.");
+      await MonthItemDao.deleteByCard(userId, id, { tx });
+      await CardPurchaseDao.deleteByCard(userId, id, { tx });
+      await CreditCardDao.deleteOwned(userId, id, { tx });
+      await AuditService.record({ userId, action: "card.deleted", entityType: "credit_card", entityId: id, metadata: { name: card.name } }, { tx });
+    });
+  }
+
+  // ───────────── Purchases ─────────────
+
+  async findPurchaseOrThrow(userId, id, options) {
+    const purchase = await CardPurchaseDao.findOwned(userId, id, options);
+    if (!purchase) throw new NotFoundError("Compra não encontrada.");
+    return purchase;
+  }
+
+  /** Refuses schedules that would change an invoice already paid in the app. */
+  async assertInvoicesOpen(userId, card, schedule, options) {
+    const start = dbToYearMonth(card.startMonth);
+    const paid = new Set((await MonthItemDao.listByCard(userId, card.id, { status: "PAID" }, options)).map((l) => dbToYearMonth(l.month)));
+    const hit = schedule.find((i) => i.month >= start && paid.has(i.month));
+    if (hit) {
+      throw new ConflictError(`A fatura de ${formatMonthShort(hit.month)} deste cartão já está paga. Desfaça o pagamento dela ou lance a compra em uma fatura seguinte.`, {
+        firstMonth: "Fatura já paga.",
+      });
+    }
+  }
+
+  purchaseValues(card, input) {
+    const firstMonth = input.firstMonth ?? invoiceMonthFor(input.purchaseDate, card.closingDay, card.dueDay);
+    return {
+      description: input.description,
+      totalCents: input.totalCents,
+      installmentCount: input.installmentCount,
+      purchaseDate: civilDateToDb(input.purchaseDate),
+      firstMonth: yearMonthToDb(firstMonth),
+      icon: input.icon,
+      color: input.color,
+      notes: input.notes ?? null,
+    };
+  }
+
+  async createPurchase(userId, cardId, input) {
+    return withTransaction(async (tx) => {
+      const card = await this.findCardOrThrow(userId, cardId, { tx });
+      const data = this.purchaseValues(card, input);
+      await this.assertInvoicesOpen(userId, card, installmentSchedule({ ...data, firstMonth: dbToYearMonth(data.firstMonth) }), { tx });
+      const purchase = await CardPurchaseDao.create(userId, { ...data, cardId }, { tx });
+      await this.refreshInvoices(userId, cardId, { tx });
+      const lines = this.linesByMonth(await MonthItemDao.listByCard(userId, cardId, {}, { tx }));
+      return this.purchaseDto(card, purchase, lines);
+    });
+  }
+
+  /** Purchases with installments in paid invoices only accept cosmetic changes. */
+  async updatePurchase(userId, id, input) {
+    return withTransaction(async (tx) => {
+      const purchase = await this.findPurchaseOrThrow(userId, id, { tx });
+      const card = await this.findCardOrThrow(userId, purchase.cardId, { tx });
+      const lines = this.linesByMonth(await MonthItemDao.listByCard(userId, card.id, {}, { tx }));
+      const current = this.purchaseDto(card, purchase, lines);
+
+      const money = ["totalCents", "installmentCount", "purchaseDate", "firstMonth"].some((k) => k in input);
+      const data = {};
+      for (const k of ["description", "icon", "color"]) if (k in input) data[k] = input[k];
+      if ("notes" in input) data.notes = input.notes ?? null;
+      if (money) {
+        if (current.isLocked) {
+          throw new ConflictError("Esta compra já tem parcelas em faturas pagas. Só dá para mudar nome, ícone e observações.");
+        }
+        const merged = {
+          totalCents: input.totalCents ?? purchase.totalCents,
+          installmentCount: input.installmentCount ?? purchase.installmentCount,
+          purchaseDate: input.purchaseDate ?? dbToCivilDate(purchase.purchaseDate),
+          firstMonth: input.firstMonth ?? (input.purchaseDate ? undefined : dbToYearMonth(purchase.firstMonth)),
+        };
+        if (merged.totalCents < merged.installmentCount) {
+          throw new ValidationError("Valor menor que o número de parcelas.", { totalCents: "Cada parcela precisa ter pelo menos 1 centavo." });
+        }
+        const values = this.purchaseValues(card, { ...purchase, ...merged, notes: purchase.notes });
+        await this.assertInvoicesOpen(userId, card, installmentSchedule({ ...values, firstMonth: dbToYearMonth(values.firstMonth) }), { tx });
+        Object.assign(data, { totalCents: values.totalCents, installmentCount: values.installmentCount, purchaseDate: values.purchaseDate, firstMonth: values.firstMonth });
+      }
+      const updated = await CardPurchaseDao.updateOwned(userId, id, data, { tx });
+      if (money) await this.refreshInvoices(userId, card.id, { tx });
+      return this.purchaseDto(card, updated, lines);
+    });
+  }
+
+  async removePurchase(userId, id) {
+    await withTransaction(async (tx) => {
+      const purchase = await this.findPurchaseOrThrow(userId, id, { tx });
+      const card = await this.findCardOrThrow(userId, purchase.cardId, { tx });
+      const lines = this.linesByMonth(await MonthItemDao.listByCard(userId, card.id, {}, { tx }));
+      if (this.purchaseDto(card, purchase, lines).isLocked) {
+        throw new ConflictError("Esta compra já tem parcelas em faturas pagas e não pode ser excluída.");
+      }
+      await CardPurchaseDao.deleteOwned(userId, id, { tx });
+      await this.refreshInvoices(userId, card.id, { tx });
+    });
+  }
+}
+
+export default new CardService();

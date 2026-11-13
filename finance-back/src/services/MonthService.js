@@ -1,0 +1,267 @@
+import CardPurchaseDao from "../daos/CardPurchaseDao.js";
+import LoanDao from "../daos/LoanDao.js";
+import MonthItemDao from "../daos/MonthItemDao.js";
+import RecurringItemDao from "../daos/RecurringItemDao.js";
+import { withTransaction } from "../database/transaction.js";
+import { MAX_REPORT_MONTHS } from "../shared/constants.js";
+import { ConflictError, NotFoundError, ValidationError } from "../shared/errors.js";
+import { civilDateToDb, currentYearMonth, dbToCivilDate, dbToYearMonth, monthRange, todayIn, yearMonthToDb } from "../utils/dateUtils.js";
+import { formatBRL } from "../utils/moneyUtils.js";
+import { summarizeMonth } from "../utils/monthSummary.js";
+import AccountService from "./AccountService.js";
+import AuditService from "./AuditService.js";
+import CardService from "./CardService.js";
+import LedgerService from "./LedgerService.js";
+import LoanService from "./LoanService.js";
+import RecurringService from "./RecurringService.js";
+
+/** Bills by due day (no day last), then name — a stable checklist order. */
+function sortItems(a, b) {
+  if (a.dueDate !== b.dueDate) {
+    if (!a.dueDate) return 1;
+    if (!b.dueDate) return -1;
+    return a.dueDate < b.dueDate ? -1 : 1;
+  }
+  return a.name.localeCompare(b.name, "pt-BR");
+}
+
+const timingOf = (ym, current) => (ym < current ? "past" : ym > current ? "future" : "current");
+
+/** The monthly sheet: what to pay and receive, and whether it already was. */
+class MonthService {
+  toItemDto(item) {
+    return {
+      id: item.id,
+      month: dbToYearMonth(item.month),
+      kind: item.kind,
+      source: item.source,
+      recurringItemId: item.recurringItemId,
+      cardId: item.cardId,
+      loanId: item.loanId,
+      installmentNumber: item.installmentNumber,
+      extraCents: item.extraCents,
+      name: item.name,
+      icon: item.icon,
+      color: item.color,
+      amountCents: item.amountCents,
+      dueDate: item.dueDate ? dbToCivilDate(item.dueDate) : null,
+      status: item.status,
+      paidAt: item.paidAt ? dbToCivilDate(item.paidAt) : null,
+      accountId: item.accountId,
+      isOverridden: item.isOverridden,
+      notes: item.notes,
+    };
+  }
+
+  /**
+   * Fills month `ym` with the lines of fixed bills/salary, card invoices and
+   * loan installments. Idempotent: unique keys (rule|card|loan, month) +
+   * skipDuplicates mean it never duplicates, even when called concurrently.
+   * No cron needed — a month fills when viewed.
+   */
+  async materialize(userId, ym, options = {}) {
+    const month = yearMonthToDb(ym);
+    const rules = await RecurringItemDao.findActiveInMonth(userId, month, options);
+    const rows = [
+      ...rules.map((rule) => ({ userId, month, source: "RECURRING", recurringItemId: rule.id, ...RecurringService.occurrenceValues(rule, ym) })),
+      ...(await CardService.invoiceRows(userId, ym, options)),
+      ...(await LoanService.installmentRows(userId, ym, options)),
+    ];
+    if (rows.length === 0) return 0;
+    const { count } = await MonthItemDao.createOccurrences(rows, options);
+    return count;
+  }
+
+  /**
+   * Adds details to lines: the installments inside each card invoice and the
+   * "n of N" of loan installments.
+   */
+  async enrich(userId, items) {
+    const cardItems = items.filter((i) => i.cardId);
+    const loanIds = [...new Set(items.filter((i) => i.loanId).map((i) => i.loanId))];
+    const [purchases, loans] = await Promise.all([
+      cardItems.length ? CardPurchaseDao.listByCards(userId, [...new Set(cardItems.map((i) => i.cardId))]) : [],
+      loanIds.length ? LoanDao.findAllOwned(userId, { where: { id: { in: loanIds } }, select: { id: true, installmentCount: true } }) : [],
+    ]);
+    const countByLoan = new Map(loans.map((l) => [l.id, l.installmentCount]));
+    return items.map((item) => {
+      if (item.cardId) {
+        const breakdown = CardService.breakdown(purchases.filter((p) => p.cardId === item.cardId), item.month);
+        return { ...item, invoice: { installments: breakdown, installmentsCents: breakdown.reduce((t, r) => t + r.amountCents, 0), extraCents: item.extraCents } };
+      }
+      if (item.loanId) return { ...item, installment: { number: item.installmentNumber, count: countByLoan.get(item.loanId) ?? null } };
+      return item;
+    });
+  }
+
+  /** Sum of card installments charged in the invoice of `item`'s month. */
+  async invoiceInstallments(userId, item, options) {
+    const purchases = await CardPurchaseDao.listByCard(userId, item.cardId, options);
+    return CardService.installmentsTotal(purchases, dbToYearMonth(item.month));
+  }
+
+  /** Lines, summary and — for the current month — bills left open in earlier months. */
+  async get(userId, ym) {
+    await this.materialize(userId, ym);
+    const items = await this.enrich(userId, (await MonthItemDao.listByMonth(userId, yearMonthToDb(ym))).map((i) => this.toItemDto(i)).sort(sortItems));
+    const current = currentYearMonth();
+    const carryOver =
+      ym === current ? await this.enrich(userId, (await MonthItemDao.listOpenBillsBefore(userId, yearMonthToDb(ym))).map((i) => this.toItemDto(i))) : [];
+    return { month: ym, timing: timingOf(ym, current), items, summary: summarizeMonth(items, todayIn()), carryOver };
+  }
+
+  /** Summaries for a range of months (report / comparison). */
+  async summaries(userId, from, to) {
+    const months = monthRange(from, to);
+    if (months.length > MAX_REPORT_MONTHS) throw new ValidationError(`Consulte no máximo ${MAX_REPORT_MONTHS} meses por vez.`);
+    for (const ym of months) await this.materialize(userId, ym);
+    const rows = await MonthItemDao.listInRange(userId, yearMonthToDb(from), yearMonthToDb(to));
+    const byMonth = new Map(months.map((m) => [m, []]));
+    for (const row of rows) byMonth.get(dbToYearMonth(row.month))?.push(this.toItemDto(row));
+    const today = todayIn();
+    const current = currentYearMonth();
+    return months.map((ym) => ({ month: ym, timing: timingOf(ym, current), summary: summarizeMonth(byMonth.get(ym), today) }));
+  }
+
+  async findItemOrThrow(userId, id, options) {
+    const item = await MonthItemDao.findOwned(userId, id, options);
+    if (!item) throw new NotFoundError("Item não encontrado.");
+    return item;
+  }
+
+  assertDateInMonth(date, ym) {
+    if (date && date.slice(0, 7) !== ym) {
+      throw new ValidationError("A data precisa estar dentro do mês.", { dueDate: "Escolha uma data deste mês." });
+    }
+  }
+
+  /** Adds a one-off line (a bill that happens once, or an extra income). */
+  async createItem(userId, ym, input) {
+    this.assertDateInMonth(input.dueDate, ym);
+    return withTransaction(async (tx) => {
+      const paid = input.paid ?? false;
+      const paidAt = paid ? (input.paidAt ?? input.dueDate ?? todayIn()) : null;
+      const accountId = paid ? await AccountService.resolvePaymentAccount(userId, input.accountId, { tx }) : null;
+      const item = await MonthItemDao.create(
+        userId,
+        {
+          month: yearMonthToDb(ym),
+          kind: input.kind,
+          source: "ONE_OFF",
+          name: input.name,
+          icon: input.icon,
+          color: input.color,
+          amountCents: input.amountCents,
+          dueDate: input.dueDate ? civilDateToDb(input.dueDate) : null,
+          notes: input.notes ?? null,
+          status: paid ? "PAID" : "PENDING",
+          paidAt: paidAt ? civilDateToDb(paidAt) : null,
+          accountId,
+        },
+        { tx },
+      );
+      if (paid) await LedgerService.recordItemEntry(item, paidAt, { tx });
+      return this.toItemDto(item);
+    });
+  }
+
+  /** Edits only this month's line; lines from a fixed bill stop following the rule. */
+  async updateItem(userId, id, input) {
+    return withTransaction(async (tx) => {
+      const item = await this.findItemOrThrow(userId, id, { tx });
+      this.assertDateInMonth(input.dueDate, dbToYearMonth(item.month));
+      const data = { ...input };
+      if ("dueDate" in input) data.dueDate = input.dueDate ? civilDateToDb(input.dueDate) : null;
+      if ("notes" in input) data.notes = input.notes ?? null;
+      if (item.source === "RECURRING" || item.source === "LOAN") data.isOverridden = true;
+      if (item.source === "CARD_INVOICE" && input.amountCents !== undefined) {
+        // The invoice total the user typed: what is not installments is "other spending".
+        const installments = await this.invoiceInstallments(userId, item, { tx });
+        if (input.amountCents < installments && item.status !== "PAID") {
+          throw new ValidationError("A fatura não pode ser menor que as parcelas lançadas.", { amountCents: `As parcelas deste mês somam ${formatBRL(installments)}.` });
+        }
+        data.extraCents = Math.max(0, input.amountCents - installments);
+      }
+
+      const updated = await MonthItemDao.updateOwned(userId, id, data, { tx });
+      if (updated.status === "PAID" && (input.amountCents !== undefined || input.name !== undefined)) {
+        await LedgerService.syncItemEntry(updated, { tx });
+      }
+      return this.toItemDto(updated);
+    });
+  }
+
+  /** Marks a line as paid/received and moves the account balance. */
+  async pay(userId, id, input) {
+    return withTransaction(async (tx) => {
+      const item = await this.findItemOrThrow(userId, id, { tx });
+      if (item.status === "PAID") throw new ConflictError("Este item já está pago.");
+      if (item.status === "SKIPPED") throw new ConflictError("Este item foi marcado como “não houve” neste mês.");
+
+      const paidAt = input.paidAt ?? todayIn();
+      const accountId = await AccountService.resolvePaymentAccount(userId, input.accountId, { tx });
+      const data = { status: "PAID", paidAt: civilDateToDb(paidAt), accountId };
+      if (input.amountCents !== undefined && input.amountCents !== item.amountCents) {
+        data.amountCents = input.amountCents;
+        if (item.source === "RECURRING" || item.source === "LOAN") data.isOverridden = true;
+        if (item.source === "CARD_INVOICE") data.extraCents = Math.max(0, input.amountCents - (await this.invoiceInstallments(userId, item, { tx })));
+      }
+      const updated = await MonthItemDao.updateOwned(userId, id, data, { tx });
+      await LedgerService.recordItemEntry(updated, paidAt, { tx });
+      return this.toItemDto(updated);
+    });
+  }
+
+  /** Reverts a payment (a correction): removes the movement, audited. */
+  async unpay(userId, id) {
+    return withTransaction(async (tx) => {
+      const item = await this.findItemOrThrow(userId, id, { tx });
+      if (item.status !== "PAID") throw new ConflictError("Este item não está pago.");
+      await LedgerService.removeItemEntry(userId, id, { tx });
+      const updated = await MonthItemDao.updateOwned(userId, id, { status: "PENDING", paidAt: null, accountId: null }, { tx });
+      await AuditService.record(
+        { userId, action: "month_item.unpaid", entityType: "month_item", entityId: id, metadata: { name: item.name, amountCents: item.amountCents, paidAt: dbToCivilDate(item.paidAt) } },
+        { tx },
+      );
+      return this.toItemDto(updated);
+    });
+  }
+
+  /** "Didn't happen this month" — kept as SKIPPED so it is not recreated. */
+  async skip(userId, id) {
+    return withTransaction(async (tx) => {
+      const item = await this.findItemOrThrow(userId, id, { tx });
+      if (item.status === "PAID") throw new ConflictError("Desfaça o pagamento antes de marcar como “não houve”.");
+      return this.toItemDto(await MonthItemDao.updateOwned(userId, id, { status: "SKIPPED" }, { tx }));
+    });
+  }
+
+  async unskip(userId, id) {
+    return withTransaction(async (tx) => {
+      const item = await this.findItemOrThrow(userId, id, { tx });
+      if (item.status !== "SKIPPED") throw new ConflictError("Este item não está marcado como “não houve”.");
+      return this.toItemDto(await MonthItemDao.updateOwned(userId, id, { status: "PENDING" }, { tx }));
+    });
+  }
+
+  /** Deletes a one-off line. Fixed-bill lines would come back: skip or end the rule instead. */
+  async removeItem(userId, id) {
+    await withTransaction(async (tx) => {
+      const item = await this.findItemOrThrow(userId, id, { tx });
+      if (item.source !== "ONE_OFF") {
+        const where = { RECURRING: "encerre a conta fixa", CARD_INVOICE: "gerencie o cartão em Cartões", LOAN: "ajuste o empréstimo em Empréstimos" }[item.source];
+        throw new ConflictError(`Este item é gerado automaticamente: use “não houve este mês” ou ${where}.`);
+      }
+      await LedgerService.removeItemEntry(userId, id, { tx });
+      await MonthItemDao.deleteOwned(userId, id, { tx });
+      if (item.status === "PAID") {
+        await AuditService.record(
+          { userId, action: "month_item.deleted", entityType: "month_item", entityId: id, metadata: { name: item.name, amountCents: item.amountCents, kind: item.kind } },
+          { tx },
+        );
+      }
+    });
+  }
+}
+
+export default new MonthService();
