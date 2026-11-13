@@ -57,4 +57,19 @@ describe("summarizeMonth", () => {
     const s = summarizeMonth([item("EXPENSE", 10, "PENDING", "2026-11-13"), item("EXPENSE", 10, "PENDING", "2026-11-20")], "2026-11-11");
     expect(s.dueSoonCount).toBe(1);
   });
+
+  it("balance counts everything that came in; result is the salary alone", () => {
+    const s = summarizeMonth(
+      [
+        { kind: "SALARY", status: "PAID", amountCents: 195_000, dueDate: "2026-11-07", source: "RECURRING" },
+        { kind: "EXTRA_INCOME", status: "PAID", amountCents: 12_000, dueDate: "2026-11-09", source: "ONE_OFF" },
+        { kind: "LOAN_RECEIVED", status: "PAID", amountCents: 200_000, dueDate: "2026-11-13", source: "ONE_OFF" },
+        { kind: "EXPENSE", status: "PAID", amountCents: 362_791, dueDate: "2026-11-10", source: "CARD_INVOICE" },
+      ],
+      "2026-11-13",
+    );
+    expect(s.resultCents).toBe(195_000 - 362_791);
+    expect(s.incomeCents).toBe(407_000);
+    expect(s.balanceCents).toBe(407_000 - 362_791);
+  });
 });

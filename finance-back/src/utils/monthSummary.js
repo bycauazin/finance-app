@@ -1,6 +1,8 @@
 /**
- * Month summary, mirroring the user's spreadsheet:
- *   result = salary − bills of the month   (extras never count here)
+ * Month summary:
+ *   balance = everything that came in (salary + extras + loans received) − bills
+ *   result  = salary − bills only (does the salary alone cover the month?)
+ * Extras and loans count only once received (never forecast).
  * Pure function: easy to test and reuse in reports.
  *
  * @param {{ kind: string, status: string, amountCents: number, dueDate: string | null }[]} items
@@ -44,8 +46,12 @@ export function summarizeMonth(items, today) {
     extras: { receivedCents: sum(extras) },
     /** Loans / FGTS advances received: cash in, never part of the result. */
     loansReceived: { receivedCents: sum(loansIn) },
-    /** Salary minus the month's bills (negative = salary does not cover them). */
+    /** Salary minus the month's bills (negative = salary alone does not cover them). */
     resultCents: salaryPlanned - expensesPlanned,
+    /** Everything that came in this month (salary + extras + loans received). */
+    incomeCents: salaryPlanned + sum(extras) + sum(loansIn),
+    /** What is left after the month's bills, counting everything that came in. */
+    balanceCents: salaryPlanned + sum(extras) + sum(loansIn) - expensesPlanned,
     overdueCount: pendingExpenses.filter((i) => i.dueDate && i.dueDate < today).length,
     dueSoonCount: pendingExpenses.filter((i) => i.dueDate && i.dueDate >= today && i.dueDate <= soonLimit).length,
   };
