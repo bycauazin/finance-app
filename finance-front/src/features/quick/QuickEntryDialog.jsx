@@ -2,6 +2,7 @@ import { ArrowDownLeft, ArrowUpRight, CreditCard, HandCoins, Landmark } from "lu
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
+import { CategoryPicker } from "@/components/ui/CategoryPicker";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
@@ -10,6 +11,7 @@ import { api } from "@/lib/api";
 import { invoiceMonthFor, splitInstallments } from "@/lib/cards";
 import { cn } from "@/lib/cn";
 import { today } from "@/lib/dates";
+import { suggestCategory, useCategories } from "@/lib/categories";
 import { colorForIcon, suggestIcon } from "@/lib/icons";
 import { formatBRL } from "@/lib/money";
 import { monthShort, shiftMonth } from "@/lib/months";
@@ -87,6 +89,15 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
   const [amountMode, setAmountMode] = useState("total"); // "total" | "installment"
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  // Category: suggested from the description until the user picks one.
+  const { list: categories } = useCategories(income ? "INCOME" : "EXPENSE");
+  const [categoryId, setCategoryId] = useState(null);
+  const [categoryPicked, setCategoryPicked] = useState(false);
+
+  function changeName(value) {
+    setName(value);
+    if (!categoryPicked) setCategoryId(suggestCategory(value, categories, income ? "INCOME" : "EXPENSE")?.id ?? null);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -100,6 +111,8 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
     setCardId(activeCards.some((c) => c.id === saved) ? saved : (activeCards[0]?.id ?? ""));
     setCount(1);
     setAmountMode("total");
+    setCategoryId(null);
+    setCategoryPicked(false);
     setErrors({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -121,14 +134,16 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
     if (Object.keys(fieldErrors).length) return setErrors(fieldErrors);
 
     const description = name.trim();
-    const icon = suggestIcon(description) ?? (loanIn ? "hand-coins" : income ? "plus-circle" : "receipt");
-    const color = colorForIcon(icon);
+    const category = loanIn ? null : categories.find((c) => c.id === categoryId);
+    const typedIcon = suggestIcon(description);
+    const icon = typedIcon ?? category?.icon ?? (loanIn ? "hand-coins" : income ? "plus-circle" : "receipt");
+    const color = !typedIcon && category ? category.color : colorForIcon(icon);
     setSaving(true);
     try {
       if (credit) {
         const res = await api(`/cards/${card.id}/purchases`, {
           method: "POST",
-          body: { description, totalCents, installmentCount: count, purchaseDate: date, icon, color },
+          body: { description, totalCents, installmentCount: count, purchaseDate: date, icon, color, categoryId: category?.id ?? null },
         });
         rememberCard(card.id);
         toast.success(
@@ -146,6 +161,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
             dueDate: date,
             icon,
             color,
+            categoryId: category?.id ?? null,
             paid: true,
             paidAt: date,
             accountId: accountId || null,
@@ -219,12 +235,24 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
             <Input
               {...a11y}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => changeName(e.target.value)}
               placeholder={loanIn ? "Ex.: Empréstimo Nubank, Antecipação FGTS" : income ? "Ex.: Freela site, Venda, Reembolso" : "Ex.: Mercado, Uber, Farmácia"}
               maxLength={60}
             />
           )}
         </Field>
+
+        {!loanIn && categories.length > 0 && (
+          <CategoryPicker
+            categories={categories}
+            value={categoryId}
+            suggested={!categoryPicked && Boolean(categoryId)}
+            onChange={(c) => {
+              setCategoryId(c?.id ?? null);
+              setCategoryPicked(true);
+            }}
+          />
+        )}
 
         {!income && (
           <div className="flex flex-col gap-1.5">

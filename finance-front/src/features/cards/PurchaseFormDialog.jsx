@@ -3,6 +3,7 @@ import { useEffect, useMemo } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
+import { CategoryPicker } from "@/components/ui/CategoryPicker";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
@@ -13,6 +14,7 @@ import { invoiceMonthFor, splitInstallments } from "@/lib/cards";
 import { cn } from "@/lib/cn";
 import { today } from "@/lib/dates";
 import { handleFormError } from "@/lib/form-errors";
+import { useCategoryChoice } from "@/lib/categories";
 import { colorForIcon, suggestIcon } from "@/lib/icons";
 import { formatBRL } from "@/lib/money";
 import { monthShort, shiftMonth } from "@/lib/months";
@@ -62,9 +64,11 @@ export function PurchaseFormDialog({ open, onClose, onSaved, cards, cardId, purc
     setValue,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema), defaultValues: EMPTY(cardId) });
+  const cat = useCategoryChoice("EXPENSE");
 
   useEffect(() => {
     if (!open) return;
+    cat.reset(purchase?.categoryId ?? null);
     reset(
       purchase
         ? {
@@ -81,6 +85,7 @@ export function PurchaseFormDialog({ open, onClose, onSaved, cards, cardId, purc
           }
         : EMPTY(cardId ?? cards?.[0]?.id),
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, purchase, cardId, cards, reset]);
 
   const v = useWatch({ control });
@@ -101,11 +106,12 @@ export function PurchaseFormDialog({ open, onClose, onSaved, cards, cardId, purc
       purchaseDate: values.purchaseDate,
       icon: values.icon,
       color: values.color,
+      categoryId: cat.categoryId,
       ...(values.overrideMonth ? { firstMonth: values.firstMonth } : {}),
     };
     try {
       if (editing) {
-        const patch = locked ? { description: body.description, icon: body.icon, color: body.color } : body;
+        const patch = locked ? { description: body.description, icon: body.icon, color: body.color, categoryId: body.categoryId } : body;
         await api(`/card-purchases/${purchase.id}`, { method: "PATCH", body: patch });
         toast.success("Compra atualizada.");
       } else {
@@ -161,9 +167,13 @@ export function PurchaseFormDialog({ open, onClose, onSaved, cards, cardId, purc
               {...register("description", {
                 onChange: (e) => {
                   const icon = suggestIcon(e.target.value);
+                  const suggestedCategory = cat.fromName(e.target.value);
                   if (icon && !editing) {
                     setValue("icon", icon);
                     setValue("color", colorForIcon(icon));
+                  } else if (suggestedCategory && !editing) {
+                    setValue("icon", suggestedCategory.icon);
+                    setValue("color", suggestedCategory.color);
                   }
                 },
               })}
@@ -241,6 +251,22 @@ export function PurchaseFormDialog({ open, onClose, onSaved, cards, cardId, purc
           </div>
         )}
 
+        {cat.categories.length > 0 && (
+          <div className="sm:col-span-2">
+            <CategoryPicker
+              categories={cat.categories}
+              value={cat.categoryId}
+              suggested={cat.suggested}
+              onChange={(c) => {
+                cat.pick(c);
+                if (c && !editing) {
+                  setValue("icon", c.icon);
+                  setValue("color", c.color);
+                }
+              }}
+            />
+          </div>
+        )}
         <AppearanceField control={control} suggested />
       </form>
     </Dialog>

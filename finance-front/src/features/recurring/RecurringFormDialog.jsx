@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
+import { CategoryPicker } from "@/components/ui/CategoryPicker";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
@@ -11,6 +12,7 @@ import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { handleFormError } from "@/lib/form-errors";
+import { useCategoryChoice } from "@/lib/categories";
 import { colorForIcon, suggestIcon } from "@/lib/icons";
 import { currentMonth, monthLabel } from "@/lib/months";
 import { useApi } from "@/lib/use-api";
@@ -69,10 +71,12 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema), defaultValues: defaults(kind, currentMonth()) });
   const cards = useApi(open ? "/cards" : null);
+  const cat = useCategoryChoice((rule?.kind ?? kind) === "SALARY" ? "INCOME" : "EXPENSE");
   const activeCards = (cards.data ?? []).filter((c) => c.isActive || c.id === rule?.cardId);
 
   useEffect(() => {
     if (!open) return;
+    cat.reset(rule?.categoryId ?? null);
     if (rule) {
       const from = fromMonth && fromMonth > rule.startMonth ? fromMonth : rule.startMonth;
       reset({
@@ -92,6 +96,7 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
     } else {
       reset(defaults(kind, startMonth ?? currentMonth()));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, rule, kind, startMonth, fromMonth, reset]);
 
   const [currentKind, hasEnd, payWith, cardId] = useWatch({ control, name: ["kind", "hasEnd", "payWith", "cardId"] });
@@ -109,7 +114,7 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
       if (editing) {
         await api(`/recurring/${rule.id}`, {
           method: "PATCH",
-          body: { fromMonth: values.applyFrom, name: values.name, amountCents: values.amountCents, dayOfMonth, icon: values.icon, color: values.color, cardId: ruleCardId },
+          body: { fromMonth: values.applyFrom, name: values.name, amountCents: values.amountCents, dayOfMonth, icon: values.icon, color: values.color, cardId: ruleCardId, categoryId: cat.categoryId },
         });
         toast.success(`Atualizado a partir de ${monthLabel(values.applyFrom).toLowerCase()}.`);
       } else {
@@ -125,6 +130,7 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
             icon: values.icon,
             color: values.color,
             cardId: ruleCardId,
+            categoryId: cat.categoryId,
           },
         });
         toast.success(values.kind === "SALARY" ? "Salário cadastrado." : ruleCardId ? `Assinatura cadastrada na fatura do ${chosenCard?.name ?? "cartão"}.` : "Conta fixa cadastrada.");
@@ -172,9 +178,13 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
               {...register("name", {
                 onChange: (e) => {
                   const icon = suggestIcon(e.target.value);
+                  const suggestedCategory = cat.fromName(e.target.value);
                   if (icon && !editing) {
                     setValue("icon", icon);
                     setValue("color", colorForIcon(icon));
+                  } else if (suggestedCategory && !editing) {
+                    setValue("icon", suggestedCategory.icon);
+                    setValue("color", suggestedCategory.color);
                   }
                 },
               })}
@@ -258,6 +268,22 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
           </>
         )}
 
+        {cat.categories.length > 0 && (
+          <div className="sm:col-span-2">
+            <CategoryPicker
+              categories={cat.categories}
+              value={cat.categoryId}
+              suggested={cat.suggested}
+              onChange={(c) => {
+                cat.pick(c);
+                if (c && !editing) {
+                  setValue("icon", c.icon);
+                  setValue("color", c.color);
+                }
+              }}
+            />
+          </div>
+        )}
         <AppearanceField control={control} suggested />
       </form>
     </Dialog>

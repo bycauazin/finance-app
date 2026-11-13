@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
+import { CategoryPicker } from "@/components/ui/CategoryPicker";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
@@ -11,6 +12,7 @@ import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { today } from "@/lib/dates";
 import { handleFormError } from "@/lib/form-errors";
+import { useCategoryChoice } from "@/lib/categories";
 import { colorForIcon, suggestIcon } from "@/lib/icons";
 import { monthLabel } from "@/lib/months";
 
@@ -52,14 +54,17 @@ export function ItemFormDialog({ open, onClose, onSaved, month, kind = "EXPENSE"
     setValue,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema) });
+  const cat = useCategoryChoice(effectiveKind === "EXPENSE" ? "EXPENSE" : "INCOME");
 
   useEffect(() => {
     if (!open) return;
+    cat.reset(item?.categoryId ?? null);
     reset(
       item
         ? { name: item.name, amountCents: item.amountCents, date: item.dueDate ?? "", icon: item.icon, color: item.color }
         : { name: "", amountCents: 0, date: defaultDate(month), icon: preset.icon, color: preset.color },
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, item, month, preset.icon, preset.color, reset]);
 
   const isExtra = effectiveKind === "EXTRA_INCOME" || effectiveKind === "LOAN_RECEIVED";
@@ -69,7 +74,7 @@ export function ItemFormDialog({ open, onClose, onSaved, month, kind = "EXPENSE"
       if (editing) {
         await api(`/month-items/${item.id}`, {
           method: "PATCH",
-          body: { name: values.name, amountCents: values.amountCents, dueDate: values.date || null, icon: values.icon, color: values.color },
+          body: { name: values.name, amountCents: values.amountCents, dueDate: values.date || null, icon: values.icon, color: values.color, categoryId: cat.categoryId },
         });
         toast.success("Alterado só neste mês.");
       } else {
@@ -82,6 +87,7 @@ export function ItemFormDialog({ open, onClose, onSaved, month, kind = "EXPENSE"
             dueDate: values.date || null,
             icon: values.icon,
             color: values.color,
+            categoryId: cat.categoryId,
             // Extras are recorded when the money arrives.
             ...(isExtra ? { paid: true, paidAt: values.date || defaultDate(month) } : {}),
           },
@@ -135,9 +141,13 @@ export function ItemFormDialog({ open, onClose, onSaved, month, kind = "EXPENSE"
               {...register("name", {
                 onChange: (e) => {
                   const icon = suggestIcon(e.target.value);
+                  const suggestedCategory = cat.fromName(e.target.value);
                   if (icon && !editing) {
                     setValue("icon", icon);
                     setValue("color", colorForIcon(icon));
+                  } else if (suggestedCategory && !editing) {
+                    setValue("icon", suggestedCategory.icon);
+                    setValue("color", suggestedCategory.color);
                   }
                 },
               })}
@@ -152,6 +162,22 @@ export function ItemFormDialog({ open, onClose, onSaved, month, kind = "EXPENSE"
         <Field label={item?.kind === "SALARY" ? "Recebimento" : preset.dateLabel} optional={!isExtra} error={errors.date?.message}>
           {(a11y) => <Input {...a11y} type="date" min={first} max={last} {...register("date")} />}
         </Field>
+        {cat.categories.length > 0 && (
+          <div className="sm:col-span-2">
+            <CategoryPicker
+              categories={cat.categories}
+              value={cat.categoryId}
+              suggested={cat.suggested}
+              onChange={(c) => {
+                cat.pick(c);
+                if (c && !editing) {
+                  setValue("icon", c.icon);
+                  setValue("color", c.color);
+                }
+              }}
+            />
+          </div>
+        )}
         <AppearanceField control={control} suggested />
       </form>
     </Dialog>
