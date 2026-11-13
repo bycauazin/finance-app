@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Settings2 } from "lucide-react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
+import { coverageText } from "@/lib/score";
 import { monthShort } from "@/lib/months";
 
 const TONE_TEXT = { paid: "text-paid", accent: "text-accent", warn: "text-warn", late: "text-late" };
@@ -113,7 +114,7 @@ export function ScoreCard({ month, result, onPrev, onNext }) {
             />
           </div>
           <p className="mt-1 flex justify-between text-[12px] text-muted">
-            <span>cobre {result.reserveMonths.toFixed(1).replace(".", ",")} meses de contas</span>
+            <span>cobre {coverageText(result.reserveMonths)} de contas</span>
             <span>meta: {budget.reserveGoalMonths} meses</span>
           </p>
         </li>

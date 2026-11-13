@@ -5,6 +5,7 @@ import { Menu } from "@/components/ui/Menu";
 import { RollingMoney } from "@/features/month/SheetBits";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
+import { coverageText, goalPercent } from "@/lib/score";
 import { accountTypeLabel } from "./account-types";
 
 function SavingsRow({ account, onSave, onUpdate, onEntries }) {
@@ -90,15 +91,21 @@ export function SavingsTab({ accounts, meta, monthlyBillsCents, reserveGoalMonth
               <div className="mt-2.5 h-[7px] overflow-hidden rounded-full bg-sunk">
                 <div
                   className={cn("h-full origin-left animate-[ink-fill_900ms_cubic-bezier(.2,.8,.2,1)_backwards] rounded-full", ratio >= 1 ? "bg-paid" : "bg-accent")}
-                  style={{ width: `${ratio * 100}%` }}
+                  style={{ width: ratio > 0 ? `max(5px, ${Math.min(1, ratio) * 100}%)` : 0 }}
                 />
               </div>
-              <p className="mt-1.5 flex justify-between text-[12.5px] text-muted">
+              <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-[12.5px] text-muted">
                 <span>
-                  cobre <strong className="text-ink">{months.toFixed(1).replace(".", ",")} meses</strong>
+                  cobre <strong className="text-ink">{coverageText(months)}</strong> de contas
                 </span>
                 <span>
-                  {ratio >= 1 ? "meta batida" : <>faltam <span className="num text-ink">{formatBRL(goalCents - reserveCents)}</span></>}
+                  {ratio >= 1 ? (
+                    "meta batida"
+                  ) : (
+                    <>
+                      <strong className="text-ink">{goalPercent(ratio)}</strong> da meta · faltam <span className="num text-ink">{formatBRL(goalCents - reserveCents)}</span>
+                    </>
+                  )}
                 </span>
               </p>
             </>

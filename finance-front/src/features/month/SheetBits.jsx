@@ -68,7 +68,8 @@ export function InkBar({ ratio, className }) {
     <div className={cn("h-[5px] w-full overflow-hidden rounded-full bg-sunk", className)}>
       <div
         className="h-full origin-left animate-[ink-fill_900ms_cubic-bezier(.2,.8,.2,1)_backwards] rounded-full bg-paid transition-[width] duration-700 ease-out-soft"
-        style={{ width: `${Math.max(0, Math.min(1, ratio)) * 100}%` }}
+        // Anything above zero stays visible as a sliver.
+        style={{ width: ratio > 0 ? `max(5px, ${Math.min(1, ratio) * 100}%)` : 0 }}
       />
     </div>
   );

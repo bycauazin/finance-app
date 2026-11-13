@@ -29,6 +29,27 @@ function withinLimit(rate, limitPct) {
   return rate <= limit ? 1 : clamp01(1 - (rate - limit) / limit);
 }
 
+/**
+ * How long the reserve covers the bills, readable: under a month in days
+ * ("1 dia", "12 dias"), otherwise in months ("1 mês", "2,5 meses").
+ */
+export function coverageText(months) {
+  if (!(months > 0)) return "0 dia";
+  if (months < 1) {
+    const days = Math.round(months * 30);
+    return days < 1 ? "menos de 1 dia" : days === 1 ? "1 dia" : `${days} dias`;
+  }
+  const rounded = Math.round(months * 10) / 10;
+  return rounded === 1 ? "1 mês" : `${String(rounded).replace(".", ",")} meses`;
+}
+
+/** Share of a goal as text: "1%", "menos de 1%", "100%". */
+export function goalPercent(ratio) {
+  if (!(ratio > 0)) return "0%";
+  if (ratio < 0.01) return "menos de 1%";
+  return `${Math.min(100, Math.round(ratio * 100))}%`;
+}
+
 export function scoreLabel(score) {
   if (score >= 8) return { text: "Ótimo", tone: "paid" };
   if (score >= 6) return { text: "Bom", tone: "accent" };

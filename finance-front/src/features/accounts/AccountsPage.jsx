@@ -14,6 +14,7 @@ import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
 import { ItemChip } from "@/components/ui/ItemIcon";
 import { formatBRL } from "@/lib/money";
+import { coverageText, goalPercent } from "@/lib/score";
 import { currentMonth } from "@/lib/months";
 import { useApi } from "@/lib/use-api";
 import { useAuth } from "@/auth/AuthProvider";
@@ -75,11 +76,19 @@ function ReserveGoal({ reserveCents, monthlyBillsCents }) {
   return (
     <div className="mt-3">
       <div className="relative">
-        <InkBar ratio={reserveCents / ideal} />
-        <span className="absolute top-[-3px] left-1/2 h-[9px] w-px bg-ink/40" aria-hidden title="3 meses" />
+        <InkBar ratio={reserveCents / ideal} className="h-[7px]" />
+        <span className="absolute top-[-3px] left-1/2 h-[13px] w-px bg-ink/40" aria-hidden title="3 meses" />
       </div>
-      <p className="mt-1.5 text-[12px] text-muted">
-        cobre <strong className="text-ink">{months.toFixed(1).replace(".", ",")} meses</strong> de contas · meta {formatBRL(min)} a {formatBRL(ideal)}
+      <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-[12px] text-muted">
+        <span>
+          cobre <strong className="text-ink">{coverageText(months)}</strong> de contas
+        </span>
+        <span>
+          <strong className="text-ink">{goalPercent(reserveCents / min)}</strong> dos 3 meses
+        </span>
+      </p>
+      <p className="mt-0.5 text-[11.5px] text-faint">
+        meta: {formatBRL(min)} (3 meses) a {formatBRL(ideal)} (6 meses)
       </p>
     </div>
   );
