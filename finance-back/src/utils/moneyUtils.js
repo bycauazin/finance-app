@@ -71,8 +71,8 @@ export function parseBRLToCents(input) {
 
 /**
  * Splits a total into `count` installments whose sum is exactly `totalCents`.
- * Leftover cents go to the first installments, one cent each:
- * 10000 / 3 → [3334, 3333, 3333].
+ * Like the card issuers do, all leftover cents go to the FIRST installment
+ * and the others are equal: 72464 / 12 → [6046, 6038 × 11].
  * @param {number} totalCents
  * @param {number} count
  * @returns {number[]}
@@ -86,7 +86,7 @@ export function splitInstallments(totalCents, count) {
   const abs = Math.abs(totalCents);
   const base = Math.floor(abs / count);
   const remainder = abs - base * count;
-  return Array.from({ length: count }, (_, i) => sign * (base + (i < remainder ? 1 : 0)));
+  return Array.from({ length: count }, (_, i) => sign * (base + (i === 0 ? remainder : 0)));
 }
 
 /** @param {readonly number[]} values */

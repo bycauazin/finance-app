@@ -14,12 +14,19 @@ describe("splitInstallments", () => {
     expect(sumCents(parts)).toBe(10_000);
   });
 
+  it("puts all leftover cents on the first installment, like the card issuers", () => {
+    // Real Mercado Pago invoices: R$ 724,64 in 12× and R$ 88,99 in 5×.
+    expect(splitInstallments(72_464, 12)).toEqual([6046, ...Array(11).fill(6038)]);
+    expect(splitInstallments(8899, 5)).toEqual([1783, 1779, 1779, 1779, 1779]);
+  });
+
   it("preserves totals for many awkward combinations", () => {
     for (const total of [1, 7, 99, 101, 12_345, 99_999, 1_000_001]) {
       for (let n = 1; n <= 24; n++) {
         const parts = splitInstallments(total, n);
         expect(sumCents(parts)).toBe(total);
-        expect(Math.max(...parts) - Math.min(...parts)).toBeLessThanOrEqual(1);
+        expect(new Set(parts.slice(1)).size).toBeLessThanOrEqual(1);
+        expect(parts[0]).toBeGreaterThanOrEqual(parts[n - 1]);
       }
     }
   });

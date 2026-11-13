@@ -27,7 +27,7 @@ describe("invoiceMonthFor", () => {
 describe("installments", () => {
   const purchase = { totalCents: 100_000, installmentCount: 3, firstMonth: "2026-11" };
 
-  it("splits cents with the remainder on the first installments", () => {
+  it("splits cents with the remainder on the first installment", () => {
     expect(installmentSchedule(purchase)).toEqual([
       { number: 1, month: "2026-11", amountCents: 33_334 },
       { number: 2, month: "2026-12", amountCents: 33_333 },

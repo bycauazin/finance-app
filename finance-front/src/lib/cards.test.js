@@ -13,6 +13,7 @@ describe("invoice preview", () => {
 
   it("splits installments like the API", () => {
     expect(splitInstallments(100_000, 3)).toEqual([33_334, 33_333, 33_333]);
+    expect(splitInstallments(8899, 5)).toEqual([1783, 1779, 1779, 1779, 1779]);
     expect(splitInstallments(2, 3)).toEqual([]);
   });
 });

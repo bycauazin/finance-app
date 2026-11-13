@@ -17,10 +17,10 @@ export function invoiceMonthFor(purchaseDate, closingDay, dueDay) {
   return dueDay > closingDay ? closingMonth : shiftMonth(closingMonth, 1);
 }
 
-/** Splits a total in `count` installments; leftover cents go to the first ones. */
+/** Splits a total in `count` installments; like the card issuers, leftover cents all go to the first one. */
 export function splitInstallments(totalCents, count) {
   if (!count || count < 1 || totalCents < count) return [];
   const base = Math.floor(totalCents / count);
   const rest = totalCents - base * count;
-  return Array.from({ length: count }, (_, i) => base + (i < rest ? 1 : 0));
+  return Array.from({ length: count }, (_, i) => base + (i === 0 ? rest : 0));
 }
