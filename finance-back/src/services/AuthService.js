@@ -3,6 +3,7 @@ import UserDao from "../daos/UserDao.js";
 import { withTransaction } from "../database/transaction.js";
 import { AppError, RateLimitError, ValidationError } from "../shared/errors.js";
 import { LOGIN_MAX_FAILURES_PER_EMAIL, LOGIN_MAX_FAILURES_PER_IP, LOGIN_WINDOW_MINUTES } from "../shared/constants.js";
+import { todayIn, yearMonthOf } from "../utils/dateUtils.js";
 import AuditService from "./AuditService.js";
 import PasswordService from "./security/PasswordService.js";
 import SessionService from "./security/SessionService.js";
@@ -12,7 +13,15 @@ const invalidCredentials = () => new AppError("INVALID_CREDENTIALS", "E-mail ou 
 class AuthService {
   /** Fields safe to send to the client. */
   toPublicUser(user) {
-    return { id: user.id, email: user.email, name: user.name, role: user.role, onboardingCompletedAt: user.onboardingCompletedAt };
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      onboardingCompletedAt: user.onboardingCompletedAt,
+      /** Month the user started using the app: reports start here (no history before it). */
+      startMonth: user.createdAt ? yearMonthOf(todayIn(undefined, user.createdAt)) : null,
+    };
   }
 
   /** Throws 429 after too many failures for this e-mail or IP in the window. */

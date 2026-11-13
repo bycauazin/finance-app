@@ -81,6 +81,13 @@ describe("session", () => {
     expect(res.status).toBe(401);
   });
 
+  it("tells the month the user started using the app (reports start there)", async () => {
+    const { agent } = await createLoggedInUser();
+    const me = (await agent.get("/api/v1/auth/me")).body.data;
+    const user = me.user ?? me;
+    expect(user.startMonth).toMatch(/^\d{4}-\d{2}$/);
+  });
+
   it("logout revokes the session server-side", async () => {
     const { agent } = await createLoggedInUser();
     expect((await agent.get("/api/v1/auth/me")).status).toBe(200);
