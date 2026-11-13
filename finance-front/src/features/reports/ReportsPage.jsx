@@ -276,8 +276,7 @@ export function ReportsPage() {
                     <th className="label px-3 py-2 text-right font-[600]">Contas</th>
                     <th className="label px-3 py-2 text-right font-[600]">Saldo</th>
                     <th className="label px-3 py-2 text-right font-[600]">Nota</th>
-                    <th className="label px-3 py-2 text-right font-[600]">Extras</th>
-                    <th className="label px-4 py-2 text-right font-[600]">Empréstimos</th>
+                    <th className="label px-4 py-2 text-right font-[600]">Extras</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-rule">
@@ -302,8 +301,7 @@ export function ReportsPage() {
                         <td className="num px-3 py-2.5 text-right font-[600]">{formatBRL(s.expenses.plannedCents)}</td>
                         <td className={cn("num px-3 py-2.5 text-right font-[600]", s.balanceCents < 0 ? "text-late" : "text-paid")}>{formatBRL(s.balanceCents)}</td>
                         <td className="num px-3 py-2.5 text-right font-[600]">{scoreOf(s)?.score.toFixed(1).replace(".", ",") ?? "—"}</td>
-                        <td className={cn("num px-3 py-2.5 text-right", s.extras.receivedCents ? "text-paid" : "text-faint")}>{formatBRL(s.extras.receivedCents)}</td>
-                        <td className={cn("num px-4 py-2.5 text-right", s.loansReceived?.receivedCents ? "text-paid" : "text-faint")}>{formatBRL(s.loansReceived?.receivedCents ?? 0)}</td>
+                        <td className={cn("num px-4 py-2.5 text-right", s.extras.receivedCents ? "text-paid" : "text-faint")}>{formatBRL(s.extras.receivedCents)}</td>
                       </tr>
                     );
                   })}
