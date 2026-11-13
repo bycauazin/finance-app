@@ -33,17 +33,19 @@ model User {
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  sessions   Session[]
-  settings   UserSettings?
-  accounts   FinancialAccount[]
-  categories Category[]
-  recurring  RecurringItem[]
-  monthItems MonthItem[]
-  entries    AccountEntry[]
-  cards      CreditCard[]
-  purchases  CardPurchase[]
-  loans      Loan[]
-  auditLogs  AuditLog[]
+  sessions     Session[]
+  settings     UserSettings?
+  accounts     FinancialAccount[]
+  categories   Category[]
+  recurring    RecurringItem[]
+  monthItems   MonthItem[]
+  entries      AccountEntry[]
+  cards        CreditCard[]
+  purchases    CardPurchase[]
+  loans        Loan[]
+  debts        Debt[]
+  debtPayments DebtPayment[]
+  auditLogs    AuditLog[]
 
   @@map("users")
 }
@@ -273,12 +275,14 @@ model MonthItem {
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  recurring RecurringItem?    @relation(fields: [recurringItemId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
-  card      CreditCard?       @relation(fields: [cardId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
-  loan      Loan?             @relation(fields: [loanId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
-  account   FinancialAccount? @relation(fields: [accountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
-  entry     AccountEntry?
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recurring   RecurringItem?    @relation(fields: [recurringItemId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  card        CreditCard?       @relation(fields: [cardId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  loan        Loan?             @relation(fields: [loanId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  /// Set when this line is a payment of a debt to a person.
+  debtPayment DebtPayment?
+  account     FinancialAccount? @relation(fields: [accountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  entry       AccountEntry?
 
   @@unique([id, userId])
   /// One occurrence per rule per month: materialization is idempotent.
@@ -409,6 +413,50 @@ model Loan {
 
   @@unique([id, userId])
   @@map("loans")
+}
+
+/// Money owed to a person (friend, family…) with no due date: paid when possible.
+model Debt {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  /// Who the money is owed to.
+  person           String
+  description      String?
+  /// Total owed when it was registered.
+  amountCents      Int       @map("amount_cents")
+  /// Already paid before the debt was added to the app.
+  paidOutsideCents Int       @default(0) @map("paid_outside_cents")
+  /// Optional deadline. Null = "pago quando der".
+  dueDate          DateTime? @map("due_date") @db.Date
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments DebtPayment[]
+
+  @@unique([id, userId])
+  @@index([userId])
+  @@map("debts")
+}
+
+/// A payment of a debt. The money movement is its month line (an expense,
+/// paid from an account): amount and date come from that line, so editing
+/// or undoing it in the month keeps the debt right.
+model DebtPayment {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  debtId      String   @map("debt_id") @db.Uuid
+  monthItemId String   @unique @map("month_item_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  debt      Debt      @relation(fields: [debtId, userId], references: [id, userId], onDelete: Cascade)
+  monthItem MonthItem @relation(fields: [monthItemId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@unique([id, userId])
+  @@unique([monthItemId, userId])
+  @@index([userId, debtId])
+  @@map("debt_payments")
 }
 
 // ───────────────────────────── System ─────────────────────────────

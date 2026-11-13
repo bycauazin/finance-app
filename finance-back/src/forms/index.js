@@ -17,6 +17,9 @@ import CardCreatePurchase from "./card/CreatePurchase.js";
 import CardList from "./card/List.js";
 import CardUpdate from "./card/Update.js";
 import CardUpdatePurchase from "./card/UpdatePurchase.js";
+import DebtCreate from "./debt/Create.js";
+import DebtPay from "./debt/Pay.js";
+import DebtUpdate from "./debt/Update.js";
 import LoanCreate from "./loan/Create.js";
 import LoanUpdate from "./loan/Update.js";
 import CategoryCreate from "./category/Create.js";
@@ -48,6 +51,7 @@ const forms = {
   },
   card: { List: CardList, Create: CardCreate, Update: CardUpdate, CreatePurchase: CardCreatePurchase, UpdatePurchase: CardUpdatePurchase, ById },
   loan: { Create: LoanCreate, Update: LoanUpdate, ById },
+  debt: { Create: DebtCreate, Update: DebtUpdate, Pay: DebtPay, ById },
   category: { List: CategoryList, Create: CategoryCreate, Update: CategoryUpdate, ById },
   recurring: { List: RecurringList, Create: RecurringCreate, Update: RecurringUpdate, End: RecurringEnd, ById },
   month: { Get: MonthGet, Range: MonthRange, CreateItem: MonthCreateItem, UpdateItem: MonthUpdateItem, PayItem: MonthPayItem, ById },
