@@ -11,12 +11,13 @@ import { useApi } from "@/lib/use-api";
 
 const OPEN_KEY = "finance-first-steps-open";
 
-/** Open/closed is a per-browser convenience; storage may be unavailable. */
+/** Open/closed chosen by the user (null = never chosen). Per browser; storage may be unavailable. */
 function readOpen() {
   try {
-    return localStorage.getItem(OPEN_KEY) === "1";
+    const v = localStorage.getItem(OPEN_KEY);
+    return v === null ? null : v === "1";
   } catch {
-    return false;
+    return null;
   }
 }
 function writeOpen(value) {
@@ -29,7 +30,8 @@ function writeOpen(value) {
 
 /**
  * "Primeiros passos" checklist shown on the month page until the user closes
- * it. Collapsed by default (the month summary stays the protagonist). Each
+ * it. Open while the essentials are missing; collapsed once they are done
+ * (the month summary stays the protagonist), unless the user chose otherwise. Each
  * step checks itself from the user's data, so it always reflects what is
  * really set up.
  */
@@ -38,7 +40,7 @@ export function FirstSteps({ accounts, rules, cards, items, onAddSalary, onAddBi
   const toast = useToast();
   const loans = useApi(user?.onboardingCompletedAt ? null : "/loans");
   const [closing, setClosing] = useState(false);
-  const [open, setOpen] = useState(readOpen);
+  const [openChoice, setOpenChoice] = useState(readOpen);
 
   if (!user || user.onboardingCompletedAt) return null;
   if (!accounts || !rules || !cards) return null;
@@ -106,11 +108,10 @@ export function FirstSteps({ accounts, rules, cards, items, onAddSalary, onAddBi
     }
   }
 
+  const open = openChoice ?? !ready;
   const toggle = () => {
-    setOpen((v) => {
-      writeOpen(!v);
-      return !v;
-    });
+    writeOpen(!open);
+    setOpenChoice(!open);
   };
 
   return (
