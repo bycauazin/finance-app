@@ -34,7 +34,7 @@ const EMPTY = {
 };
 
 /** Create (account = null) or edit an account. */
-export function AccountFormDialog({ open, onClose, account, onSaved }) {
+export function AccountFormDialog({ open, onClose, account, onSaved, defaultType }) {
   const toast = useToast();
   const editing = Boolean(account);
   const {
@@ -60,9 +60,12 @@ export function AccountFormDialog({ open, onClose, account, onSaved }) {
             color: account.color,
             icon: account.icon,
           }
-        : { ...EMPTY, initialBalanceDate: today() },
+        : (() => {
+            const preset = ACCOUNT_TYPES.find((t) => t.value === defaultType);
+            return { ...EMPTY, initialBalanceDate: today(), ...(preset ? { type: preset.value, icon: preset.icon, color: preset.color } : {}) };
+          })(),
     );
-  }, [open, account, reset]);
+  }, [open, account, reset, defaultType]);
 
   const type = useWatch({ control, name: "type" });
   const balanceChanged = editing && (dirtyFields.initialBalanceCents || dirtyFields.initialBalanceDate);

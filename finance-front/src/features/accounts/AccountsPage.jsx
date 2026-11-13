@@ -16,7 +16,9 @@ import { ItemChip } from "@/components/ui/ItemIcon";
 import { formatBRL } from "@/lib/money";
 import { currentMonth, monthShort } from "@/lib/months";
 import { useApi } from "@/lib/use-api";
+import { useAuth } from "@/auth/AuthProvider";
 import { DebtsSection } from "@/features/debts/DebtsSection";
+import { SavingsTab } from "./SavingsTab";
 import { AccountFormDialog } from "./AccountFormDialog";
 import { GROUPS, accountTypeLabel } from "./account-types";
 import { AdjustDialog, BenefitCreditDialog, EntriesDialog, TransferDialog } from "./MoneyMoveDialogs";
@@ -118,8 +120,12 @@ export function AccountsPage({ manage = false }) {
   const [form, setForm] = useState({ open: false, account: null });
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
-  const [move, setMove] = useState({ type: null, account: null }); // transfer | adjust | credit | entries
-  const closeMove = () => setMove({ type: null, account: null });
+  const [move, setMove] = useState({ type: null, account: null, toId: null }); // transfer | adjust | credit | entries
+  const closeMove = () => setMove({ type: null, account: null, toId: null });
+  const { user } = useAuth();
+  // Meu dinheiro has three tabs; #dividas / #investimentos open one directly.
+  const [tab, setTab] = useState(() => (typeof window !== "undefined" && window.location.hash === "#dividas" ? "debts" : window.location.hash === "#investimentos" ? "savings" : "accounts"));
+  const [newType, setNewType] = useState(null);
 
   async function patch(account, body, message) {
     try {
@@ -202,6 +208,47 @@ export function AccountsPage({ manage = false }) {
         />
       ) : (
         <>
+          {!manage && (
+            <div role="tablist" aria-label="Meu dinheiro" className="-mt-2 grid grid-cols-3 gap-1 rounded-[12px] bg-sunk p-1">
+              {[
+                ["accounts", "Contas"],
+                ["savings", "Reserva e investimentos"],
+                ["debts", "Dívidas"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === key}
+                  onClick={() => setTab(key)}
+                  className={cn("rounded-[9px] px-2 py-2 text-[13px] leading-tight transition-colors sm:text-[14px]", tab === key ? "bg-paper font-[600] text-ink shadow-sm" : "text-muted hover:text-ink")}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!manage && tab === "savings" && (
+            <SavingsTab
+              accounts={accounts}
+              meta={meta}
+              monthlyBillsCents={month.data?.summary?.expenses?.plannedCents ?? 0}
+              reserveGoalMonths={user?.budget?.reserveGoalMonths ?? 6}
+              onTransfer={(account) => setMove({ type: "transfer", account: null, toId: account?.id ?? null })}
+              onAdjust={(account) => setMove({ type: "adjust", account })}
+              onEntries={(account) => setMove({ type: "entries", account })}
+              onNew={() => {
+                setNewType("EMERGENCY_RESERVE");
+                setForm({ open: true, account: null });
+              }}
+            />
+          )}
+
+          {!manage && tab === "debts" && <DebtsSection accounts={accounts} onChanged={reload} />}
+
+          {(manage || tab === "accounts") && (
+          <>
           {/* Net worth */}
           {!manage && <section className="sheet px-5 py-6 sm:px-7">
             <p className="label">Patrimônio</p>
@@ -280,15 +327,25 @@ export function AccountsPage({ manage = false }) {
             })}
           </section>
 
-          {!manage && <DebtsSection accounts={accounts} onChanged={reload} />}
+          </>
+          )}
         </>
       )}
 
-      <TransferDialog open={move.type === "transfer"} accounts={accounts} fromId={move.account?.id} onClose={closeMove} onSaved={reload} />
+      <TransferDialog open={move.type === "transfer"} accounts={accounts} fromId={move.account?.id} toId={move.toId} onClose={closeMove} onSaved={reload} />
       <AdjustDialog open={move.type === "adjust"} account={move.account} onClose={closeMove} onSaved={reload} />
       <BenefitCreditDialog open={move.type === "credit"} account={move.account} onClose={closeMove} onSaved={reload} />
       <EntriesDialog open={move.type === "entries"} account={move.account} onClose={closeMove} onChanged={reload} />
-      <AccountFormDialog open={form.open} account={form.account} onClose={() => setForm({ open: false, account: null })} onSaved={reload} />
+      <AccountFormDialog
+        open={form.open}
+        account={form.account}
+        defaultType={newType}
+        onClose={() => {
+          setForm({ open: false, account: null });
+          setNewType(null);
+        }}
+        onSaved={reload}
+      />
       <ConfirmDialog
         open={Boolean(toDelete)}
         onClose={() => setToDelete(null)}

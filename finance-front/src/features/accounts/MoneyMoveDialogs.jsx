@@ -23,7 +23,7 @@ function useFieldErrors() {
 }
 
 /** Moves money between two accounts (e.g. Nubank → emergency reserve). Not a bill nor income. */
-export function TransferDialog({ open, onClose, onSaved, accounts, fromId }) {
+export function TransferDialog({ open, onClose, onSaved, accounts, fromId, toId }) {
   const toast = useToast();
   const usable = (accounts ?? []).filter((a) => a.isActive);
   const [from, setFrom] = useState("");
@@ -35,9 +35,9 @@ export function TransferDialog({ open, onClose, onSaved, accounts, fromId }) {
 
   useEffect(() => {
     if (!open) return;
-    const first = fromId ?? usable.find((a) => a.isPrimary)?.id ?? usable[0]?.id ?? "";
+    const first = fromId ?? usable.find((a) => a.isPrimary && a.id !== toId)?.id ?? usable.find((a) => a.id !== toId)?.id ?? "";
     setFrom(first);
-    setTo(usable.find((a) => a.id !== first && a.group !== "available")?.id ?? usable.find((a) => a.id !== first)?.id ?? "");
+    setTo(toId ?? usable.find((a) => a.id !== first && a.group !== "available")?.id ?? usable.find((a) => a.id !== first)?.id ?? "");
     setAmount(0);
     setDate(today());
     setErrors({});
