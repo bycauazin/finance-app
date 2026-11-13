@@ -290,6 +290,17 @@ describe("money between accounts", () => {
     expect((await t.post(`/accounts/${main.id}/adjust`, { balanceCents: 287_550, date: "2026-02-01" })).status).toBe(422);
   });
 
+  it("an adjustment can be removed from the account history (balance goes back)", async () => {
+    const t = await setup();
+    const { main } = await twoAccounts(t);
+    const before = (await t.get("/accounts")).body.data.find((a) => a.id === main.id).currentBalanceCents;
+    await t.post(`/accounts/${main.id}/adjust`, { balanceCents: before + 5_000 });
+    const [entry] = (await t.get(`/accounts/${main.id}/entries`)).body.data;
+    expect(entry.kind).toBe("ADJUSTMENT");
+    expect((await t.del(`/account-entries/${entry.id}`)).status).toBe(204);
+    expect((await t.get("/accounts")).body.data.find((a) => a.id === main.id).currentBalanceCents).toBe(before);
+  });
+
   it("month payments cannot be removed from the account history", async () => {
     const t = await setup();
     const { main } = await twoAccounts(t);

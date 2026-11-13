@@ -6,6 +6,11 @@ class AccountEntryDao extends BaseDao {
     super("accountEntry");
   }
 
+  /** Entries have no (id, user_id) unique key: delete filtering by owner. */
+  deleteOwned(userId, id, options = {}) {
+    return this.model(options).deleteMany({ where: { id, userId } });
+  }
+
   findByMonthItem(userId, monthItemId, options = {}) {
     return this.model(options).findFirst({ where: { userId, monthItemId } });
   }
