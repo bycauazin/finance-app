@@ -208,7 +208,7 @@ export function MonthPage() {
   const toReceiveCents = s ? Math.max(0, s.salary.plannedCents - s.salary.receivedCents) : 0;
   const pendingCount = s ? s.expenses.count - s.expenses.paidCount : 0;
   // Hero: the primary account big; other everyday accounts beside it, never summed into it.
-  const otherAccounts = (accounts.data ?? []).filter((a) => a.isActive && !a.isPrimary && a.group === "available");
+  const otherAccounts = (accounts.data ?? []).filter((a) => a.isActive && !a.isPrimary && (a.group === "available" || a.group === "benefit"));
   const heroAccount = primary ?? otherAccounts[0];
 
   const openRule = (kind) => setRuleForm({ open: true, kind, rule: null });

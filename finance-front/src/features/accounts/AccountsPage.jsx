@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Gift, History, MoreHorizontal, Pencil, Plus, Power, Scale, Star, Trash2, Wallet } from "lucide-react";
+import { ArrowLeftRight, History, MoreHorizontal, Pencil, Plus, Power, Scale, Star, Trash2, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
@@ -14,20 +14,19 @@ import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
 import { ItemChip } from "@/components/ui/ItemIcon";
 import { formatBRL } from "@/lib/money";
-import { currentMonth, monthShort } from "@/lib/months";
+import { currentMonth } from "@/lib/months";
 import { useApi } from "@/lib/use-api";
 import { useAuth } from "@/auth/AuthProvider";
 import { DebtsSection } from "@/features/debts/DebtsSection";
 import { SavingsTab } from "./SavingsTab";
 import { AccountFormDialog } from "./AccountFormDialog";
 import { GROUPS, accountTypeLabel } from "./account-types";
-import { AdjustDialog, BenefitCreditDialog, EntriesDialog, TransferDialog } from "./MoneyMoveDialogs";
+import { AdjustDialog, EntriesDialog, TransferDialog } from "./MoneyMoveDialogs";
 
 const GROUP_ORDER = ["available", "reserve", "invested", "benefit"];
 const GROUP_COLOR = { available: "var(--accent)", reserve: "var(--paid)", invested: "var(--warn)" };
 
-function AccountRow({ account, manage, onEdit, onPrimary, onToggle, onDelete, onAdjust, onEntries, onTransfer, onCredit }) {
-  const benefit = account.benefit;
+function AccountRow({ account, manage, onEdit, onPrimary, onToggle, onDelete, onAdjust, onEntries, onTransfer }) {
   return (
     <li className={cn("group/row flex flex-wrap items-center gap-3 px-4 py-3", !account.isActive && "opacity-55")}>
       <ItemChip name={account.icon} color={account.color} />
@@ -52,7 +51,6 @@ function AccountRow({ account, manage, onEdit, onPrimary, onToggle, onDelete, on
           { label: "Ver movimentações", icon: History, onSelect: onEntries },
           { label: "Transferir daqui", icon: ArrowLeftRight, onSelect: onTransfer, hidden: !account.isActive },
           { label: "Ajustar saldo", icon: Scale, onSelect: onAdjust },
-          { label: "Lançar crédito do mês", icon: Gift, onSelect: onCredit, hidden: !benefit || manage },
           { label: "Editar", icon: Pencil, onSelect: onEdit, hidden: !manage },
           { label: "Tornar principal", icon: Star, onSelect: onPrimary, hidden: !manage || account.isPrimary || !account.isActive || account.group === "benefit" },
           { label: account.isActive ? "Desativar" : "Reativar", icon: Power, onSelect: onToggle, hidden: !manage },
@@ -64,22 +62,6 @@ function AccountRow({ account, manage, onEdit, onPrimary, onToggle, onDelete, on
           </button>
         )}
       />
-      {benefit && account.isActive && !manage && (
-        <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-[10px] bg-sunk/70 px-3 py-2 text-[12.5px] sm:ml-12 sm:w-[calc(100%-3rem)]">
-          {benefit.creditedCents > 0 ? (
-            <span className="text-muted">
-              Recebido em {monthShort(benefit.month)}: <span className="num text-paid">{formatBRL(benefit.creditedCents)}</span>
-            </span>
-          ) : (
-            <>
-              <span className="text-muted">Nada lançado em {monthShort(benefit.month)} ainda.</span>
-              <Button size="sm" variant="secondary" onClick={onCredit}>
-                <Gift className="size-3.5" aria-hidden /> Lançar crédito
-              </Button>
-            </>
-          )}
-        </div>
-      )}
     </li>
   );
 }
@@ -318,7 +300,6 @@ export function AccountsPage({ manage = false }) {
                         onAdjust={() => setMove({ type: "adjust", account })}
                         onEntries={() => setMove({ type: "entries", account })}
                         onTransfer={() => setMove({ type: "transfer", account })}
-                        onCredit={() => setMove({ type: "credit", account })}
                       />
                     ))}
                   </ul>
@@ -334,7 +315,6 @@ export function AccountsPage({ manage = false }) {
 
       <TransferDialog open={move.type === "transfer"} accounts={accounts} fromId={move.account?.id} toId={move.toId} onClose={closeMove} onSaved={reload} />
       <AdjustDialog open={move.type === "adjust"} account={move.account} onClose={closeMove} onSaved={reload} />
-      <BenefitCreditDialog open={move.type === "credit"} account={move.account} onClose={closeMove} onSaved={reload} />
       <EntriesDialog open={move.type === "entries"} account={move.account} onClose={closeMove} onChanged={reload} />
       <AccountFormDialog
         open={form.open}

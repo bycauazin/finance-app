@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, CreditCard, Gift, HandCoins, Landmark } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CreditCard, HandCoins, Landmark } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
@@ -62,7 +62,8 @@ function Segmented({ value, onChange, options, label }) {
  * - Saída no Pix/débito → a line of the month, already paid from the account.
  * - Saída no crédito → a purchase on the card (1x or installments), it goes to the invoices.
  * - Entrada (dinheiro) → extra income, already received in the account.
- * - Entrada (benefício) → credit on a benefit card (Caju…), typed every month.
+ * The benefit account (Caju) is a normal account here: pick it in "Entrou em" /
+ * "Saiu de" — its credit counts as income, its purchases as spending.
  * - Entrada (empréstimo) → money from a loan / FGTS advance: in the account,
  *   but not income (outside the salary result and the extras).
  * @param {{ open, onClose, onSaved, mode: "expense" | "income", accounts?: object[], cards?: object[] }} props
@@ -70,17 +71,15 @@ function Segmented({ value, onChange, options, label }) {
 export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards }) {
   const toast = useToast();
   const income = mode === "income";
-  const usableAccounts = (accounts ?? []).filter((a) => a.isActive && a.group !== "benefit");
+  const usableAccounts = (accounts ?? []).filter((a) => a.isActive);
   const activeCards = (cards ?? []).filter((c) => c.isActive);
-  const benefitAccounts = (accounts ?? []).filter((a) => a.isActive && a.group === "benefit");
   const primaryId = usableAccounts.find((a) => a.isPrimary)?.id ?? usableAccounts[0]?.id ?? "";
 
   const [amount, setAmount] = useState(0);
   const [name, setName] = useState("");
   const [date, setDate] = useState(today());
   const [method, setMethod] = useState("debit");
-  const [incomeType, setIncomeType] = useState("money"); // "money" | "loan" | "benefit"
-  const [benefitId, setBenefitId] = useState("");
+  const [incomeType, setIncomeType] = useState("money"); // "money" | "loan"
   const [accountId, setAccountId] = useState("");
   const [cardId, setCardId] = useState("");
   const [count, setCount] = useState(1);
@@ -96,7 +95,6 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
     setDate(today());
     setMethod("debit");
     setIncomeType("money");
-    setBenefitId(benefitAccounts[0]?.id ?? "");
     setAccountId(primaryId);
     const saved = lastCard();
     setCardId(activeCards.some((c) => c.id === saved) ? saved : (activeCards[0]?.id ?? ""));
@@ -108,9 +106,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
 
   const card = activeCards.find((c) => c.id === cardId);
   const credit = !income && method === "credit";
-  const benefit = income && incomeType === "benefit";
   const loanIn = income && incomeType === "loan";
-  const benefitAccount = benefitAccounts.find((a) => a.id === benefitId);
   const perInstallment = credit && count > 1 && amountMode === "installment";
   const totalCents = perInstallment ? amount * count : amount;
   const parts = useMemo(() => (credit ? splitInstallments(totalCents, count) : []), [credit, totalCents, count]);
@@ -120,12 +116,11 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
     e.preventDefault();
     const fieldErrors = {};
     if (amount <= 0) fieldErrors.amountCents = "Informe o valor.";
-    if (!name.trim() && !benefit) fieldErrors.name = loanIn ? "De onde veio? Ex.: Empréstimo Nubank" : income ? "De onde veio? Ex.: Freela" : "Com o que gastou? Ex.: Mercado";
+    if (!name.trim()) fieldErrors.name = loanIn ? "De onde veio? Ex.: Empréstimo Nubank" : income ? "De onde veio? Ex.: Freela" : "Com o que gastou? Ex.: Mercado";
     if (credit && !card) fieldErrors.cardId = "Escolha o cartão.";
     if (Object.keys(fieldErrors).length) return setErrors(fieldErrors);
 
     const description = name.trim();
-    if (benefit) return saveBenefit(description);
     const icon = suggestIcon(description) ?? (loanIn ? "hand-coins" : income ? "plus-circle" : "receipt");
     const color = colorForIcon(icon);
     setSaving(true);
@@ -170,37 +165,20 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
     }
   }
 
-  async function saveBenefit(description) {
-    if (!benefitAccount) return setErrors({ benefitId: "Escolha o benefício." });
-    setSaving(true);
-    try {
-      await api(`/accounts/${benefitAccount.id}/benefit-credit`, { method: "POST", body: { amountCents: amount, date, description: description || null } });
-      toast.success(`${benefitAccount.name}: ${formatBRL(amount)} de benefício lançado.`);
-      onSaved();
-      onClose();
-    } catch (error) {
-      const f = error.fields ?? {};
-      if (Object.keys(f).length) setErrors({ amountCents: f.amountCents, name: f.description, date: f.date });
-      toast.error(error.message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return (
     <Dialog
       open={open}
       onClose={onClose}
       size="sm"
       title={income ? "Registrar entrada" : "Registrar saída"}
-      description={income ? "Freela, venda, reembolso, empréstimo… ou o crédito do Caju." : "Pix, débito ou cartão de crédito, à vista ou parcelado."}
+      description={income ? "Freela, venda, reembolso, empréstimo, Caju…" : "Pix, débito, Caju ou cartão de crédito."}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
           <Button type="submit" form="quick-form" loading={saving}>
-            {benefit ? "Lançar benefício" : loanIn ? "Registrar empréstimo" : income ? "Registrar entrada" : credit ? "Lançar no cartão" : "Registrar saída"}
+            {loanIn ? "Registrar empréstimo" : income ? "Registrar entrada" : credit ? "Lançar no cartão" : "Registrar saída"}
           </Button>
         </>
       }
@@ -231,42 +209,18 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
               options={[
                 { value: "money", label: "Dinheiro", icon: Landmark },
                 { value: "loan", label: "Empréstimo", icon: HandCoins },
-                { value: "benefit", label: "Benefício", icon: Gift, disabled: benefitAccounts.length === 0 },
               ]}
             />
-            {benefitAccounts.length === 0 && (
-              <p className="text-[12.5px] text-faint">
-                Para lançar o Caju, crie uma conta do tipo Benefício em{" "}
-                <Link to="/configuracoes/contas" className="text-accent hover:underline" onClick={onClose}>
-                  Configurações → Contas
-                </Link>
-                .
-              </p>
-            )}
           </div>
         )}
 
-        {benefit && benefitAccounts.length > 1 && (
-          <Field label="Benefício" error={errors.benefitId}>
-            {(a11y) => (
-              <Select {...a11y} value={benefitId} onChange={(e) => setBenefitId(e.target.value)}>
-                {benefitAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        )}
-
-        <Field label={benefit ? "Descrição" : income ? "De onde veio" : "Com o que"} optional={benefit} error={errors.name}>
+        <Field label={income ? "De onde veio" : "Com o que"} error={errors.name}>
           {(a11y) => (
             <Input
               {...a11y}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={benefit ? `Ex.: ${benefitAccount?.name ?? "Caju"} de ${monthShort(date.slice(0, 7) || today().slice(0, 7))}` : loanIn ? "Ex.: Empréstimo Nubank, Antecipação FGTS" : income ? "Ex.: Freela site, Venda, Reembolso" : "Ex.: Mercado, Uber, Farmácia"}
+              placeholder={loanIn ? "Ex.: Empréstimo Nubank, Antecipação FGTS" : income ? "Ex.: Freela site, Venda, Reembolso" : "Ex.: Mercado, Uber, Farmácia"}
               maxLength={60}
             />
           )}
@@ -360,7 +314,6 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
             )}
           </>
         ) : (
-          !benefit &&
           usableAccounts.length > 1 && (
             <Field label={income ? "Entrou em" : "Saiu de"}>
               {(a11y) => (
@@ -397,10 +350,6 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
                 <strong className="num text-ink">{formatBRL(totalCents, { reveal: true })}</strong>.
               </>
             )
-          ) : benefit ? (
-            <>
-              Soma ao saldo do <strong className="text-ink">{benefitAccount?.name}</strong>. Fica fora do salário e do patrimônio.
-            </>
           ) : loanIn && usableAccounts.length > 0 ? (
             <>
               Soma ao saldo de <strong className="text-ink">{usableAccounts.find((a) => a.id === accountId)?.name}</strong>. Não conta como renda: fica fora do salário e dos extras. As parcelas você cadastra em Empréstimos.
