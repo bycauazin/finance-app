@@ -1,0 +1,423 @@
+// Finance — PostgreSQL schema
+//
+// Conventions (see docs/ARCHITECTURE.md):
+// - Every user-owned table has `user_id` and a composite unique (id, user_id).
+//   Child tables reference parents through (parent_id, user_id) so the database
+//   itself rejects cross-user references, not only the service layer.
+// - Money is stored as integer cents (`*_cents`, Int). Never floats.
+// - Civil dates (competence, due date, reference date) use `date`; instants use
+//   `timestamptz`. Civil dates are interpreted in America/Sao_Paulo.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Auth ─────────────────────────────
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+model User {
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  email                 String    @unique // always stored lower-cased
+  name                  String
+  passwordHash          String    @map("password_hash")
+  role                  UserRole  @default(USER)
+  onboardingCompletedAt DateTime? @map("onboarding_completed_at") @db.Timestamptz(3)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions   Session[]
+  settings   UserSettings?
+  accounts   FinancialAccount[]
+  categories Category[]
+  recurring  RecurringItem[]
+  monthItems MonthItem[]
+  entries    AccountEntry[]
+  cards      CreditCard[]
+  purchases  CardPurchase[]
+  loans      Loan[]
+  auditLogs  AuditLog[]
+
+  @@map("users")
+}
+
+/// Server-side session. `id` is the SHA-256 (hex) of the random token stored in
+/// the HttpOnly cookie; the raw token is never persisted.
+model Session {
+  id         String   @id
+  userId     String   @map("user_id") @db.Uuid
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  userAgent  String?  @map("user_agent")
+  ipAddress  String?  @map("ip_address")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// Login attempts, used for rate limiting (per e-mail and per IP).
+model LoginAttempt {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  identifier String // lower-cased e-mail as typed
+  ipAddress  String?  @map("ip_address")
+  success    Boolean
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([identifier, createdAt])
+  @@index([ipAddress, createdAt])
+  @@map("login_attempts")
+}
+
+// ─────────────────────────── Settings ───────────────────────────
+
+model UserSettings {
+  userId           String   @id @map("user_id") @db.Uuid
+  currency         String   @default("BRL")
+  locale           String   @default("pt-BR")
+  timezone         String   @default("America/Sao_Paulo")
+  /// Desired monthly savings rate in basis points (1500 = 15%). Null = not set.
+  savingsTargetBps Int?     @map("savings_target_bps")
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+// ─────────────────────── Financial accounts ───────────────────────
+
+enum AccountType {
+  CHECKING
+  SAVINGS
+  DIGITAL_WALLET
+  CASH
+  INVESTMENT
+  EMERGENCY_RESERVE
+  /// Meal/food benefit cards (Caju, VR…): money that can only be spent on food.
+  BENEFIT
+  OTHER
+}
+
+/// Where money actually sits ("Meu dinheiro"). The current balance is never
+/// stored: it is derived from `initial_balance_cents` plus ledger entries
+/// dated on or after `initial_balance_date`.
+model FinancialAccount {
+  id                  String      @id @default(uuid(7)) @db.Uuid
+  userId              String      @map("user_id") @db.Uuid
+  name                String
+  institution         String?
+  type                AccountType
+  initialBalanceCents Int         @map("initial_balance_cents")
+  /// Balance at the *start* of this day.
+  initialBalanceDate  DateTime    @map("initial_balance_date") @db.Date
+  color               String
+  icon                String
+  isActive            Boolean     @default(true) @map("is_active")
+  /// Default account for payments and receipts. At most one per user (service-enforced).
+  isPrimary           Boolean     @default(false) @map("is_primary")
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries    AccountEntry[]
+  monthItems MonthItem[]
+
+  @@unique([id, userId])
+  @@unique([userId, name])
+  @@index([userId, isActive])
+  @@map("financial_accounts")
+}
+
+// ─────────────────────────── Categories ───────────────────────────
+
+enum CategoryKind {
+  INCOME
+  EXPENSE
+}
+
+/// Two-level tree: a top-level category may have subcategories. The parent
+/// must belong to the same user and have the same kind (enforced in service).
+model Category {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  parentId   String?      @map("parent_id") @db.Uuid
+  kind       CategoryKind
+  name       String
+  color      String
+  icon       String
+  isArchived Boolean      @default(false) @map("is_archived")
+  sortOrder  Int          @default(0) @map("sort_order")
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent   Category?  @relation("CategoryTree", fields: [parentId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  children Category[] @relation("CategoryTree")
+
+  @@unique([id, userId])
+  @@index([userId, kind])
+  @@index([parentId])
+  @@map("categories")
+}
+
+// ───────────────────────── Monthly sheet ─────────────────────────
+//
+// The heart of the app: for each month, the list of what has to be paid and
+// received, and whether it already was. Items come from recurring rules
+// (fixed bills, salary), card invoices, loan installments or one-off entries.
+
+enum RecurringKind {
+  EXPENSE
+  SALARY
+}
+
+/// A fixed bill or the salary, repeating monthly from `start_month` until
+/// `end_month` (inclusive, null = forever). Changing it "from month X on"
+/// ends this rule at X-1 and starts a new one, so past months keep their values.
+model RecurringItem {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  kind        RecurringKind
+  name        String
+  amountCents Int           @map("amount_cents")
+  /// Day of the month it is due/received (clamped to short months). Null = no fixed day.
+  dayOfMonth  Int?          @map("day_of_month")
+  /// First day of the first month.
+  startMonth  DateTime      @map("start_month") @db.Date
+  /// First day of the last month (inclusive). Null = no end.
+  endMonth    DateTime?     @map("end_month") @db.Date
+  icon        String
+  color       String
+  notes       String?
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  occurrences MonthItem[]
+
+  @@unique([id, userId])
+  @@index([userId, startMonth])
+  @@map("recurring_items")
+}
+
+enum MonthItemKind {
+  EXPENSE
+  SALARY
+  /// Extra income (freelance…): recorded when received, never forecast, and
+  /// not part of the "salary − bills" result.
+  EXTRA_INCOME
+}
+
+enum MonthItemSource {
+  RECURRING
+  ONE_OFF
+  /// The month's invoice of a credit card (installments + other spending).
+  CARD_INVOICE
+  /// One installment of a loan.
+  LOAN
+}
+
+enum MonthItemStatus {
+  PENDING
+  PAID
+  /// "Didn't happen this month" — kept (not deleted) so it is not recreated.
+  SKIPPED
+}
+
+/// One line of a month's sheet.
+model MonthItem {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  userId            String          @map("user_id") @db.Uuid
+  /// First day of the month this item belongs to.
+  month             DateTime        @db.Date
+  kind              MonthItemKind
+  source            MonthItemSource
+  recurringItemId   String?         @map("recurring_item_id") @db.Uuid
+  cardId            String?         @map("card_id") @db.Uuid
+  loanId            String?         @map("loan_id") @db.Uuid
+  /// Loan installment number (1-based).
+  installmentNumber Int?            @map("installment_number")
+  /// Card invoice: spending beyond the tracked installments (typed by the user).
+  extraCents        Int             @default(0) @map("extra_cents")
+  name              String
+  icon              String
+  color             String
+  amountCents       Int             @map("amount_cents")
+  dueDate           DateTime?       @map("due_date") @db.Date
+  status            MonthItemStatus @default(PENDING)
+  paidAt            DateTime?       @map("paid_at") @db.Date
+  /// Account the money left/entered. Null = paid without tracking a balance.
+  accountId         String?         @map("account_id") @db.Uuid
+  /// True when this month's values were edited and must not follow the rule anymore.
+  isOverridden      Boolean         @default(false) @map("is_overridden")
+  notes             String?
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recurring RecurringItem?    @relation(fields: [recurringItemId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  card      CreditCard?       @relation(fields: [cardId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  loan      Loan?             @relation(fields: [loanId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  account   FinancialAccount? @relation(fields: [accountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  entry     AccountEntry?
+
+  @@unique([id, userId])
+  /// One occurrence per rule per month: materialization is idempotent.
+  @@unique([recurringItemId, month])
+  /// One invoice per card per month, one installment per loan per month.
+  @@unique([cardId, month])
+  @@unique([loanId, month])
+  @@index([userId, month])
+  @@index([userId, status])
+  @@map("month_items")
+}
+
+enum EntryKind {
+  MONTH_ITEM
+  TRANSFER
+  ADJUSTMENT
+  /// Credit of a benefit card (Caju…), typed by the user.
+  BENEFIT_CREDIT
+}
+
+/// Ledger: every real movement of money in an account. Balances are sums of
+/// these. Created in the same database transaction as the fact that causes it.
+model AccountEntry {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  accountId       String    @map("account_id") @db.Uuid
+  date            DateTime  @db.Date
+  /// Signed: positive = money in, negative = money out.
+  amountCents     Int       @map("amount_cents")
+  kind            EntryKind
+  monthItemId     String?   @unique @map("month_item_id") @db.Uuid
+  /// Shared by the two legs of a transfer.
+  transferGroupId String?   @map("transfer_group_id") @db.Uuid
+  description     String
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account   FinancialAccount @relation(fields: [accountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  monthItem MonthItem?       @relation(fields: [monthItemId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([monthItemId, userId])
+  @@index([userId, accountId, date])
+  @@index([transferGroupId])
+  @@map("account_entries")
+}
+
+// ──────────────────────────── Cards ────────────────────────────
+
+/// A credit card. Never store the card number, CVV or bank credentials.
+/// Its invoice appears once per month in the sheet (source CARD_INVOICE).
+model CreditCard {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  name       String
+  icon       String
+  color      String
+  /// Day the invoice closes; purchases on/after it go to the next invoice.
+  closingDay Int      @map("closing_day")
+  /// Day the invoice is due.
+  dueDay     Int      @map("due_day")
+  limitCents Int?     @map("limit_cents")
+  /// First invoice month shown in the sheet.
+  startMonth DateTime @map("start_month") @db.Date
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purchases CardPurchase[]
+  invoices  MonthItem[]
+
+  @@unique([id, userId])
+  @@unique([userId, name])
+  @@map("credit_cards")
+}
+
+/// A purchase split in installments. Installment i (0-based) belongs to the
+/// invoice of first_month + i; the cents left over go to the first ones.
+model CardPurchase {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  cardId           String   @map("card_id") @db.Uuid
+  description      String
+  totalCents       Int      @map("total_cents")
+  installmentCount Int      @map("installment_count")
+  purchaseDate     DateTime @map("purchase_date") @db.Date
+  /// Invoice month of the first installment.
+  firstMonth       DateTime @map("first_month") @db.Date
+  icon             String
+  color            String
+  notes            String?
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card CreditCard @relation(fields: [cardId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([id, userId])
+  @@index([userId, cardId, firstMonth])
+  @@map("card_purchases")
+}
+
+// ──────────────────────────── Loans ────────────────────────────
+
+/// A loan paid in monthly installments; each installment is a line of the
+/// month it is due (source LOAN).
+model Loan {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  name             String
+  icon             String
+  color            String
+  /// Amount received (optional, to show the total interest).
+  principalCents   Int?     @map("principal_cents")
+  installmentCents Int      @map("installment_cents")
+  installmentCount Int      @map("installment_count")
+  /// Installments already paid before the loan was added to the app (1..n are not shown).
+  paidOutsideCount Int      @default(0) @map("paid_outside_count")
+  firstMonth       DateTime @map("first_month") @db.Date
+  dueDay           Int?     @map("due_day")
+  notes            String?
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  installments MonthItem[]
+
+  @@unique([id, userId])
+  @@map("loans")
+}
+
+// ───────────────────────────── System ─────────────────────────────
+
+/// Append-only trail of sensitive changes (balance edits, deletions, auth).
+/// Never store passwords, tokens or full card data in `metadata`.
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id") @db.Uuid
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
