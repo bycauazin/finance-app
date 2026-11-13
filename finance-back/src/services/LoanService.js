@@ -1,8 +1,11 @@
 import LoanDao from "../daos/LoanDao.js";
 import MonthItemDao from "../daos/MonthItemDao.js";
+import PrepaymentDao from "../daos/PrepaymentDao.js";
 import { withTransaction } from "../database/transaction.js";
 import { ConflictError, NotFoundError, ValidationError } from "../shared/errors.js";
-import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, dbToYearMonth, dueDateIn, monthsBetween, yearMonthToDb } from "../utils/dateUtils.js";
+import { prepaidFrom } from "../utils/cardUtils.js";
+import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, dbToCivilDate, dbToYearMonth, dueDateIn, monthsBetween, todayIn, yearMonthToDb } from "../utils/dateUtils.js";
+import { formatBRL } from "../utils/moneyUtils.js";
 import AccountService from "./AccountService.js";
 import AuditService from "./AuditService.js";
 import LedgerService from "./LedgerService.js";
@@ -41,7 +44,7 @@ class LoanService {
     const rows = [];
     for (const loan of loans) {
       const n = this.numberIn(loan, ym);
-      if (n) rows.push({ userId, month, source: "LOAN", loanId: loan.id, installmentNumber: n, ...this.lineValues(loan, ym) });
+      if (n && n < prepaidFrom(loan)) rows.push({ userId, month, source: "LOAN", loanId: loan.id, installmentNumber: n, ...this.lineValues(loan, ym) });
     }
     return rows;
   }
@@ -50,12 +53,25 @@ class LoanService {
     const byNumber = new Map(lines.map((l) => [l.installmentNumber, l]));
     const first = dbToYearMonth(loan.firstMonth);
     const installments = [];
+    const from = prepaidFrom(loan);
     for (let n = loan.paidOutsideCount + 1; n <= loan.installmentCount; n++) {
       const line = byNumber.get(n);
       const month = addMonthsToYearMonth(first, n - 1);
-      installments.push({ number: n, month, amountCents: line?.amountCents ?? loan.installmentCents, status: line?.status ?? "PENDING", monthItemId: line?.id ?? null });
+      const status = n >= from ? "PREPAID" : (line?.status ?? "PENDING");
+      installments.push({ number: n, month, amountCents: line?.amountCents ?? loan.installmentCents, status, monthItemId: n >= from ? null : (line?.id ?? null) });
     }
-    const paidInApp = installments.filter((i) => i.status === "PAID");
+    const paidInApp = installments.filter((i) => i.status === "PAID" || i.status === "PREPAID");
+    const prepayments = (loan.prepayments ?? []).map((p) => ({
+      id: p.id,
+      fromNumber: p.fromNumber,
+      toNumber: p.toNumber,
+      count: p.toNumber - p.fromNumber + 1,
+      originalCents: p.originalCents,
+      paidCents: p.paidCents,
+      discountCents: p.originalCents - p.paidCents,
+      date: dbToCivilDate(p.date),
+      monthItemId: p.monthItemId,
+    }));
     const open = installments.filter((i) => i.status === "PENDING");
     const totalCents = loan.installmentCents * loan.installmentCount;
     const next = open.find((i) => i.month >= today) ?? open[0] ?? null;
@@ -73,8 +89,8 @@ class LoanService {
       dueDay: loan.dueDay,
       notes: loan.notes,
       totalCents,
-      /** Total paid over the principal (null when the principal is unknown). */
-      interestCents: loan.principalCents ? totalCents - loan.principalCents : null,
+      /** Total paid over the principal, minus prepayment discounts (null when the principal is unknown). */
+      interestCents: loan.principalCents ? totalCents - prepayments.reduce((t, p) => t + p.discountCents, 0) - loan.principalCents : null,
       paidCount: loan.paidOutsideCount + paidInApp.length,
       remainingCount: open.length,
       remainingCents: open.reduce((t, i) => t + i.amountCents, 0),
@@ -82,6 +98,8 @@ class LoanService {
       next,
       isFinished: open.length === 0,
       installments,
+      prepayments,
+      discountCents: prepayments.reduce((t, p) => t + p.discountCents, 0),
     };
   }
 
@@ -161,6 +179,10 @@ class LoanService {
   async update(userId, id, input) {
     return withTransaction(async (tx) => {
       const loan = await this.findOwnedOrThrow(userId, id, { tx });
+      const scheduleChange = ["installmentCount", "paidOutsideCount", "firstMonth"].some((k) => k in input);
+      if (scheduleChange && loan.prepayments.length > 0) {
+        throw new ConflictError("Este empréstimo tem parcelas adiantadas. Desfaça o adiantamento para mudar parcelas ou o primeiro mês.");
+      }
       const lines = await MonthItemDao.listByLoans(userId, [id], { tx });
       const paidNumbers = lines.filter((l) => l.status === "PAID").map((l) => l.installmentNumber);
 
@@ -215,12 +237,85 @@ class LoanService {
     await withTransaction(async (tx) => {
       const loan = await this.findOwnedOrThrow(userId, id, { tx });
       const lines = await MonthItemDao.listByLoans(userId, [id], { tx });
+      if (loan.prepayments.length > 0) throw new ConflictError("Este empréstimo tem parcelas adiantadas e não pode ser excluído.");
       if (lines.some((l) => l.status === "PAID")) {
         throw new ConflictError("Este empréstimo tem parcelas pagas e não pode ser excluído. Para quitar, reduza o número de parcelas.");
       }
       await MonthItemDao.deleteUnpaidByLoan(userId, id, { tx });
       await LoanDao.deleteOwned(userId, id, { tx });
       await AuditService.record({ userId, action: "loan.deleted", entityType: "loan", entityId: id, metadata: { name: loan.name } }, { tx });
+    });
+  }
+
+  // ───────────── Paying installments ahead of time ─────────────
+
+  /**
+   * Pays the last `count` open installments ahead of time: one expense line
+   * in the month of `date` (out of the account) with the amount paid; those
+   * installments leave the coming months. The discount is kept.
+   */
+  async prepay(userId, id, input) {
+    return withTransaction(async (tx) => {
+      const loan = await this.findOwnedOrThrow(userId, id, { tx });
+      const dto = this.toDto(loan, await MonthItemDao.listByLoans(userId, [id], { tx }));
+      const open = dto.installments.filter((i) => i.status === "PENDING");
+      if (open.length === 0) throw new ConflictError("Este empréstimo não tem parcelas em aberto.");
+      if (input.count > open.length) {
+        throw new ValidationError("Parcelas demais.", { count: `Dá para adiantar até ${open.length} ${open.length === 1 ? "parcela" : "parcelas"}.` });
+      }
+      const chosen = open.slice(-input.count);
+      if (chosen.at(-1).number !== prepaidFrom(loan) - 1) throw new ConflictError("As últimas parcelas deste empréstimo já estão pagas: não dá para adiantar.");
+      const originalCents = chosen.reduce((t, i) => t + i.amountCents, 0);
+      if (input.paidCents > originalCents) {
+        throw new ValidationError("Valor maior que o das parcelas.", { paidCents: `As parcelas somam ${formatBRL(originalCents)}.` });
+      }
+      const date = input.date ?? todayIn();
+      if (date > todayIn()) throw new ValidationError("A data não pode ser no futuro.", { date: "Escolha hoje ou um dia anterior." });
+      const accountId = await AccountService.resolvePaymentAccount(userId, input.accountId, { tx });
+
+      const fromNumber = chosen[0].number;
+      const toNumber = chosen.at(-1).number;
+      const which = fromNumber === toNumber ? `Parcela ${fromNumber} de ${loan.installmentCount}` : `Parcelas ${fromNumber} a ${toNumber} de ${loan.installmentCount}`;
+      const discount = originalCents - input.paidCents;
+      const item = await MonthItemDao.create(
+        userId,
+        {
+          month: yearMonthToDb(date.slice(0, 7)),
+          kind: "EXPENSE",
+          source: "ONE_OFF",
+          name: `Adiantamento ${loan.name}`.slice(0, 60),
+          icon: loan.icon,
+          color: loan.color,
+          amountCents: input.paidCents,
+          dueDate: civilDateToDb(date),
+          status: "PAID",
+          paidAt: civilDateToDb(date),
+          accountId,
+          notes: discount > 0 ? `${which} · desconto de ${formatBRL(discount)}` : which,
+        },
+        { tx },
+      );
+      await LedgerService.recordItemEntry(item, date, { tx });
+      await PrepaymentDao.create(userId, { loanId: id, fromNumber, toNumber, originalCents, paidCents: input.paidCents, date: civilDateToDb(date), monthItemId: item.id }, { tx });
+      // Lines already created for those installments go away.
+      await MonthItemDao.deleteManyOwned(userId, { loanId: id, status: { not: "PAID" }, installmentNumber: { gte: fromNumber } }, { tx });
+      await AuditService.record({ userId, action: "loan.prepaid", entityType: "loan", entityId: id, metadata: { fromNumber, toNumber, originalCents, paidCents: input.paidCents } }, { tx });
+      return this.get(userId, id, { tx });
+    });
+  }
+
+  /** Undoes the latest prepayment: its expense line is removed and the installments come back. */
+  async removePrepayment(userId, id, prepaymentId) {
+    return withTransaction(async (tx) => {
+      const loan = await this.findOwnedOrThrow(userId, id, { tx });
+      const prepayment = loan.prepayments.find((p) => p.id === prepaymentId);
+      if (!prepayment) throw new NotFoundError("Adiantamento não encontrado.");
+      if (prepayment.fromNumber !== prepaidFrom(loan)) throw new ConflictError("Desfaça primeiro o adiantamento mais recente deste empréstimo.");
+      await LedgerService.removeItemEntry(userId, prepayment.monthItemId, { tx });
+      // Deleting the line removes the prepayment too (cascade).
+      await MonthItemDao.deleteOwned(userId, prepayment.monthItemId, { tx });
+      await AuditService.record({ userId, action: "loan.prepayment_undone", entityType: "loan", entityId: id, metadata: { prepaymentId, paidCents: prepayment.paidCents } }, { tx });
+      return this.get(userId, id, { tx });
     });
   }
 }

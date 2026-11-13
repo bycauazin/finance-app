@@ -4,7 +4,14 @@ import { BaseController } from "./BaseController.js";
 /** Credit cards and their installment purchases. */
 class CardController extends BaseController {
   get routes() {
-    return { base: "/cards", id: "/cards/:id", purchases: "/cards/:id/purchases", purchase: "/card-purchases/:id" };
+    return {
+      base: "/cards",
+      id: "/cards/:id",
+      purchases: "/cards/:id/purchases",
+      purchase: "/card-purchases/:id",
+      prepay: "/card-purchases/:id/prepay",
+      prepayment: "/card-purchases/:id/prepayments/:prepaymentId",
+    };
   }
 
   list() {
@@ -42,6 +49,17 @@ class CardController extends BaseController {
     return async (req, res) => {
       await CardService.removePurchase(this.userId(req), req.validated.params.id);
       this.noContent(res);
+    };
+  }
+
+  prepay() {
+    return async (req, res) => this.created(res, await CardService.prepayPurchase(this.userId(req), req.validated.params.id, req.validated.body));
+  }
+
+  removePrepayment() {
+    return async (req, res) => {
+      const { id, prepaymentId } = req.validated.params;
+      this.ok(res, await CardService.removePrepayment(this.userId(req), id, prepaymentId));
     };
   }
 }

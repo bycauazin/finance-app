@@ -1,6 +1,7 @@
 import CardPurchaseDao from "../daos/CardPurchaseDao.js";
 import LoanDao from "../daos/LoanDao.js";
 import MonthItemDao from "../daos/MonthItemDao.js";
+import PrepaymentDao from "../daos/PrepaymentDao.js";
 import RecurringItemDao from "../daos/RecurringItemDao.js";
 import { withTransaction } from "../database/transaction.js";
 import { MAX_REPORT_MONTHS } from "../shared/constants.js";
@@ -180,6 +181,9 @@ class MonthService {
     return withTransaction(async (tx) => {
       const item = await this.findItemOrThrow(userId, id, { tx });
       this.assertDateInMonth(input.dueDate, dbToYearMonth(item.month));
+      if (input.amountCents !== undefined && input.amountCents !== item.amountCents && (await PrepaymentDao.findByMonthItem(userId, id, { tx }))) {
+        throw new ConflictError("Este é um adiantamento de empréstimo: para mudar o valor, desfaça-o em Empréstimos e lance de novo.");
+      }
       const data = { ...input };
       if ("dueDate" in input) data.dueDate = input.dueDate ? civilDateToDb(input.dueDate) : null;
       if (input.paidAt !== undefined) {
@@ -235,6 +239,9 @@ class MonthService {
     return withTransaction(async (tx) => {
       const item = await this.findItemOrThrow(userId, id, { tx });
       if (item.status !== "PAID") throw new ConflictError("Este item não está pago.");
+      if (await PrepaymentDao.findByMonthItem(userId, id, { tx })) {
+        throw new ConflictError("Este é um adiantamento de empréstimo: para desfazer, exclua a linha ou use Empréstimos.");
+      }
       await LedgerService.removeItemEntry(userId, id, { tx });
       const updated = await MonthItemDao.updateOwned(userId, id, { status: "PENDING", paidAt: null, accountId: null }, { tx });
       await AuditService.record(
@@ -269,6 +276,11 @@ class MonthService {
       if (item.source !== "ONE_OFF") {
         const where = { RECURRING: "encerre a conta fixa", CARD_INVOICE: "gerencie o cartão em Cartões", LOAN: "ajuste o empréstimo em Empréstimos" }[item.source];
         throw new ConflictError(`Este item é gerado automaticamente: use “não houve este mês” ou ${where}.`);
+      }
+      const prepayment = await PrepaymentDao.findByMonthItem(userId, id, { tx });
+      if (prepayment) {
+        const latest = await PrepaymentDao.latestFor(userId, { loanId: prepayment.loanId }, { tx });
+        if (latest.id !== prepayment.id) throw new ConflictError("Desfaça primeiro o adiantamento mais recente deste empréstimo.");
       }
       await LedgerService.removeItemEntry(userId, id, { tx });
       await MonthItemDao.deleteOwned(userId, id, { tx });

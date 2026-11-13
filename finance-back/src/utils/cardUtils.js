@@ -35,6 +35,15 @@ export function installmentIn(purchase, ym) {
   return { number: index + 1, amountCents: splitInstallments(purchase.totalCents, purchase.installmentCount)[index] };
 }
 
+/**
+ * Prepayments always take the last open installments, so the prepaid ones are
+ * a tail: every number from the returned one on. `installmentCount + 1` = none.
+ * Works for card purchases and loans ({ installmentCount, prepayments: [{ fromNumber }] }).
+ */
+export function prepaidFrom(source) {
+  return (source.prepayments ?? []).reduce((min, p) => Math.min(min, p.fromNumber), source.installmentCount + 1);
+}
+
 /** All installments of a purchase: [{ number, month, amountCents }]. */
 export function installmentSchedule(purchase) {
   return splitInstallments(purchase.totalCents, purchase.installmentCount).map((amountCents, index) => ({

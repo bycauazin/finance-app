@@ -13,4 +13,8 @@ router.get(routes.id, requireAuth, loan.ById.validate, LoanController.get());
 router.patch(routes.id, requireAuth, loan.Update.validate, LoanController.update());
 router.delete(routes.id, requireAuth, loan.ById.validate, LoanController.remove());
 
+// Paying the last installments ahead of time (with discount)
+router.post(routes.prepay, requireAuth, loan.Prepay.validate, LoanController.prepay());
+router.delete(routes.prepayment, requireAuth, loan.PrepaymentById.validate, LoanController.removePrepayment());
+
 export default router;

@@ -17,4 +17,8 @@ router.post(routes.purchases, requireAuth, card.CreatePurchase.validate, CardCon
 router.patch(routes.purchase, requireAuth, card.UpdatePurchase.validate, CardController.updatePurchase());
 router.delete(routes.purchase, requireAuth, card.ById.validate, CardController.removePurchase());
 
+// Paying the last installments ahead of time (with discount)
+router.post(routes.prepay, requireAuth, card.Prepay.validate, CardController.prepay());
+router.delete(routes.prepayment, requireAuth, card.PrepaymentById.validate, CardController.removePrepayment());
+
 export default router;

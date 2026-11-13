@@ -35,6 +35,8 @@ import RecurringEnd from "./recurring/End.js";
 import RecurringList from "./recurring/List.js";
 import RecurringUpdate from "./recurring/Update.js";
 import ById from "./shared/ById.js";
+import Prepay from "./shared/Prepay.js";
+import PrepaymentById from "./shared/PrepaymentById.js";
 
 const forms = {
   shared: { ById },
@@ -49,8 +51,8 @@ const forms = {
     Entries: AccountEntries,
     ById,
   },
-  card: { List: CardList, Create: CardCreate, Update: CardUpdate, CreatePurchase: CardCreatePurchase, UpdatePurchase: CardUpdatePurchase, ById },
-  loan: { Create: LoanCreate, Update: LoanUpdate, ById },
+  card: { List: CardList, Create: CardCreate, Update: CardUpdate, CreatePurchase: CardCreatePurchase, UpdatePurchase: CardUpdatePurchase, Prepay, PrepaymentById, ById },
+  loan: { Create: LoanCreate, Update: LoanUpdate, Prepay, PrepaymentById, ById },
   debt: { Create: DebtCreate, Update: DebtUpdate, Pay: DebtPay, ById },
   category: { List: CategoryList, Create: CategoryCreate, Update: CategoryUpdate, ById },
   recurring: { List: RecurringList, Create: RecurringCreate, Update: RecurringUpdate, End: RecurringEnd, ById },

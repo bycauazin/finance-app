@@ -1,12 +1,14 @@
 import CardPurchaseDao from "../daos/CardPurchaseDao.js";
 import CreditCardDao from "../daos/CreditCardDao.js";
 import MonthItemDao from "../daos/MonthItemDao.js";
+import PrepaymentDao from "../daos/PrepaymentDao.js";
 import RecurringItemDao from "../daos/RecurringItemDao.js";
 import { withTransaction } from "../database/transaction.js";
 import { ConflictError, NotFoundError, ValidationError, isUniqueViolation } from "../shared/errors.js";
-import { installmentIn, installmentSchedule, invoiceMonthFor, lastInstallmentMonth } from "../utils/cardUtils.js";
-import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, dbToCivilDate, dbToYearMonth, dueDateIn, yearMonthToDb } from "../utils/dateUtils.js";
+import { installmentIn, installmentSchedule, invoiceMonthFor, lastInstallmentMonth, prepaidFrom } from "../utils/cardUtils.js";
+import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, dbToCivilDate, dbToYearMonth, dueDateIn, todayIn, yearMonthToDb } from "../utils/dateUtils.js";
 import { formatMonthShort } from "../utils/monthLabel.js";
+import { formatBRL } from "../utils/moneyUtils.js";
 import AuditService from "./AuditService.js";
 
 const UPCOMING_MONTHS = 6;
@@ -30,6 +32,23 @@ class CardService {
       totalCents: purchase.totalCents,
       installmentCount: purchase.installmentCount,
       firstMonth: dbToYearMonth(purchase.firstMonth),
+      prepayments: (purchase.prepayments ?? []).map((p) => this.prepaymentDto(p)),
+    };
+  }
+
+  /** Installments paid ahead of time (shared shape with loans). */
+  prepaymentDto(p) {
+    return {
+      id: p.id,
+      fromNumber: p.fromNumber,
+      toNumber: p.toNumber,
+      count: p.toNumber - p.fromNumber + 1,
+      originalCents: p.originalCents,
+      paidCents: p.paidCents,
+      discountCents: p.originalCents - p.paidCents,
+      date: dbToCivilDate(p.date),
+      invoiceMonth: p.invoiceMonth ? dbToYearMonth(p.invoiceMonth) : null,
+      monthItemId: p.monthItemId ?? null,
     };
   }
 
@@ -38,7 +57,24 @@ class CardService {
     const rows = [];
     for (const p of purchases.map((x) => (x.firstMonth instanceof Date ? this.plain(x) : x))) {
       const inst = installmentIn(p, ym);
-      if (inst) rows.push({ purchaseId: p.id, description: p.description, icon: p.icon, color: p.color, number: inst.number, count: p.installmentCount, amountCents: inst.amountCents });
+      if (inst && inst.number < prepaidFrom(p)) {
+        rows.push({ purchaseId: p.id, description: p.description, icon: p.icon, color: p.color, number: inst.number, count: p.installmentCount, amountCents: inst.amountCents });
+      }
+      for (const pre of p.prepayments ?? []) {
+        if (pre.invoiceMonth !== ym) continue;
+        rows.push({
+          purchaseId: p.id,
+          prepaymentId: pre.id,
+          description: `${p.description} · adiantamento`,
+          icon: p.icon,
+          color: p.color,
+          number: pre.fromNumber,
+          toNumber: pre.toNumber,
+          count: p.installmentCount,
+          discountCents: pre.discountCents,
+          amountCents: pre.paidCents,
+        });
+      }
     }
     return rows.sort((a, b) => b.amountCents - a.amountCents);
   }
@@ -134,9 +170,12 @@ class CardService {
 
   purchaseDto(card, purchase, lines) {
     const plain = this.plain(purchase);
-    const installments = installmentSchedule(plain).map((i) => ({ ...i, status: this.installmentStatus(card, lines, i.month) }));
-    const paid = installments.filter((i) => i.status === "PAID");
-    const lockedByApp = installments.some((i) => i.status === "PAID" && i.month >= dbToYearMonth(card.startMonth));
+    const from = prepaidFrom(plain);
+    const installments = installmentSchedule(plain).map((i) => ({ ...i, status: i.number >= from ? "PREPAID" : this.installmentStatus(card, lines, i.month) }));
+    const paid = installments.filter((i) => i.status !== "PENDING");
+    // A prepayment is still to pay while the invoice it went to is open.
+    const openPrepaid = plain.prepayments.filter((p) => this.installmentStatus(card, lines, p.invoiceMonth) !== "PAID");
+    const lockedByApp = plain.prepayments.length > 0 || installments.some((i) => i.status === "PAID" && i.month >= dbToYearMonth(card.startMonth));
     return {
       ...plain,
       cardId: purchase.cardId,
@@ -145,8 +184,9 @@ class CardService {
       notes: purchase.notes,
       installments,
       paidCount: paid.length,
-      remainingCents: installments.filter((i) => i.status !== "PAID").reduce((t, i) => t + i.amountCents, 0),
-      isFinished: paid.length === installments.length,
+      remainingCents: installments.filter((i) => i.status === "PENDING").reduce((t, i) => t + i.amountCents, 0) + openPrepaid.reduce((t, p) => t + p.paidCents, 0),
+      isFinished: paid.length === installments.length && openPrepaid.length === 0,
+      discountCents: plain.prepayments.reduce((t, p) => t + p.discountCents, 0),
       /** Has installments in invoices paid in the app: only name, icon and notes can change. */
       isLocked: lockedByApp,
     };
@@ -352,7 +392,7 @@ class CardService {
       if ("notes" in input) data.notes = input.notes ?? null;
       if (money) {
         if (current.isLocked) {
-          throw new ConflictError("Esta compra já tem parcelas em faturas pagas. Só dá para mudar nome, ícone e observações.");
+          throw new ConflictError("Esta compra já tem parcelas pagas ou adiantadas. Só dá para mudar nome, ícone e observações.");
         }
         const merged = {
           totalCents: input.totalCents ?? purchase.totalCents,
@@ -379,10 +419,89 @@ class CardService {
       const card = await this.findCardOrThrow(userId, purchase.cardId, { tx });
       const lines = this.linesByMonth(await MonthItemDao.listByCard(userId, card.id, {}, { tx }));
       if (this.purchaseDto(card, purchase, lines).isLocked) {
-        throw new ConflictError("Esta compra já tem parcelas em faturas pagas e não pode ser excluída.");
+        throw new ConflictError("Esta compra já tem parcelas pagas ou adiantadas e não pode ser excluída.");
       }
       await CardPurchaseDao.deleteOwned(userId, id, { tx });
       await this.refreshInvoices(userId, card.id, { tx });
+    });
+  }
+
+  // ───────────── Paying installments ahead of time ─────────────
+
+  /**
+   * Pays the last `count` open installments of a purchase ahead of time. Like
+   * the card issuers, the amount paid (with the discount) is charged in the
+   * invoice open on `date` (default today) and those installments leave the
+   * future invoices.
+   */
+  async prepayPurchase(userId, purchaseId, input) {
+    return withTransaction(async (tx) => {
+      const purchase = await this.findPurchaseOrThrow(userId, purchaseId, { tx });
+      const card = await this.findCardOrThrow(userId, purchase.cardId, { tx });
+      const date = input.date ?? todayIn();
+      if (date > todayIn()) throw new ValidationError("A data não pode ser no futuro.", { date: "Escolha hoje ou um dia anterior." });
+      const invoiceMonth = invoiceMonthFor(date, card.closingDay, card.dueDay);
+      const lines = this.linesByMonth(await MonthItemDao.listByCard(userId, card.id, {}, { tx }));
+      if (lines.get(invoiceMonth)?.status === "PAID") {
+        throw new ConflictError(`A fatura de ${formatMonthShort(invoiceMonth)} deste cartão já está paga. Desfaça o pagamento dela para lançar o adiantamento.`);
+      }
+
+      const dto = this.purchaseDto(card, purchase, lines);
+      // Only installments of later invoices, still open, can be paid ahead.
+      const open = dto.installments.filter((i) => i.status === "PENDING" && i.month > invoiceMonth);
+      if (open.length === 0) throw new ConflictError("Esta compra não tem parcelas futuras para adiantar.");
+      if (input.count > open.length) {
+        throw new ValidationError("Parcelas demais.", { count: `Dá para adiantar até ${open.length} ${open.length === 1 ? "parcela" : "parcelas"}.` });
+      }
+      const chosen = open.slice(-input.count);
+      if (chosen.at(-1).number !== prepaidFrom(dto) - 1) throw new ConflictError("As últimas parcelas desta compra já estão pagas: não dá para adiantar.");
+      const originalCents = chosen.reduce((t, i) => t + i.amountCents, 0);
+      if (input.paidCents > originalCents) {
+        throw new ValidationError("Valor maior que o das parcelas.", { paidCents: `As parcelas somam ${formatBRL(originalCents)}.` });
+      }
+
+      const created = await PrepaymentDao.create(
+        userId,
+        {
+          purchaseId,
+          fromNumber: chosen[0].number,
+          toNumber: chosen.at(-1).number,
+          originalCents,
+          paidCents: input.paidCents,
+          date: civilDateToDb(date),
+          invoiceMonth: yearMonthToDb(invoiceMonth),
+        },
+        { tx },
+      );
+      await this.refreshInvoices(userId, card.id, { tx });
+      await AuditService.record(
+        { userId, action: "card_purchase.prepaid", entityType: "card_purchase", entityId: purchaseId, metadata: { prepaymentId: created.id, originalCents, paidCents: input.paidCents } },
+        { tx },
+      );
+      return this.purchaseDto(card, await this.findPurchaseOrThrow(userId, purchaseId, { tx }), lines);
+    });
+  }
+
+  /** Undoes the latest prepayment of a purchase, while its invoice is still open. */
+  async removePrepayment(userId, purchaseId, prepaymentId) {
+    return withTransaction(async (tx) => {
+      const purchase = await this.findPurchaseOrThrow(userId, purchaseId, { tx });
+      const prepayment = purchase.prepayments.find((p) => p.id === prepaymentId);
+      if (!prepayment) throw new NotFoundError("Adiantamento não encontrado.");
+      const card = await this.findCardOrThrow(userId, purchase.cardId, { tx });
+      const lines = this.linesByMonth(await MonthItemDao.listByCard(userId, card.id, {}, { tx }));
+      const invoiceMonth = dbToYearMonth(prepayment.invoiceMonth);
+      if (lines.get(invoiceMonth)?.status === "PAID") {
+        throw new ConflictError(`A fatura de ${formatMonthShort(invoiceMonth)} com esse adiantamento já está paga. Desfaça o pagamento dela antes.`);
+      }
+      if (prepayment.fromNumber !== prepaidFrom(purchase)) throw new ConflictError("Desfaça primeiro o adiantamento mais recente desta compra.");
+      await PrepaymentDao.deleteOwned(userId, prepaymentId, { tx });
+      await this.refreshInvoices(userId, card.id, { tx });
+      await AuditService.record(
+        { userId, action: "card_purchase.prepayment_undone", entityType: "card_purchase", entityId: purchaseId, metadata: { prepaymentId, paidCents: prepayment.paidCents } },
+        { tx },
+      );
+      return this.purchaseDto(card, await this.findPurchaseOrThrow(userId, purchaseId, { tx }), lines);
     });
   }
 }
