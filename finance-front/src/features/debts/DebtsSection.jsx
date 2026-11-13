@@ -52,7 +52,7 @@ function DebtRow({ debt, onPay, onEdit, onDelete, onUndoPayment }) {
         </div>
         <Menu
           items={[
-            { label: "Paguei uma parte / tudo", icon: Wallet, onSelect: onPay, hidden: debt.isSettled },
+            { label: "Registrar pagamento", icon: Wallet, onSelect: onPay, hidden: debt.isSettled },
             { label: "Editar", icon: Pencil, onSelect: onEdit },
             { label: "Excluir", icon: Trash2, onSelect: onDelete, danger: true, hidden: debt.payments.length > 0 },
           ]}

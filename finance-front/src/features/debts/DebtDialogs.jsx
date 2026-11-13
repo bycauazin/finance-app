@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input, Select } from "@/components/ui/Field";
@@ -30,7 +31,7 @@ export function DebtFormDialog({ open, onClose, onSaved, debt }) {
     const fieldErrors = {};
     if (!person.trim()) fieldErrors.person = "Para quem você deve? Ex.: Pai";
     if (amount <= 0) fieldErrors.amountCents = "Informe o valor.";
-    if (paidOutside >= amount && amount > 0) fieldErrors.paidOutsideCents = "Deve ser menor que o valor total.";
+    if (paidOutside > amount && amount > 0) fieldErrors.paidOutsideCents = "Não pode ser maior que o valor total.";
     if (hasDue && !dueDate) fieldErrors.dueDate = "Escolha a data.";
     if (Object.keys(fieldErrors).length) return setErrors(fieldErrors);
 
@@ -84,7 +85,7 @@ export function DebtFormDialog({ open, onClose, onSaved, debt }) {
         <Field label="Valor total" error={errors.amountCents}>
           {(a11y) => <MoneyInput {...a11y} value={amount} onChange={setAmount} />}
         </Field>
-        <Field label="Já paguei" optional error={errors.paidOutsideCents} hint="O que você já pagou antes de anotar aqui.">
+        <Field label="Já paguei" optional error={errors.paidOutsideCents} hint="O que você já pagou antes. Não mexe no seu saldo.">
           {(a11y) => <MoneyInput {...a11y} value={paidOutside} onChange={setPaidOutside} />}
         </Field>
         <div className="flex flex-col gap-2">
@@ -100,10 +101,16 @@ export function DebtFormDialog({ open, onClose, onSaved, debt }) {
             <p className="text-[12.5px] text-muted">Sem data: fica como “pagar quando der”.</p>
           )}
         </div>
-        {amount > 0 && paidOutside < amount && (
+        {amount > 0 && paidOutside <= amount && (
           <p className="rounded-[10px] bg-sunk px-3.5 py-2.5 text-[13px] text-muted">
-            Falta pagar <strong className="num text-ink">{formatBRL(amount - paidOutside, { reveal: true })}</strong>
-            {person.trim() ? ` para ${person.trim()}` : ""}.
+            {paidOutside === amount ? (
+              "Já está quitada: fica só como registro."
+            ) : (
+              <>
+                Falta pagar <strong className="num text-ink">{formatBRL(amount - paidOutside, { reveal: true })}</strong>
+                {person.trim() ? ` para ${person.trim()}` : ""}.
+              </>
+            )}
           </p>
         )}
       </form>
@@ -118,6 +125,7 @@ export function DebtPayDialog({ open, onClose, onSaved, debt, accounts }) {
   const [amount, setAmount] = useState(debt?.remainingCents ?? 0);
   const [date, setDate] = useState(today());
   const [accountId, setAccountId] = useState(usable.find((a) => a.isPrimary)?.id ?? usable[0]?.id ?? "");
+  const [when, setWhen] = useState("now"); // "now" = leaves the account | "before" = already paid, balance untouched
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   if (!debt) return null;
@@ -125,10 +133,14 @@ export function DebtPayDialog({ open, onClose, onSaved, debt, accounts }) {
   async function submit(e) {
     e.preventDefault();
     if (amount <= 0) return setErrors({ amountCents: "Informe o valor." });
+    if (amount > debt.remainingCents) return setErrors({ amountCents: `Falta ${formatBRL(debt.remainingCents)}.` });
     setSaving(true);
     try {
-      const res = await api(`/debts/${debt.id}/payments`, { method: "POST", body: { amountCents: amount, date, accountId: accountId || null } });
-      toast.success(res.data.isSettled ? `Dívida com ${debt.person} quitada.` : `Pago ${formatBRL(amount)} para ${debt.person}. Falta ${formatBRL(res.data.remainingCents)}.`);
+      const res =
+        when === "before"
+          ? await api(`/debts/${debt.id}`, { method: "PATCH", body: { paidOutsideCents: debt.paidOutsideCents + amount } })
+          : await api(`/debts/${debt.id}/payments`, { method: "POST", body: { amountCents: amount, date, accountId: accountId || null } });
+      toast.success(res.data.isSettled ? `Dívida com ${debt.person} quitada.` : `${formatBRL(amount)} para ${debt.person}. Falta ${formatBRL(res.data.remainingCents)}.`);
       onSaved();
       onClose();
     } catch (error) {
@@ -158,13 +170,32 @@ export function DebtPayDialog({ open, onClose, onSaved, debt, accounts }) {
       }
     >
       <form id="debt-pay-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
+        <div role="radiogroup" aria-label="Quando pagou" className="grid grid-cols-2 gap-1 rounded-[10px] bg-sunk p-1">
+          {[
+            ["now", "Saiu da conta agora"],
+            ["before", "Já tinha pago antes"],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={when === value}
+              onClick={() => setWhen(value)}
+              className={cn("rounded-[7px] px-2 py-2 text-[13px] transition-colors", when === value ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink")}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <Field label="Valor" error={errors.amountCents}>
           {(a11y) => <MoneyInput {...a11y} value={amount} onChange={setAmount} autoFocus />}
         </Field>
-        <Field label="Data" error={errors.date}>
-          {(a11y) => <Input {...a11y} type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />}
-        </Field>
-        {usable.length > 1 && (
+        {when === "now" && (
+          <Field label="Data" error={errors.date}>
+            {(a11y) => <Input {...a11y} type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />}
+          </Field>
+        )}
+        {when === "now" && usable.length > 1 && (
           <Field label="Saiu de">
             {(a11y) => (
               <Select {...a11y} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
@@ -178,7 +209,17 @@ export function DebtPayDialog({ open, onClose, onSaved, debt, accounts }) {
             )}
           </Field>
         )}
-        <p className="rounded-[10px] bg-sunk px-3.5 py-2.5 text-[13px] text-muted">Sai do saldo e aparece no mês como “Pago a {debt.person}”.</p>
+        <p className="rounded-[10px] bg-sunk px-3.5 py-2.5 text-[13px] text-muted">
+          {when === "now" ? (
+            <>
+              <strong className="text-ink">Sai do seu saldo</strong> e aparece no mês como “Pago a {debt.person}”.
+            </>
+          ) : (
+            <>
+              Só diminui a dívida. <strong className="text-ink">Não mexe no seu saldo</strong> nem no mês.
+            </>
+          )}
+        </p>
       </form>
     </Dialog>
   );
