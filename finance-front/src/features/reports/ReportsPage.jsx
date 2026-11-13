@@ -132,10 +132,10 @@ function BillsChart({ rows }) {
                           Contas <span className="num text-ink">{formatBRL(s.expenses.plannedCents)}</span>
                         </p>
                         <p className="flex justify-between text-muted">
-                          Salário <span className="num text-ink">{formatBRL(s.salary.plannedCents)}</span>
+                          Entrou <span className="num text-ink">{formatBRL(s.incomeCents ?? s.salary.plannedCents)}</span>
                         </p>
                         <p className="flex justify-between font-[560] text-ink">
-                          {s.resultCents < 0 ? "Falta" : "Sobra"} <span className={cn("num", s.resultCents < 0 ? "text-late" : "text-paid")}>{formatBRL(Math.abs(s.resultCents))}</span>
+                          {s.balanceCents < 0 ? "Falta" : "Sobra"} <span className={cn("num", s.balanceCents < 0 ? "text-late" : "text-paid")}>{formatBRL(Math.abs(s.balanceCents))}</span>
                         </p>
                       </div>
                     </div>
@@ -181,8 +181,8 @@ export function ReportsPage() {
   const future = (rows ?? []).filter((r) => r.timing === "future");
   const avgBills = past.length ? Math.round(past.reduce((t, r) => t + r.summary.expenses.plannedCents, 0) / past.length) : 0;
   const committed = future.reduce((t, r) => t + r.summary.expenses.bySource.cards + r.summary.expenses.bySource.loans, 0);
-  const negatives = (rows ?? []).filter((r) => r.summary.salary.plannedCents > 0 && r.summary.resultCents < 0);
-  const worst = (rows ?? []).reduce((w, r) => (!w || r.summary.resultCents < w.summary.resultCents ? r : w), null);
+  const negatives = (rows ?? []).filter((r) => r.summary.salary.plannedCents > 0 && r.summary.balanceCents < 0);
+  const worst = (rows ?? []).reduce((w, r) => (!w || r.summary.balanceCents < w.summary.balanceCents ? r : w), null);
 
   return (
     <div className="flex flex-col gap-7">
@@ -220,14 +220,14 @@ export function ReportsPage() {
             <Tile
               label="Meses no vermelho"
               value={String(negatives.length)}
-              hint={negatives.length ? negatives.map((r) => monthShort(r.month)).slice(0, 4).join(", ") : "o salário cobre todos"}
+              hint={negatives.length ? negatives.map((r) => monthShort(r.month)).slice(0, 4).join(", ") : "o que entra cobre as contas"}
               tone={negatives.length ? "late" : "paid"}
             />
             <Tile
               label="Mês mais apertado"
               value={worst ? monthShort(worst.month) : "—"}
-              hint={worst ? `${worst.summary.resultCents < 0 ? "falta" : "sobra"} ${formatBRL(Math.abs(worst.summary.resultCents))}` : undefined}
-              tone={worst && worst.summary.resultCents < 0 ? "late" : undefined}
+              hint={worst ? `${worst.summary.balanceCents < 0 ? "falta" : "sobra"} ${formatBRL(Math.abs(worst.summary.balanceCents))}` : undefined}
+              tone={worst && worst.summary.balanceCents < 0 ? "late" : undefined}
             />
           </div>
 
@@ -257,7 +257,7 @@ export function ReportsPage() {
                       </th>
                     ))}
                     <th className="label px-3 py-2 text-right font-[600]">Contas</th>
-                    <th className="label px-3 py-2 text-right font-[600]">Resultado</th>
+                    <th className="label px-3 py-2 text-right font-[600]">Saldo</th>
                     <th className="label px-3 py-2 text-right font-[600]">Extras</th>
                     <th className="label px-4 py-2 text-right font-[600]">Empréstimos</th>
                   </tr>
@@ -282,7 +282,7 @@ export function ReportsPage() {
                           </td>
                         ))}
                         <td className="num px-3 py-2.5 text-right font-[600]">{formatBRL(s.expenses.plannedCents)}</td>
-                        <td className={cn("num px-3 py-2.5 text-right font-[600]", s.resultCents < 0 ? "text-late" : "text-paid")}>{formatBRL(s.resultCents)}</td>
+                        <td className={cn("num px-3 py-2.5 text-right font-[600]", s.balanceCents < 0 ? "text-late" : "text-paid")}>{formatBRL(s.balanceCents)}</td>
                         <td className={cn("num px-3 py-2.5 text-right", s.extras.receivedCents ? "text-paid" : "text-faint")}>{formatBRL(s.extras.receivedCents)}</td>
                         <td className={cn("num px-4 py-2.5 text-right", s.loansReceived?.receivedCents ? "text-paid" : "text-faint")}>{formatBRL(s.loansReceived?.receivedCents ?? 0)}</td>
                       </tr>

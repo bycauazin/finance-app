@@ -315,16 +315,20 @@ export function MonthPage() {
           <div
             className={cn(
               "col-span-2 flex items-center gap-3 border-t border-rule px-4 py-3.5 md:col-span-1 md:flex-col md:items-start md:gap-1 md:border-t-0 md:px-5 md:py-5",
-              s.resultCents < 0 && "bg-late-soft",
+              s.balanceCents < 0 && "bg-late-soft",
             )}
           >
-            {s.resultCents < 0 && <AlertTriangle className="size-5 shrink-0 text-late md:hidden" aria-hidden />}
+            {s.balanceCents < 0 && <AlertTriangle className="size-5 shrink-0 text-late md:hidden" aria-hidden />}
             <div className="min-w-0 flex-1 md:flex-none">
-              <p className={cn("label", s.resultCents < 0 && "text-late")}>{s.resultCents < 0 ? "Falta no mês" : "Sobra do salário"}</p>
-              <RollingMoney cents={Math.abs(s.resultCents)} className={cn("display mt-0.5 block text-[22px] md:text-[28px]", s.resultCents < 0 ? "text-late" : "text-paid")} />
+              <p className={cn("label", s.balanceCents < 0 && "text-late")}>{s.balanceCents < 0 ? "Falta no mês" : "Sobra no mês"}</p>
+              <RollingMoney cents={Math.abs(s.balanceCents)} className={cn("display mt-0.5 block text-[22px] md:text-[28px]", s.balanceCents < 0 ? "text-late" : "text-paid")} />
             </div>
-            <p className="max-w-[46%] text-right text-[12.5px] leading-snug text-muted md:max-w-none md:text-left md:text-[13px]">
-              {s.resultCents < 0 ? "o salário não cobre as contas do mês" : "depois de pagar as contas do mês"}
+            <p className="max-w-[48%] text-right text-[12.5px] leading-snug text-muted md:max-w-none md:text-left md:text-[13px]">
+              {s.balanceCents < 0
+                ? "o que entrou não cobre as contas do mês"
+                : s.resultCents < 0
+                  ? `só com o salário faltaria ${formatBRL(-s.resultCents)}`
+                  : "tudo que entrou menos as contas"}
             </p>
           </div>
         </section>
@@ -415,11 +419,16 @@ export function MonthPage() {
 
             {/* Totals, accounting style */}
             <div className="border-t border-rule-strong bg-sunk py-3">
-              <TotalLine label="Contas do mês" cents={s.expenses.plannedCents} />
               <TotalLine label="Salário" cents={s.salary.plannedCents} />
-              <TotalLine label={s.resultCents < 0 ? "Falta" : "Sobra"} cents={s.resultCents} strong tone={s.resultCents < 0 ? "late" : "paid"} />
-              {s.extras.receivedCents > 0 && <TotalLine label="Extras recebidos" cents={s.extras.receivedCents} tone="paid" />}
-              {s.loansReceived?.receivedCents > 0 && <TotalLine label="Empréstimos recebidos" cents={s.loansReceived.receivedCents} tone="paid" />}
+              {s.extras.receivedCents > 0 && <TotalLine label="+ Extras recebidos" cents={s.extras.receivedCents} tone="paid" />}
+              {s.loansReceived?.receivedCents > 0 && <TotalLine label="+ Empréstimos recebidos" cents={s.loansReceived.receivedCents} tone="paid" />}
+              <TotalLine label="− Contas do mês" cents={s.expenses.plannedCents} />
+              <TotalLine label={s.balanceCents < 0 ? "Falta no mês" : "Sobra no mês"} cents={s.balanceCents} strong tone={s.balanceCents < 0 ? "late" : "paid"} />
+              {s.resultCents !== s.balanceCents && (
+                <p className="px-4 pt-1 text-[12px] text-muted md:pl-[52px]">
+                  Só salário − contas: {s.resultCents < 0 ? "falta" : "sobra"} {formatBRL(Math.abs(s.resultCents))}
+                </p>
+              )}
             </div>
           </div>
         )}
