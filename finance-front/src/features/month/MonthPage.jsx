@@ -1,13 +1,14 @@
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Briefcase, CircleCheck, CreditCard, HandCoins, MoreHorizontal, PiggyBank, Plus, Receipt, Repeat, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Briefcase, ChevronRight, CircleCheck, CircleHelp, CreditCard, HandCoins, HandHeart, MoreHorizontal, PiggyBank, Receipt, Repeat, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
-import { ConfirmDialog } from "@/components/ui/Dialog";
+import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
 import { Menu } from "@/components/ui/Menu";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/auth/AuthProvider";
 import { PurchaseFormDialog } from "@/features/cards/PurchaseFormDialog";
 import { TransferDialog } from "@/features/accounts/MoneyMoveDialogs";
+import { DebtFormDialog } from "@/features/debts/DebtDialogs";
 import { FirstSteps } from "@/features/help/FirstSteps";
 import { QuickEntryDialog } from "@/features/quick/QuickEntryDialog";
 import { LoanFormDialog } from "@/features/loans/LoanFormDialog";
@@ -67,18 +68,6 @@ function SectionHead({ title, aside }) {
   );
 }
 
-function AddLine({ onClick, children }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] text-faint transition-colors hover:bg-highlight-soft hover:text-ink md:pl-[52px]"
-    >
-      <Plus className="size-3.5" aria-hidden /> {children}
-    </button>
-  );
-}
-
 function TotalLine({ label, cents, strong, tone }) {
   return (
     <div className="flex items-baseline justify-between gap-4 px-4 py-1.5 md:pl-[52px] md:pr-[168px]">
@@ -115,6 +104,9 @@ export function MonthPage() {
   const [loanOpen, setLoanOpen] = useState(false);
   const [showAllCarry, setShowAllCarry] = useState(false);
   const [quick, setQuick] = useState(null); // "expense" | "income" | "invest"
+  const [debtOpen, setDebtOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const debts = useApi("/debts");
 
   // Slide direction when changing months (set when navigating).
   const [direction, setDirection] = useState("none");
@@ -126,6 +118,7 @@ export function MonthPage() {
     accounts.reload();
     rules.reload();
     cards.reload();
+    debts.reload();
   };
 
   async function action(item, path, message) {
@@ -270,11 +263,13 @@ export function MonthPage() {
         <Menu
           className="flex"
           items={[
-            { label: "Conta a pagar este mês (ainda não paga)", icon: Receipt, onSelect: () => openItem("EXPENSE") },
-            { label: "Nova conta fixa (todo mês)", icon: Repeat, onSelect: () => openRule("EXPENSE") },
-            { label: "Compra parcelada com detalhes", icon: CreditCard, onSelect: () => (cards.data?.length ? setPurchaseForm({ open: true, cardId: null }) : navigate("/configuracoes/cartoes")) },
+            { label: "Conta a pagar", icon: Receipt, onSelect: () => openItem("EXPENSE") },
+            { label: "Nova conta fixa", icon: Repeat, onSelect: () => openRule("EXPENSE") },
+            { label: "Compra parcelada", icon: CreditCard, onSelect: () => (cards.data?.length ? setPurchaseForm({ open: true, cardId: null }) : navigate("/configuracoes/cartoes")) },
             { label: "Novo empréstimo", icon: HandCoins, onSelect: () => setLoanOpen(true) },
+            { label: "Dívida com alguém", icon: HandHeart, onSelect: () => setDebtOpen(true) },
             { label: "Cadastrar salário", icon: Briefcase, onSelect: () => openRule("SALARY"), hidden: salaries.length > 0 },
+            { label: "O que é cada opção?", icon: CircleHelp, onSelect: () => setHelpOpen(true) },
           ]}
           trigger={(props) => (
             <ActionCell icon={MoreHorizontal} tone="text-muted" onClick={props.toggle} aria-expanded={props["aria-expanded"]} aria-haspopup="menu">
@@ -334,6 +329,16 @@ export function MonthPage() {
         </section>
       ) : (
         !error && <Skeleton className="h-[150px] rounded-[14px] md:h-[124px]" />
+      )}
+
+      {debts.meta?.totals?.owedCents > 0 && (
+        <Link to="/dinheiro#dividas" className="sheet flex items-center gap-3 px-4 py-3 transition-colors hover:bg-sunk">
+          <HandHeart className="size-5 shrink-0 text-muted" aria-hidden />
+          <span className="min-w-0 flex-1 text-[14px]">
+            Você deve <span className="num font-[600]">{formatBRL(debts.meta.totals.owedCents)}</span> para {debts.meta.totals.people} {debts.meta.totals.people === 1 ? "pessoa" : "pessoas"}
+          </span>
+          <ChevronRight className="size-4 text-muted" aria-hidden />
+        </Link>
       )}
 
       {month === currentMonth() && data?.month === month && (
@@ -403,19 +408,20 @@ export function MonthPage() {
 
             <SectionHead title="A pagar" aside={<span className="text-[12px] text-muted tabular-nums">{s.expenses.paidCount} de {s.expenses.count} pagas</span>} />
             <ul className="divide-y divide-rule stagger">{bills.map((item) => row(item))}</ul>
-            <AddLine onClick={() => openRule("EXPENSE")}>nova conta fixa</AddLine>
-            <AddLine onClick={() => setQuick("expense")}>registrar saída</AddLine>
 
-            <SectionHead title="A receber" />
-            {salaries.length === 0 ? (
-              <AddLine onClick={() => openRule("SALARY")}>cadastrar salário</AddLine>
-            ) : (
-              <ul className="divide-y divide-rule">{salaries.map((item) => row(item))}</ul>
+            {salaries.length > 0 && (
+              <>
+                <SectionHead title="A receber" />
+                <ul className="divide-y divide-rule">{salaries.map((item) => row(item))}</ul>
+              </>
             )}
 
-            <SectionHead title="Outras entradas" aside={<span className="text-[12px] text-muted">extras e empréstimos · fora da conta do salário</span>} />
-            {extras.length > 0 && <ul className="divide-y divide-rule">{extras.map((item) => row(item))}</ul>}
-            <AddLine onClick={() => setQuick("income")}>registrar entrada</AddLine>
+            {extras.length > 0 && (
+              <>
+                <SectionHead title="Outras entradas" aside={<span className="text-[12px] text-muted">extras e empréstimos</span>} />
+                <ul className="divide-y divide-rule">{extras.map((item) => row(item))}</ul>
+              </>
+            )}
 
             {/* Totals, accounting style */}
             <div className="border-t border-rule-strong bg-sunk py-3">
@@ -458,6 +464,23 @@ export function MonthPage() {
       />
       <PurchaseFormDialog open={purchaseForm.open} cards={cards.data} cardId={purchaseForm.cardId} onClose={() => setPurchaseForm({ open: false, cardId: null })} onSaved={refresh} />
       <LoanFormDialog open={loanOpen} onClose={() => setLoanOpen(false)} onSaved={refresh} />
+      <DebtFormDialog key={debtOpen ? "debt-open" : "debt-closed"} open={debtOpen} onClose={() => setDebtOpen(false)} onSaved={debts.reload} />
+      <Dialog open={helpOpen} onClose={() => setHelpOpen(false)} size="sm" title="Mais opções" description="O que cada uma faz.">
+        <dl className="flex flex-col gap-3 text-[13.5px]">
+          {[
+            ["Conta a pagar", "Uma conta que aparece só neste mês e ainda não foi paga (ex.: conserto que vence dia 20). Fica na lista para marcar quando pagar. Gasto que já foi pago, use Saída."],
+            ["Nova conta fixa", "Algo que se repete todo mês (internet, faculdade, assinatura). Cadastra uma vez e aparece sozinho nos meses."],
+            ["Compra parcelada", "Compra no cartão com mais detalhes: total ou valor da parcela, fatura de início, compras antigas."],
+            ["Novo empréstimo", "Parcelas que aparecem nos próximos meses e o valor que caiu na conta."],
+            ["Dívida com alguém", "Dinheiro que você deve para uma pessoa. Data opcional; paga quando der."],
+          ].map(([term, text]) => (
+            <div key={term}>
+              <dt className="font-[600]">{term}</dt>
+              <dd className="mt-0.5 text-muted">{text}</dd>
+            </div>
+          ))}
+        </dl>
+      </Dialog>
       <QuickEntryDialog open={quick === "expense" || quick === "income"} mode={quick === "income" ? "income" : "expense"} accounts={accounts.data} cards={cards.data} onClose={() => setQuick(null)} onSaved={refresh} />
       <TransferDialog open={quick === "invest"} accounts={accounts.data} onClose={() => setQuick(null)} onSaved={refresh} />
       <PaidDateDialog key={dateItem?.id ?? "none"} open={Boolean(dateItem)} item={dateItem} onClose={() => setDateItem(null)} onSaved={refresh} />
