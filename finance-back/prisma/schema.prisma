@@ -33,6 +33,13 @@ model User {
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  /// Budget goals (% of income): needs / wants / savings — default 50/30/20.
+  budgetNeedsPct    Int @default(50) @map("budget_needs_pct")
+  budgetWantsPct    Int @default(30) @map("budget_wants_pct")
+  budgetSavingsPct  Int @default(20) @map("budget_savings_pct")
+  /// Emergency reserve goal, in months of the month's bills.
+  reserveGoalMonths Int @default(6) @map("reserve_goal_months")
+
   sessions     Session[]
   settings     UserSettings?
   accounts     FinancialAccount[]

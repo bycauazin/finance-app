@@ -88,6 +88,18 @@ describe("session", () => {
     expect(user.startMonth).toMatch(/^\d{4}-\d{2}$/);
   });
 
+  it("budget goals default to 50/30/20 and 6 months, and can be changed (summing 100%)", async () => {
+    const { agent } = await createLoggedInUser();
+    const me = (await agent.get("/api/v1/auth/me")).body.data.user;
+    expect(me.budget).toEqual({ needsPct: 50, wantsPct: 30, savingsPct: 20, reserveGoalMonths: 6 });
+
+    const bad = await agent.patch("/api/v1/me").set("Origin", ORIGIN).send({ budget: { needsPct: 60, wantsPct: 30, savingsPct: 20, reserveGoalMonths: 6 } });
+    expect(bad.status).toBe(422);
+    const ok = await agent.patch("/api/v1/me").set("Origin", ORIGIN).send({ budget: { needsPct: 60, wantsPct: 25, savingsPct: 15, reserveGoalMonths: 3 } });
+    expect(ok.body.data.user.budget).toEqual({ needsPct: 60, wantsPct: 25, savingsPct: 15, reserveGoalMonths: 3 });
+    expect((await agent.get("/api/v1/auth/me")).body.data.user.budget.reserveGoalMonths).toBe(3);
+  });
+
   it("logout revokes the session server-side", async () => {
     const { agent } = await createLoggedInUser();
     expect((await agent.get("/api/v1/auth/me")).status).toBe(200);

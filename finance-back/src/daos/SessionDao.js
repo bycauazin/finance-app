@@ -1,6 +1,17 @@
 import { prisma } from "../database/prisma.js";
 
-const SESSION_USER_FIELDS = { id: true, email: true, name: true, role: true, onboardingCompletedAt: true, createdAt: true };
+const SESSION_USER_FIELDS = {
+  id: true,
+  email: true,
+  name: true,
+  role: true,
+  onboardingCompletedAt: true,
+  createdAt: true,
+  budgetNeedsPct: true,
+  budgetWantsPct: true,
+  budgetSavingsPct: true,
+  reserveGoalMonths: true,
+};
 
 /** Server-side sessions, stored by token hash. */
 class SessionDao {

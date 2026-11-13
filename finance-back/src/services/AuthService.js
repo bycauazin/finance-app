@@ -21,6 +21,13 @@ class AuthService {
       onboardingCompletedAt: user.onboardingCompletedAt,
       /** Month the user started using the app: reports start here (no history before it). */
       startMonth: user.createdAt ? yearMonthOf(todayIn(undefined, user.createdAt)) : null,
+      /** Budget goals (% of income) and emergency reserve goal (months). */
+      budget: {
+        needsPct: user.budgetNeedsPct ?? 50,
+        wantsPct: user.budgetWantsPct ?? 30,
+        savingsPct: user.budgetSavingsPct ?? 20,
+        reserveGoalMonths: user.reserveGoalMonths ?? 6,
+      },
     };
   }
 
@@ -68,10 +75,13 @@ class AuthService {
     return SessionService.invalidate(sessionId);
   }
 
-  async updateProfile(userId, { name, onboardingCompleted }) {
+  async updateProfile(userId, { name, onboardingCompleted, budget }) {
     const data = {};
     if (name !== undefined) data.name = name;
     if (onboardingCompleted !== undefined) data.onboardingCompletedAt = onboardingCompleted ? new Date() : null;
+    if (budget) {
+      Object.assign(data, { budgetNeedsPct: budget.needsPct, budgetWantsPct: budget.wantsPct, budgetSavingsPct: budget.savingsPct, reserveGoalMonths: budget.reserveGoalMonths });
+    }
     return this.toPublicUser(await UserDao.updateById(userId, data));
   }
 
