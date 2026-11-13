@@ -82,6 +82,8 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
   const [accountId, setAccountId] = useState("");
   const [cardId, setCardId] = useState("");
   const [count, setCount] = useState(1);
+  // Credit: the amount typed is the whole purchase or the value of each installment.
+  const [amountMode, setAmountMode] = useState("total"); // "total" | "installment"
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -97,6 +99,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
     const saved = lastCard();
     setCardId(activeCards.some((c) => c.id === saved) ? saved : (activeCards[0]?.id ?? ""));
     setCount(1);
+    setAmountMode("total");
     setErrors({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -105,7 +108,9 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
   const credit = !income && method === "credit";
   const benefit = income && incomeType === "benefit";
   const benefitAccount = benefitAccounts.find((a) => a.id === benefitId);
-  const parts = useMemo(() => (credit ? splitInstallments(amount, count) : []), [credit, amount, count]);
+  const perInstallment = credit && count > 1 && amountMode === "installment";
+  const totalCents = perInstallment ? amount * count : amount;
+  const parts = useMemo(() => (credit ? splitInstallments(totalCents, count) : []), [credit, totalCents, count]);
   const firstInvoice = credit && card && /^\d{4}-\d{2}-\d{2}$/.test(date) ? invoiceMonthFor(date, card.closingDay, card.dueDay) : null;
 
   async function submit(e) {
@@ -125,13 +130,13 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
       if (credit) {
         const res = await api(`/cards/${card.id}/purchases`, {
           method: "POST",
-          body: { description, totalCents: amount, installmentCount: count, purchaseDate: date, icon, color },
+          body: { description, totalCents, installmentCount: count, purchaseDate: date, icon, color },
         });
         rememberCard(card.id);
         toast.success(
           count === 1
             ? `${description}: ${formatBRL(amount)} na fatura de ${monthShort(res.data.firstMonth)} do ${card.name}.`
-            : `${description}: ${count}× no ${card.name}, a partir de ${monthShort(res.data.firstMonth)}.`,
+            : `${description}: ${count}× de ${formatBRL(parts[parts.length - 1])} no ${card.name}, a partir de ${monthShort(res.data.firstMonth)}.`,
         );
       } else {
         await api(`/months/${date.slice(0, 7)}/items`, {
@@ -201,7 +206,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
         <div className="flex flex-col items-center gap-1 rounded-[12px] bg-sunk px-4 py-4">
           <span className={cn("flex items-center gap-1.5 text-[13px] font-[560]", income ? "text-paid" : "text-accent")}>
             {income ? <ArrowDownLeft className="size-3.5" aria-hidden /> : <ArrowUpRight className="size-3.5" aria-hidden />}
-            {income ? "Entrou" : "Saiu"}
+            {income ? "Entrou" : perInstallment ? "Valor de cada parcela" : "Saiu"}
           </span>
           <MoneyInput
             aria-label="Valor"
@@ -320,19 +325,35 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
                     {n === 1 ? "À vista" : `${n}x`}
                   </button>
                 ))}
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={72}
-                  aria-label="Outro número de parcelas"
-                  placeholder="outro"
-                  value={QUICK_INSTALLMENTS.includes(count) ? "" : count}
-                  onChange={(e) => setCount(Math.min(72, Math.max(1, Number(e.target.value) || 1)))}
-                  className="h-8 w-20 rounded-full text-center"
-                />
+                <span className="w-20 shrink-0">
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={72}
+                    aria-label="Outro número de parcelas"
+                    placeholder="outro"
+                    value={QUICK_INSTALLMENTS.includes(count) ? "" : count}
+                    onChange={(e) => setCount(Math.min(72, Math.max(1, Number(e.target.value) || 1)))}
+                    className="h-8 rounded-full text-center"
+                  />
+                </span>
               </div>
             </div>
+            {count > 1 && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[13px] font-[560]">O valor que você digitou é</span>
+                <Segmented
+                  label="O valor digitado é"
+                  value={amountMode}
+                  onChange={setAmountMode}
+                  options={[
+                    { value: "total", label: "Total da compra" },
+                    { value: "installment", label: "De cada parcela" },
+                  ]}
+                />
+              </div>
+            )}
           </>
         ) : (
           !benefit &&
@@ -368,7 +389,8 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
                 <strong className="num text-ink">
                   {count}× {formatBRL(parts[parts.length - 1], { reveal: true })}
                 </strong>{" "}
-                nas faturas do {card.name} de {monthShort(firstInvoice)} a {monthShort(shiftMonth(firstInvoice, count - 1))}.
+                nas faturas do {card.name} de {monthShort(firstInvoice)} a {monthShort(shiftMonth(firstInvoice, count - 1))} · total{" "}
+                <strong className="num text-ink">{formatBRL(totalCents, { reveal: true })}</strong>.
               </>
             )
           ) : benefit ? (

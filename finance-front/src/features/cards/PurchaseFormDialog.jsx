@@ -172,27 +172,32 @@ export function PurchaseFormDialog({ open, onClose, onSaved, cards, cardId, purc
         </Field>
 
         <fieldset disabled={locked} className="contents">
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-[560]">Valor</span>
-              <div role="radiogroup" aria-label="Tipo de valor" className="flex rounded-[7px] bg-sunk p-0.5 text-[12px]">
-                {[
-                  ["total", "total"],
-                  ["installment", "da parcela"],
-                ].map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={v.mode === value}
-                    onClick={() => setValue("mode", value)}
-                    className={cn("rounded-[6px] px-2 py-0.5 transition-colors", v.mode === value ? "bg-paper text-ink shadow-sm" : "text-muted")}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <span className="text-[13px] font-[560]">Você sabe</span>
+            <div role="radiogroup" aria-label="Tipo de valor" className="grid grid-cols-2 gap-1 rounded-[10px] bg-sunk p-1">
+              {[
+                ["total", "O valor total"],
+                ["installment", "O valor da parcela"],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={v.mode === value}
+                  onClick={() => setValue("mode", value)}
+                  className={cn(
+                    "rounded-[7px] px-3 py-2 text-[13.5px] transition-colors",
+                    v.mode === value ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-[560]">{v.mode === "installment" ? "Valor de cada parcela" : "Valor total da compra"}</span>
             <Controller control={control} name="amountCents" render={({ field }) => <MoneyInput aria-label="Valor" value={field.value} onChange={field.onChange} aria-invalid={errors.amountCents ? true : undefined} />} />
             {errors.amountCents && <p className="text-[13px] text-late">{errors.amountCents.message}</p>}
           </div>
