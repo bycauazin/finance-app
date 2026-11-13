@@ -7,7 +7,6 @@ import { cn } from "@/lib/cn";
 import { useTheme } from "@/lib/theme";
 import { Brand } from "./Brand";
 import { NAV_ITEMS } from "./navigation";
-import { SideRails } from "./SideRails";
 import { ThemeToggle } from "./ThemeToggle";
 
 function UserMenu() {
@@ -108,7 +107,6 @@ export function AppLayout() {
   const section = pathname.split("/").slice(0, pathname.startsWith("/configuracoes") ? 3 : 2).join("/");
   return (
     <div className="min-h-dvh">
-      <SideRails />
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-paper">
         Pular para o conteúdo
       </a>

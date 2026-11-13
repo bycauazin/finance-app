@@ -24,16 +24,6 @@ export function onUnauthorized(listener) {
   return () => unauthorizedListeners.delete(listener);
 }
 
-/** Listeners notified after any successful change (POST/PATCH/PUT/DELETE). */
-const changeListeners = new Set();
-export function onDataChanged(listener) {
-  changeListeners.add(listener);
-  return () => changeListeners.delete(listener);
-}
-const notifyChange = (method) => {
-  if (method !== "GET") changeListeners.forEach((listener) => listener());
-};
-
 /**
  * @param {string} path  e.g. "/accounts" (prefixed with /api/v1)
  * @param {{ method?: string, body?: unknown, query?: Record<string, unknown>, signal?: AbortSignal }} [options]
@@ -64,7 +54,6 @@ export async function api(path, { method = "GET", body, query, signal } = {}) {
   }
 
   if (response.status === 204) {
-    notifyChange(method);
     return null;
   }
 
@@ -84,6 +73,5 @@ export async function api(path, { method = "GET", body, query, signal } = {}) {
     }
     throw error;
   }
-  notifyChange(method);
   return payload;
 }
