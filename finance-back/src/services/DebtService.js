@@ -83,7 +83,8 @@ class DebtService {
       const debt = await this.findOrThrow(userId, id, { tx });
       const amount = input.amountCents ?? debt.amountCents;
       const outside = input.paidOutsideCents ?? debt.paidOutsideCents;
-      if (outside >= amount) throw new ValidationError("O que já foi pago deve ser menor que o total.", { paidOutsideCents: "Deve ser menor que o valor total." });
+      const paidInApp = this.toDto(debt).paidInAppCents;
+      if (outside + paidInApp > amount) throw new ValidationError("O que já foi pago passa do total.", { paidOutsideCents: "Não pode passar do valor total." });
       const data = { ...input };
       if ("description" in input) data.description = input.description ?? null;
       if ("dueDate" in input) data.dueDate = input.dueDate ? civilDateToDb(input.dueDate) : null;

@@ -27,7 +27,9 @@ describe("debts to people", () => {
     expect(data.find((d) => d.person === "Pai")).toMatchObject({ isOverdue: true });
     expect(meta.totals).toMatchObject({ owedCents: 150_000, openCount: 2, people: 2 });
 
-    expect((await t.post("/debts", { person: "Irmã", amountCents: 1_000, paidOutsideCents: 1_000 })).status).toBe(422);
+    expect((await t.post("/debts", { person: "Irmã", amountCents: 1_000, paidOutsideCents: 1_001 })).status).toBe(422);
+    // already fully paid before the app: kept as history, settled
+    expect((await t.post("/debts", { person: "Irmã", amountCents: 1_000, paidOutsideCents: 1_000 })).body.data).toMatchObject({ isSettled: true, remainingCents: 0 });
   });
 
   it("paying leaves the account as an expense of that month and lowers the debt", async () => {

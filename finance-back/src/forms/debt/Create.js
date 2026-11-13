@@ -18,7 +18,7 @@ export default class Create extends BaseForm {
     return {
       body: z
         .object(debtFields)
-        .refine((d) => (d.paidOutsideCents ?? 0) < d.amountCents, { path: ["paidOutsideCents"], error: "Deve ser menor que o valor total." }),
+        .refine((d) => (d.paidOutsideCents ?? 0) <= d.amountCents, { path: ["paidOutsideCents"], error: "Não pode ser maior que o valor total." }),
     };
   }
 }
