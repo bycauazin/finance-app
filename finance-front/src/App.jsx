@@ -1,0 +1,63 @@
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
+import { AuthProvider } from "@/auth/AuthProvider";
+import { RequireAuth } from "@/auth/RequireAuth";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { Spinner } from "@/components/ui/States";
+import { ToastProvider } from "@/components/ui/Toast";
+import { NotFoundPage } from "@/pages/NotFoundPage";
+
+/** Loads a route's component on demand (one chunk per screen). */
+const page = (loader, exportName) => async () => ({ Component: (await loader())[exportName] });
+
+const router = createBrowserRouter([
+  { path: "/login", lazy: page(() => import("@/pages/LoginPage"), "LoginPage") },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <AppLayout />,
+        HydrateFallback: () => <Spinner className="p-10" />,
+        children: [
+          { index: true, element: <Navigate to="/mes" replace /> },
+          { path: "mes", lazy: page(() => import("@/features/month/MonthPage"), "MonthPage") },
+          { path: "mes/:month", lazy: page(() => import("@/features/month/MonthPage"), "MonthPage") },
+          { path: "dinheiro", lazy: page(() => import("@/features/accounts/AccountsPage"), "AccountsPage") },
+          { path: "relatorios", lazy: page(() => import("@/features/reports/ReportsPage"), "ReportsPage") },
+          { path: "ajuda", lazy: page(() => import("@/features/help/HelpPage"), "HelpPage") },
+          // Set-up screens, used once in a while, live under Configurações.
+          {
+            path: "configuracoes",
+            lazy: page(() => import("@/features/settings/SettingsLayout"), "SettingsLayout"),
+            children: [
+              { index: true, element: <Navigate to="/configuracoes/contas-fixas" replace /> },
+              { path: "contas-fixas", lazy: page(() => import("@/features/recurring/RecurringPage"), "RecurringPage") },
+              { path: "cartoes", lazy: page(() => import("@/features/cards/CardsPage"), "CardsPage") },
+              { path: "emprestimos", lazy: page(() => import("@/features/loans/LoansPage"), "LoansPage") },
+              { path: "contas", lazy: page(() => import("@/features/accounts/AccountsPage"), "ManageAccountsPage") },
+              { path: "perfil", lazy: page(() => import("@/features/settings/ProfileSettings"), "ProfileSettings") },
+              { path: "categorias", lazy: page(() => import("@/features/categories/CategoriesSettings"), "CategoriesSettings") },
+            ],
+          },
+          // Old addresses.
+          { path: "cartoes", element: <Navigate to="/configuracoes/cartoes" replace /> },
+          { path: "emprestimos", element: <Navigate to="/configuracoes/emprestimos" replace /> },
+          { path: "contas-fixas", element: <Navigate to="/configuracoes/contas-fixas" replace /> },
+          { path: "dashboard", element: <Navigate to="/mes" replace /> },
+          { path: "contas", element: <Navigate to="/dinheiro" replace /> },
+          { path: "recorrencias", element: <Navigate to="/configuracoes/contas-fixas" replace /> },
+          { path: "*", element: <NotFoundPage /> },
+        ],
+      },
+    ],
+  },
+]);
+
+export function App() {
+  return (
+    <ToastProvider>
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </ToastProvider>
+  );
+}
