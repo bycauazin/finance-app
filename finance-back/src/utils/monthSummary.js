@@ -1,0 +1,55 @@
+/**
+ * Month summary, mirroring the user's spreadsheet:
+ *   result = salary − bills of the month   (extras never count here)
+ * Pure function: easy to test and reuse in reports.
+ *
+ * @param {{ kind: string, status: string, amountCents: number, dueDate: string | null }[]} items
+ * @param {string} today civil date, used for "overdue"/"due soon"
+ */
+export function summarizeMonth(items, today) {
+  const active = items.filter((i) => i.status !== "SKIPPED");
+  const sum = (list) => list.reduce((total, i) => total + i.amountCents, 0);
+
+  const salaries = active.filter((i) => i.kind === "SALARY");
+  const expenses = active.filter((i) => i.kind === "EXPENSE");
+  const extras = active.filter((i) => i.kind === "EXTRA_INCOME" && i.status === "PAID");
+
+  const pendingExpenses = expenses.filter((i) => i.status === "PENDING");
+  const soonLimit = addDaysIso(today, 3);
+
+  const salaryPlanned = sum(salaries);
+  const expensesPlanned = sum(expenses);
+  const expensesPaid = sum(expenses.filter((i) => i.status === "PAID"));
+
+  return {
+    salary: {
+      plannedCents: salaryPlanned,
+      receivedCents: sum(salaries.filter((i) => i.status === "PAID")),
+    },
+    expenses: {
+      plannedCents: expensesPlanned,
+      paidCents: expensesPaid,
+      remainingCents: expensesPlanned - expensesPaid,
+      count: expenses.length,
+      /** Planned bills split by origin: fixed bills, cards, loans, one-offs. */
+      bySource: {
+        recurring: sum(expenses.filter((i) => i.source === "RECURRING")),
+        cards: sum(expenses.filter((i) => i.source === "CARD_INVOICE")),
+        loans: sum(expenses.filter((i) => i.source === "LOAN")),
+        oneOff: sum(expenses.filter((i) => i.source === "ONE_OFF")),
+      },
+      paidCount: expenses.length - pendingExpenses.length,
+    },
+    extras: { receivedCents: sum(extras) },
+    /** Salary minus the month's bills (negative = salary does not cover them). */
+    resultCents: salaryPlanned - expensesPlanned,
+    overdueCount: pendingExpenses.filter((i) => i.dueDate && i.dueDate < today).length,
+    dueSoonCount: pendingExpenses.filter((i) => i.dueDate && i.dueDate >= today && i.dueDate <= soonLimit).length,
+  };
+}
+
+function addDaysIso(civilDate, days) {
+  const d = new Date(`${civilDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
