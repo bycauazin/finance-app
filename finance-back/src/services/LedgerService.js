@@ -45,7 +45,11 @@ class LedgerService {
       await AccountEntryDao.deleteById(entry.id, options);
       return;
     }
-    await AccountEntryDao.updateById(entry.id, { amountCents: this.signedAmount(item.kind, item.amountCents), description: item.name }, options);
+    await AccountEntryDao.updateById(
+      entry.id,
+      { amountCents: this.signedAmount(item.kind, item.amountCents), description: item.name, ...(item.paidAt ? { date: item.paidAt } : {}) },
+      options,
+    );
   }
 
   /** Two legs (out of `from`, into `to`) sharing a transfer group id. */

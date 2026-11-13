@@ -73,6 +73,6 @@ export const DEFAULT_CATEGORIES = Object.freeze([
 
 export const RECURRING_KINDS = ["EXPENSE", "SALARY"];
 /** One-off lines a user can add to a month. */
-export const ONE_OFF_KINDS = ["EXPENSE", "EXTRA_INCOME"];
+export const ONE_OFF_KINDS = ["EXPENSE", "EXTRA_INCOME", "LOAN_RECEIVED"];
 /** Largest month range a report can request. */
 export const MAX_REPORT_MONTHS = 24;

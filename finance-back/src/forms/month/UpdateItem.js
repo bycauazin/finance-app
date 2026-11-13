@@ -15,6 +15,8 @@ export default class UpdateItem extends BaseForm {
           icon: iconSchema.optional(),
           color: colorSchema.optional(),
           notes: optionalTextSchema(500),
+          /** Only for paid lines: the day it was really paid/received. */
+          paidAt: civilDateSchema.optional(),
         })
         .refine((d) => Object.keys(d).length > 0, { error: "Nada para atualizar." }),
     };

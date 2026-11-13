@@ -222,6 +222,9 @@ enum MonthItemKind {
   /// Extra income (freelance…): recorded when received, never forecast, and
   /// not part of the "salary − bills" result.
   EXTRA_INCOME
+  /// Money received from a loan or an FGTS advance: cash in, but not income —
+  /// outside the "salary − bills" result and outside extras.
+  LOAN_RECEIVED
 }
 
 enum MonthItemSource {

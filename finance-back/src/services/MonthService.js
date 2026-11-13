@@ -182,8 +182,14 @@ class MonthService {
       this.assertDateInMonth(input.dueDate, dbToYearMonth(item.month));
       const data = { ...input };
       if ("dueDate" in input) data.dueDate = input.dueDate ? civilDateToDb(input.dueDate) : null;
+      if (input.paidAt !== undefined) {
+        if (item.status !== "PAID") throw new ConflictError("Só dá para mudar a data de algo já pago ou recebido.");
+        if (input.paidAt > todayIn()) throw new ValidationError("A data não pode ser no futuro.", { paidAt: "Escolha hoje ou um dia anterior." });
+        data.paidAt = civilDateToDb(input.paidAt);
+      }
       if ("notes" in input) data.notes = input.notes ?? null;
-      if (item.source === "RECURRING" || item.source === "LOAN") data.isOverridden = true;
+      const onlyDate = Object.keys(input).every((k) => k === "paidAt");
+      if ((item.source === "RECURRING" || item.source === "LOAN") && !onlyDate) data.isOverridden = true;
       if (item.source === "CARD_INVOICE" && input.amountCents !== undefined) {
         // The invoice total the user typed: what is not installments/subscriptions is "other spending".
         const charges = await this.invoiceCharges(userId, item, { tx });
@@ -196,7 +202,7 @@ class MonthService {
       }
 
       const updated = await MonthItemDao.updateOwned(userId, id, data, { tx });
-      if (updated.status === "PAID" && (input.amountCents !== undefined || input.name !== undefined)) {
+      if (updated.status === "PAID" && (input.amountCents !== undefined || input.name !== undefined || input.paidAt !== undefined)) {
         await LedgerService.syncItemEntry(updated, { tx });
       }
       return this.toItemDto(updated);

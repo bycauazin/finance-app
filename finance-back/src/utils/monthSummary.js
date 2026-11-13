@@ -13,6 +13,7 @@ export function summarizeMonth(items, today) {
   const salaries = active.filter((i) => i.kind === "SALARY");
   const expenses = active.filter((i) => i.kind === "EXPENSE");
   const extras = active.filter((i) => i.kind === "EXTRA_INCOME" && i.status === "PAID");
+  const loansIn = active.filter((i) => i.kind === "LOAN_RECEIVED" && i.status === "PAID");
 
   const pendingExpenses = expenses.filter((i) => i.status === "PENDING");
   const soonLimit = addDaysIso(today, 3);
@@ -41,6 +42,8 @@ export function summarizeMonth(items, today) {
       paidCount: expenses.length - pendingExpenses.length,
     },
     extras: { receivedCents: sum(extras) },
+    /** Loans / FGTS advances received: cash in, never part of the result. */
+    loansReceived: { receivedCents: sum(loansIn) },
     /** Salary minus the month's bills (negative = salary does not cover them). */
     resultCents: salaryPlanned - expensesPlanned,
     overdueCount: pendingExpenses.filter((i) => i.dueDate && i.dueDate < today).length,

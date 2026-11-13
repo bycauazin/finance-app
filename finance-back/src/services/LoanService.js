@@ -3,7 +3,9 @@ import MonthItemDao from "../daos/MonthItemDao.js";
 import { withTransaction } from "../database/transaction.js";
 import { ConflictError, NotFoundError, ValidationError } from "../shared/errors.js";
 import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, dbToYearMonth, dueDateIn, monthsBetween, yearMonthToDb } from "../utils/dateUtils.js";
+import AccountService from "./AccountService.js";
 import AuditService from "./AuditService.js";
+import LedgerService from "./LedgerService.js";
 
 /**
  * Loans. Installment n (1-based) is a line of month firstMonth + (n − 1)
@@ -102,20 +104,53 @@ class LoanService {
     return this.toDto(loan, await MonthItemDao.listByLoans(userId, [id], options));
   }
 
+  /**
+   * Registers a loan. With `received`, the money that came in is recorded in
+   * that month as "empréstimo recebido" (into the account), outside the
+   * salary − bills result.
+   */
   async create(userId, input) {
-    const loan = await LoanDao.create(userId, {
-      name: input.name,
-      icon: input.icon,
-      color: input.color,
-      principalCents: input.principalCents ?? null,
-      installmentCents: input.installmentCents,
-      installmentCount: input.installmentCount,
-      paidOutsideCount: input.paidOutsideCount ?? 0,
-      firstMonth: yearMonthToDb(input.firstMonth),
-      dueDay: input.dueDay ?? null,
-      notes: input.notes ?? null,
+    return withTransaction(async (tx) => {
+      const loan = await LoanDao.create(
+        userId,
+        {
+          name: input.name,
+          icon: input.icon,
+          color: input.color,
+          principalCents: input.principalCents ?? null,
+          installmentCents: input.installmentCents,
+          installmentCount: input.installmentCount,
+          paidOutsideCount: input.paidOutsideCount ?? 0,
+          firstMonth: yearMonthToDb(input.firstMonth),
+          dueDay: input.dueDay ?? null,
+          notes: input.notes ?? null,
+        },
+        { tx },
+      );
+      if (input.received) {
+        const { date } = input.received;
+        const accountId = await AccountService.resolvePaymentAccount(userId, input.received.accountId, { tx });
+        const item = await MonthItemDao.create(
+          userId,
+          {
+            month: yearMonthToDb(date.slice(0, 7)),
+            kind: "LOAN_RECEIVED",
+            source: "ONE_OFF",
+            name: input.name,
+            icon: input.icon,
+            color: input.color,
+            amountCents: input.principalCents,
+            dueDate: civilDateToDb(date),
+            status: "PAID",
+            paidAt: civilDateToDb(date),
+            accountId,
+          },
+          { tx },
+        );
+        await LedgerService.recordItemEntry(item, date, { tx });
+      }
+      return this.toDto(loan, []);
     });
-    return this.toDto(loan, []);
   }
 
   /**
