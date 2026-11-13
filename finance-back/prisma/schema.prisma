@@ -171,9 +171,12 @@ model Category {
   createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  parent   Category?  @relation("CategoryTree", fields: [parentId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
-  children Category[] @relation("CategoryTree")
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent         Category?       @relation("CategoryTree", fields: [parentId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  children       Category[]      @relation("CategoryTree")
+  monthItems     MonthItem[]
+  recurringItems RecurringItem[]
+  cardPurchases  CardPurchase[]
 
   @@unique([id, userId])
   @@index([userId, kind])
@@ -213,11 +216,14 @@ model RecurringItem {
   /// Subscription charged on this credit card (Spotify…): no line of its own,
   /// it is added to the card invoice of each month. Bills only (CHECK).
   cardId      String?       @map("card_id") @db.Uuid
+  /// What it is (Assinaturas, Moradia…): for the reports.
+  categoryId  String?       @map("category_id") @db.Uuid
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   card        CreditCard? @relation(fields: [cardId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  category    Category?   @relation(fields: [categoryId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
   occurrences MonthItem[]
 
   @@unique([id, userId])
@@ -277,6 +283,8 @@ model MonthItem {
   paidAt            DateTime?       @map("paid_at") @db.Date
   /// Account the money left/entered. Null = paid without tracking a balance.
   accountId         String?         @map("account_id") @db.Uuid
+  /// What it is (Lanches e delivery, Transporte por app…): for the reports.
+  categoryId        String?         @map("category_id") @db.Uuid
   /// True when this month's values were edited and must not follow the rule anymore.
   isOverridden      Boolean         @default(false) @map("is_overridden")
   notes             String?
@@ -292,6 +300,7 @@ model MonthItem {
   /// Set when this line is the payment of loan installments paid ahead of time.
   prepayment  InstallmentPrepayment?
   account     FinancialAccount?      @relation(fields: [accountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  category    Category?              @relation(fields: [categoryId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
   entry       AccountEntry?
 
   @@unique([id, userId])
@@ -302,6 +311,7 @@ model MonthItem {
   @@unique([loanId, month])
   @@index([userId, month])
   @@index([userId, status])
+  @@index([userId, categoryId])
   @@map("month_items")
 }
 
@@ -385,11 +395,14 @@ model CardPurchase {
   icon             String
   color            String
   notes            String?
+  /// What it is (Compras, Lazer…): for the reports.
+  categoryId       String?  @map("category_id") @db.Uuid
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user        User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   card        CreditCard              @relation(fields: [cardId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  category    Category?               @relation(fields: [categoryId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
   prepayments InstallmentPrepayment[]
 
   @@unique([id, userId])
