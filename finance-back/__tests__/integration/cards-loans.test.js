@@ -328,6 +328,25 @@ describe("money between accounts", () => {
     expect((await t.post(`/accounts/${caju.id}/benefit-credit`, {})).status).toBe(422);
   });
 
+  it("only one benefit account per user", async () => {
+    const t = await setup();
+    expect((await t.post("/accounts", sampleAccount({ name: "Caju", type: "BENEFIT", initialBalanceCents: 0 }))).status).toBe(201);
+    expect((await t.post("/accounts", sampleAccount({ name: "VR", type: "BENEFIT", initialBalanceCents: 0 }))).status).toBe(409);
+    const other = (await t.post("/accounts", sampleAccount({ name: "Itaú" }))).body.data;
+    expect((await t.patch(`/accounts/${other.id}`, { type: "BENEFIT" })).status).toBe(409);
+  });
+
+  it("a benefit account works like a normal account for income and spending", async () => {
+    const t = await setup();
+    const caju = (await t.post("/accounts", sampleAccount({ name: "Caju", type: "BENEFIT", initialBalanceCents: 0, initialBalanceDate: "2026-01-01" }))).body.data;
+    await t.post("/months/2026-01/items", { kind: "EXTRA_INCOME", name: "Caju", amountCents: 38_000, icon: "cooking-pot", color: "#e0843c", paid: true, paidAt: "2026-01-05", accountId: caju.id });
+    await t.post("/months/2026-01/items", { kind: "EXPENSE", name: "Mercado", amountCents: 12_000, icon: "shopping-cart", color: "#e0843c", paid: true, paidAt: "2026-01-10", accountId: caju.id });
+    expect((await t.get("/accounts")).body.data.find((a) => a.id === caju.id).currentBalanceCents).toBe(26_000);
+    const jan = (await t.get("/months/2026-01")).body.data.summary;
+    expect(jan.extras.receivedCents).toBe(38_000);
+    expect(jan.expenses.paidCents).toBe(12_000);
+  });
+
   it("only benefit accounts accept benefit credits", async () => {
     const t = await setup();
     const { main } = await twoAccounts(t);

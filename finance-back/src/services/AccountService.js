@@ -193,9 +193,16 @@ class AccountService {
   }
 
   /** The first account a user creates becomes primary automatically. */
+  /** Only one benefit account (Caju…) per user: it works like a normal account, but for specific spending. */
+  async assertSingleBenefit(userId, exceptId, options) {
+    const others = await AccountDao.countOwned(userId, { type: "BENEFIT", isActive: true, ...(exceptId ? { id: { not: exceptId } } : {}) }, options);
+    if (others > 0) throw new ConflictError("Você já tem uma conta de benefício.", { type: "Só pode haver uma conta de benefício." });
+  }
+
   async create(userId, input) {
     try {
       return await withTransaction(async (tx) => {
+        if (input.type === "BENEFIT") await this.assertSingleBenefit(userId, null, { tx });
         const existing = await AccountDao.countOwned(userId, {}, { tx });
         const isPrimary = input.isPrimary ?? (existing === 0 && input.type !== "BENEFIT");
         if (isPrimary) await AccountDao.clearPrimary(userId, null, { tx });
@@ -217,6 +224,8 @@ class AccountService {
       return await withTransaction(async (tx) => {
         const before = await AccountDao.findOwned(userId, id, { tx });
         if (!before) throw new NotFoundError("Conta não encontrada.");
+        const becomesBenefit = (input.type ?? before.type) === "BENEFIT" && (before.type !== "BENEFIT" || (!before.isActive && input.isActive === true));
+        if (becomesBenefit) await this.assertSingleBenefit(userId, id, { tx });
 
         const data = { ...input };
         if (input.initialBalanceDate) data.initialBalanceDate = civilDateToDb(input.initialBalanceDate);
