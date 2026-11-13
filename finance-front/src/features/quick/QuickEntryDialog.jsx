@@ -373,7 +373,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
             ) : (
               <>
                 <strong className="num text-ink">
-                  {count}× {formatBRL(parts[parts.length - 1])}
+                  {count}× {formatBRL(parts[parts.length - 1], { reveal: true })}
                 </strong>{" "}
                 nas faturas do {card.name} de {monthShort(firstInvoice)} a {monthShort(shiftMonth(firstInvoice, count - 1))}.
               </>

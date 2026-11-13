@@ -3,7 +3,12 @@
  * and convert what the user types; calculations happen in finance-back.
  */
 
+import { valuesHidden } from "./privacy";
+
 export const MAX_CENTS = 2_000_000_000;
+
+/** What an amount looks like while values are hidden (privacy mode). */
+export const HIDDEN_AMOUNT = "R$ ••••";
 
 const brl = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -19,15 +24,17 @@ const compactBrl = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 1,
 });
 
-/** 123456 → "R$ 1.234,56" */
-export function formatBRL(cents, { signed = false } = {}) {
+/** 123456 → "R$ 1.234,56" ("R$ ••••" while values are hidden, unless reveal) */
+export function formatBRL(cents, { signed = false, reveal = false } = {}) {
   if (!Number.isSafeInteger(cents)) return "—";
+  if (valuesHidden() && !reveal) return HIDDEN_AMOUNT;
   const text = brl.format(cents / 100).replace(/ /g, " ");
   return signed && cents > 0 ? `+${text}` : text;
 }
 
 /** 12345600 → "R$ 123,5 mil" — for chart axes only. */
 export function formatBRLCompact(cents) {
+  if (valuesHidden()) return "••••";
   return compactBrl.format(cents / 100).replace(/ /g, " ");
 }
 

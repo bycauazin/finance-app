@@ -4,9 +4,11 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { Menu } from "@/components/ui/Menu";
 import { cn } from "@/lib/cn";
+import { usePrivacy } from "@/lib/privacy";
 import { useTheme } from "@/lib/theme";
 import { Brand } from "./Brand";
 import { NAV_ITEMS } from "./navigation";
+import { PrivacyToggle } from "./PrivacyToggle";
 import { ThemeToggle } from "./ThemeToggle";
 
 function UserMenu() {
@@ -102,6 +104,8 @@ function DesktopNav() {
  */
 export function AppLayout() {
   useTheme(); // re-render toggles when the theme changes
+  // Amounts are formatted with the privacy flag: redraw the page when it flips.
+  const [hidden] = usePrivacy();
   const { pathname } = useLocation();
   // Month tabs (/mes/2026-12) slide on their own; only a new section replays the cascade.
   const section = pathname.split("/").slice(0, pathname.startsWith("/configuracoes") ? 3 : 2).join("/");
@@ -120,6 +124,7 @@ export function AppLayout() {
           <DesktopNav />
 
           <div className="ml-auto flex items-center gap-2">
+            <PrivacyToggle />
             <ThemeToggle />
             <UserMenu />
           </div>
@@ -127,7 +132,7 @@ export function AppLayout() {
       </header>
 
       <main id="conteudo" className="mx-auto w-full max-w-[1080px] px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 md:pt-9 md:pb-20">
-        <div key={section} className="page-enter">
+        <div key={`${section}|${hidden}`} className="page-enter">
           <Outlet />
         </div>
       </main>
