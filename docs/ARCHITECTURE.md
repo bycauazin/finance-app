@@ -58,13 +58,14 @@ Resposta da API: `{ meta: { success: true, ...meta }, data }` em sucesso e `{ me
 ## Cartões
 
 - O cartão guarda só nome, dia de fechamento, dia de vencimento e limite opcional. **Nunca** número, CVV ou credenciais.
-- Cada cartão ativo gera **uma linha por mês** no mês (`source = CARD_INVOICE`, chave única cartão+mês). O valor é **parcelas do mês + "outros gastos"** (`extra_cents`).
+- Cada cartão ativo gera **uma linha por mês** no mês (`source = CARD_INVOICE`, chave única cartão+mês). O valor é **parcelas do mês + assinaturas + "outros gastos"** (`extra_cents`).
 - **Mês da fatura** = mês em que ela vence. Compra antes do dia de fechamento entra na fatura que fecha naquele mês; no dia do fechamento ou depois, na seguinte. Se o vencimento é antes do fechamento (fecha 28, vence 5), a fatura vence no mês seguinte ao fechamento (`utils/cardUtils.js`).
 - Compra parcelada: a parcela *i* cai na fatura de `first_month + i`. A sobra de centavos vai para as primeiras parcelas.
-- Digitar o total da fatura (ex.: o cartão "gastos do mês passado") guarda a diferença como `extra_cents`. O total não pode ser menor que as parcelas.
+- Digitar o total da fatura (ex.: o cartão "gastos do mês passado") guarda a diferença como `extra_cents`. O total não pode ser menor que parcelas + assinaturas.
 - **Fatura paga fica congelada.** Compras novas ou editadas que mexeriam numa fatura paga são recusadas (409). Uma compra com parcela em fatura paga só aceita mudar nome, ícone e observações, e não pode ser excluída.
 - Parcelas de meses anteriores à "primeira fatura no app" (`start_month` do cartão) contam como já pagas, para cadastrar compras que já estavam em andamento.
-- Desativar o cartão remove as faturas em aberto do mês atual em diante. Cartão com fatura paga não pode ser excluído.
+- **Assinaturas no cartão** (Spotify, Claude…): uma conta fixa com `card_id` não gera linha própria; entra todo mês dentro da fatura daquele cartão (só contas a pagar, nunca o salário — CHECK). Passar uma conta fixa para o cartão (ou tirar) vale "a partir do mês X" e é recusado se esse mês já foi pago do outro jeito, para nunca contar duas vezes. Uma assinatura também não pode começar, mudar de preço ou acabar dentro de uma fatura já paga.
+- Desativar o cartão remove as faturas em aberto do mês atual em diante. Cartão com fatura paga não pode ser excluído. Cartão com assinatura ativa não pode ser desativado nem excluído (mova a assinatura antes).
 
 ## Empréstimos
 
