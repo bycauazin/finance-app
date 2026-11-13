@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Briefcase, ChevronRight, CircleCheck, CircleHelp, CreditCard, HandCoins, HandHeart, MoreHorizontal, PiggyBank, Receipt, Repeat, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Briefcase, ChevronRight, CircleCheck, CircleHelp, CreditCard, HandCoins, HandHeart, MoreHorizontal, PiggyBank, Plus, Receipt, Repeat, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
@@ -23,7 +23,7 @@ import { ItemFormDialog } from "./ItemFormDialog";
 import { MonthTabs } from "./MonthTabs";
 import { PaidDateDialog } from "./PaidDateDialog";
 import { PayDialog } from "./PayDialog";
-import { InkBar, RollingMoney } from "./SheetBits";
+import { RollingMoney } from "./SheetBits";
 import { SheetRow } from "./SheetRow";
 
 const NUDGE = {
@@ -53,6 +53,22 @@ function ActionCell({ icon: Icon, tone, nudge, children, onPointerDown, ...props
       <Icon className={cn("size-[22px] transition-transform duration-300", tone, NUDGE[nudge])} strokeWidth={2} aria-hidden />
       <span className="leading-tight">{children}</span>
     </button>
+  );
+}
+
+/**
+ * One number of the month summary (Entrou / Saiu / A pagar): a row on
+ * phones (label left, amount right), a column from md up.
+ */
+function MonthStat({ label, cents, tone, hint, hintTone }) {
+  return (
+    <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3 md:flex-col md:items-start md:justify-start md:gap-0 md:px-5 md:py-4">
+      <div className="min-w-0 md:contents">
+        <p className="text-[14px] text-ink md:order-1 md:text-[12.5px] md:font-[500] md:text-muted">{label}</p>
+        {hint && <p className={cn("truncate text-[12px] md:order-3 md:mt-0.5 md:text-[12.5px]", hintTone ?? "text-muted")}>{hint}</p>}
+      </div>
+      <RollingMoney cents={cents} className={cn("display shrink-0 text-[19px] md:order-2 md:mt-0.5 md:text-[24px]", tone)} />
+    </div>
   );
 }
 
@@ -187,6 +203,14 @@ export function MonthPage() {
   const hasAccounts = (accounts.data?.length ?? 0) > 0;
   const primary = accounts.data?.find((a) => a.isPrimary);
 
+  // Month at a glance: received so far, still to receive, bills left.
+  const inCents = s ? s.salary.receivedCents + s.extras.receivedCents + (s.loansReceived?.receivedCents ?? 0) : 0;
+  const toReceiveCents = s ? Math.max(0, s.salary.plannedCents - s.salary.receivedCents) : 0;
+  const pendingCount = s ? s.expenses.count - s.expenses.paidCount : 0;
+  // Hero: the primary account big; other everyday accounts beside it, never summed into it.
+  const otherAccounts = (accounts.data ?? []).filter((a) => a.isActive && !a.isPrimary && a.group === "available");
+  const heroAccount = primary ?? otherAccounts[0];
+
   const openRule = (kind) => setRuleForm({ open: true, kind, rule: null });
   const openItem = (kind) => setItemForm({ open: true, kind, item: null });
 
@@ -214,33 +238,57 @@ export function MonthPage() {
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
-      {/* Title: the month and the money available today */}
-      <header className="flex items-end justify-between gap-4">
-        <div className="min-w-0">
-          <p className="label flex items-center gap-2">
-            Seu mês
-            {timing === "future" && <span className="rounded-full bg-accent-soft px-2 py-px text-[11.5px] text-accent">previsão</span>}
-            {timing === "past" && <span className="rounded-full bg-sunk px-2 py-px text-[11.5px] text-muted">histórico</span>}
-          </p>
-          <h1 className="mt-0.5 text-[22px] font-[650] tracking-[-0.02em] capitalize md:text-[28px]" key={month}>
-            <span className="inline-block animate-[fade-up_380ms_cubic-bezier(.2,.8,.2,1)]">{monthName}</span> <span className="font-[400] text-muted">{year}</span>
-          </h1>
-          {timing && timing !== "current" && (
-            <button type="button" onClick={() => go(currentMonth())} className="mt-0.5 text-[13px] text-accent hover:underline">
-              ← voltar para {monthShort(currentMonth())}
-            </button>
-          )}
+      {/* Hero: the month and the money in the account today */}
+      <section className="sheet px-5 py-5 md:px-7 md:py-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="flex flex-wrap items-center gap-x-2 text-[20px] font-[650] tracking-[-0.02em] capitalize md:text-[24px]" key={month}>
+              <span className="inline-block animate-[fade-up_380ms_cubic-bezier(.2,.8,.2,1)]">
+                {monthName} <span className="font-[400] text-muted">{year}</span>
+              </span>
+              {timing === "future" && <span className="rounded-full bg-accent-soft px-2 py-px text-[11.5px] font-[560] tracking-normal text-accent normal-case">previsão</span>}
+              {timing === "past" && <span className="rounded-full bg-sunk px-2 py-px text-[11.5px] font-[560] tracking-normal text-muted normal-case">histórico</span>}
+            </h1>
+            {timing && timing !== "current" && (
+              <button type="button" onClick={() => go(currentMonth())} className="mt-0.5 text-[13px] text-accent hover:underline">
+                ← voltar para {monthShort(currentMonth())}
+              </button>
+            )}
+          </div>
         </div>
-        {hasAccounts ? (
-          <Link to="/dinheiro" className="group shrink-0 text-right" title="Ver Meu dinheiro">
-            <span className="label block">{primary ? `${primary.name} hoje` : "Saldo hoje"}</span>
-            <RollingMoney
-              cents={accounts.meta?.totalBalanceCents ?? 0}
-              className={cn("display block text-[24px] group-hover:underline md:text-[30px]", (accounts.meta?.totalBalanceCents ?? 0) < 0 && "text-late")}
-            />
-          </Link>
-        ) : null}
-      </header>
+        {heroAccount ? (
+          <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
+            <Link to="/dinheiro" className="group block" title="Ver Meu dinheiro">
+              <span className="label block">Saldo no {heroAccount.name}</span>
+              <RollingMoney
+                cents={heroAccount.currentBalanceCents}
+                className={cn("display block text-[38px] leading-[1.05] group-hover:underline md:text-[48px]", heroAccount.currentBalanceCents < 0 && "text-late")}
+              />
+            </Link>
+            {otherAccounts.filter((a) => a.id !== heroAccount.id && a.currentBalanceCents !== 0).length > 0 && (
+              <ul className="flex flex-wrap gap-x-6 gap-y-2 pb-1">
+                {otherAccounts
+                  .filter((a) => a.id !== heroAccount.id && a.currentBalanceCents !== 0)
+                  .map((a) => (
+                    <li key={a.id}>
+                      <Link to="/dinheiro" className="group block">
+                        <span className="label block">{a.name}</span>
+                        <RollingMoney cents={a.currentBalanceCents} className={cn("display block text-[18px] group-hover:underline md:text-[20px]", a.currentBalanceCents < 0 && "text-late")} />
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          hasAccounts === false &&
+          accounts.data && (
+            <Link to="/configuracoes/contas" className="mt-4 inline-block text-[14px] text-accent hover:underline">
+              Cadastre sua conta para ver o saldo →
+            </Link>
+          )
+        )}
+      </section>
 
       {/* Everyday shortcuts */}
       <div className="grid grid-cols-4 divide-x divide-rule overflow-hidden rounded-[14px] border border-rule bg-paper">
@@ -279,52 +327,29 @@ export function MonthPage() {
         />
       </div>
 
-      {/* Summary: what the month looks like */}
+      {/* Month: what came in, what went out, what is left to pay */}
       {s && data?.month === month ? (
-        <section aria-label="Resumo do mês" className="grid grid-cols-2 overflow-hidden rounded-[14px] border border-rule bg-paper md:grid-cols-3">
-          <div className="border-r border-rule px-4 py-4 md:px-5 md:py-5">
-            <p className="label">Salário</p>
-            <RollingMoney cents={s.salary.plannedCents} className="display mt-1 block text-[22px] md:text-[28px]" />
-            <p className="mt-1 text-[13px] text-muted">
-              {salaries.length === 0 ? (
-                <button type="button" onClick={() => openRule("SALARY")} className="text-accent hover:underline">
-                  cadastrar salário
-                </button>
-              ) : s.salary.receivedCents >= s.salary.plannedCents ? (
-                <span className="inline-flex items-center gap-1 text-paid">
-                  <CircleCheck className="size-3.5" aria-hidden /> recebido
-                </span>
-              ) : (
-                `a receber${salaries[0]?.dueDate ? ` dia ${Number(salaries[0].dueDate.slice(8))}` : ""}`
-              )}
-            </p>
+        <section aria-label="Resumo do mês" className="sheet overflow-hidden">
+          <div className="divide-y divide-rule md:grid md:grid-cols-3 md:divide-x md:divide-y-0">
+            <MonthStat label="Entrou" cents={inCents} tone="text-paid" hint={toReceiveCents > 0 ? `+${formatBRL(toReceiveCents)} a receber` : null} />
+            <MonthStat label="Saiu" cents={s.expenses.paidCents} />
+            <MonthStat
+              label="A pagar"
+              cents={s.expenses.remainingCents}
+              hint={pendingCount === 0 ? "tudo pago" : s.overdueCount > 0 ? `${s.overdueCount} atrasada${s.overdueCount > 1 ? "s" : ""}` : `${pendingCount} ${pendingCount === 1 ? "conta" : "contas"}`}
+              hintTone={s.overdueCount > 0 ? "font-[600] text-late" : undefined}
+            />
           </div>
-          <div className="px-4 py-4 md:border-r md:border-rule md:px-5 md:py-5">
-            <p className="label">Contas do mês</p>
-            <RollingMoney cents={s.expenses.plannedCents} className="display mt-1 block text-[22px] md:text-[28px]" />
-            <InkBar ratio={s.expenses.plannedCents ? s.expenses.paidCents / s.expenses.plannedCents : 0} className="mt-2" />
-            <p className="mt-1.5 text-[13px] text-muted">
-              falta pagar <span className="num text-ink">{formatBRL(s.expenses.remainingCents)}</span>
-            </p>
-          </div>
-          <div
-            className={cn(
-              "col-span-2 flex items-center gap-3 border-t border-rule px-4 py-3.5 md:col-span-1 md:flex-col md:items-start md:gap-1 md:border-t-0 md:px-5 md:py-5",
-              s.balanceCents < 0 && "bg-late-soft",
-            )}
-          >
-            {s.balanceCents < 0 && <AlertTriangle className="size-5 shrink-0 text-late md:hidden" aria-hidden />}
-            <div className="min-w-0 flex-1 md:flex-none">
-              <p className={cn("label", s.balanceCents < 0 && "text-late")}>{s.balanceCents < 0 ? "Falta no mês" : "Sobra no mês"}</p>
-              <RollingMoney cents={Math.abs(s.balanceCents)} className={cn("display mt-0.5 block text-[22px] md:text-[28px]", s.balanceCents < 0 ? "text-late" : "text-paid")} />
+          <div className={cn("flex items-center gap-3 border-t px-4 py-3 md:px-5", s.balanceCents < 0 ? "border-late/25 bg-late-soft" : "border-paid/20 bg-paid-soft")}>
+            {s.balanceCents < 0 ? <AlertTriangle className="size-5 shrink-0 text-late" aria-hidden /> : <CircleCheck className="size-5 shrink-0 text-paid" aria-hidden />}
+            <div className="min-w-0 flex-1">
+              <p className={cn("text-[14.5px] font-[620]", s.balanceCents < 0 ? "text-late" : "text-paid")}>{s.balanceCents < 0 ? "Mês no vermelho" : "Mês no azul"}</p>
+              <p className="text-[12px] text-muted">{s.balanceCents < 0 ? "este mês sai mais do que entra" : "o que entra cobre o que sai"}</p>
             </div>
-            <p className="max-w-[48%] text-right text-[12.5px] leading-snug text-muted md:max-w-none md:text-left md:text-[13px]">
-              {s.balanceCents < 0
-                ? "o que entrou não cobre as contas do mês"
-                : s.resultCents < 0
-                  ? `só com o salário faltaria ${formatBRL(-s.resultCents)}`
-                  : "tudo que entrou menos as contas"}
-            </p>
+            <div className="text-right">
+              <p className="text-[12px] text-muted">{s.balanceCents < 0 ? "falta" : "sobra"}</p>
+              <RollingMoney cents={Math.abs(s.balanceCents)} className={cn("display block text-[20px] md:text-[24px]", s.balanceCents < 0 ? "text-late" : "text-paid")} />
+            </div>
           </div>
         </section>
       ) : (
@@ -408,6 +433,13 @@ export function MonthPage() {
 
             <SectionHead title="A pagar" aside={<span className="text-[12px] text-muted tabular-nums">{s.expenses.paidCount} de {s.expenses.count} pagas</span>} />
             <ul className="divide-y divide-rule stagger">{bills.map((item) => row(item))}</ul>
+            <button
+              type="button"
+              onClick={() => openRule("EXPENSE")}
+              className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] text-muted transition-colors hover:bg-sunk hover:text-ink md:pl-[52px]"
+            >
+              <Plus className="size-3.5" aria-hidden /> nova conta fixa
+            </button>
 
             {salaries.length > 0 && (
               <>
