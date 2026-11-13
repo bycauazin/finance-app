@@ -1,4 +1,4 @@
-import { ChevronDown, CreditCard, MoreHorizontal, Pencil, Plus, Power, Trash2 } from "lucide-react";
+import { ChevronDown, CreditCard, FastForward, MoreHorizontal, Pencil, Plus, Power, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
@@ -10,8 +10,12 @@ import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import { Switch } from "@/components/ui/Switch";
 import { useToast } from "@/components/ui/Toast";
 import { InkBar, RollingMoney } from "@/features/month/SheetBits";
+import { PrepayDialog } from "@/features/prepay/PrepayDialog";
+import { prepaidRange } from "@/features/prepay/prepay";
 import { api } from "@/lib/api";
+import { invoiceMonthFor } from "@/lib/cards";
 import { cn } from "@/lib/cn";
+import { formatDate, today } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { currentMonth, monthShort } from "@/lib/months";
 import { useApi } from "@/lib/use-api";
@@ -63,9 +67,22 @@ function UpcomingInvoices({ card }) {
   );
 }
 
-function PurchaseRow({ purchase, onEdit, onDelete }) {
+/** Invoice open today: prepaid installments are charged in it. */
+function openInvoiceOf(card) {
+  return invoiceMonthFor(today(), card.closingDay, card.dueDay);
+}
+
+/** Installments that can be paid ahead: open ones in later invoices. */
+function prepayCandidates(card, purchase) {
+  const open = openInvoiceOf(card);
+  return purchase.installments.filter((i) => i.status === "PENDING" && i.month > open);
+}
+
+function PurchaseRow({ card, purchase, onEdit, onDelete, onPrepay, onUndoPrepay }) {
   const [open, setOpen] = useState(false);
   const each = purchase.installments[purchase.installments.length - 1]?.amountCents ?? 0;
+  const prepayments = purchase.prepayments ?? [];
+  const latest = prepayments.reduce((m, p) => (!m || p.fromNumber < m.fromNumber ? p : m), null);
   return (
     <li className="group/row">
       <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-x-3 px-4 py-3 sm:grid-cols-[auto_1fr_150px_130px_auto]">
@@ -77,6 +94,7 @@ function PurchaseRow({ purchase, onEdit, onDelete }) {
           </p>
           <p className="truncate text-[12px] text-faint">
             {purchase.installmentCount}× {formatBRL(each)} · {monthShort(purchase.firstMonth)} → {monthShort(purchase.lastMonth)}
+            {purchase.discountCents > 0 && <span className="text-warn"> · desconto {formatBRL(purchase.discountCents)}</span>}
           </p>
         </button>
         <div className="hidden sm:block">
@@ -92,6 +110,7 @@ function PurchaseRow({ purchase, onEdit, onDelete }) {
         <RowMenu
           label={`Ações para ${purchase.description}`}
           items={[
+            { label: "Adiantar parcelas", icon: FastForward, onSelect: onPrepay, hidden: !card.isActive || prepayCandidates(card, purchase).length === 0 },
             { label: "Editar", icon: Pencil, onSelect: onEdit },
             { label: "Excluir", icon: Trash2, onSelect: onDelete, danger: true, hidden: purchase.isLocked },
           ]}
@@ -105,19 +124,48 @@ function PurchaseRow({ purchase, onEdit, onDelete }) {
               title={`${i.number}ª parcela · ${monthShort(i.month)} · ${formatBRL(i.amountCents)}`}
               className={cn(
                 "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] tabular-nums",
-                i.status === "PAID" ? "bg-paid-soft text-paid" : i.month === currentMonth() ? "bg-accent-soft text-accent" : "bg-paper text-muted ring-1 ring-rule",
+                i.status === "PAID"
+                  ? "bg-paid-soft text-paid"
+                  : i.status === "PREPAID"
+                    ? "bg-warn-soft text-warn"
+                    : i.month === currentMonth()
+                      ? "bg-accent-soft text-accent"
+                      : "bg-paper text-muted ring-1 ring-rule",
               )}
             >
-              {i.number}/{purchase.installmentCount} · {monthShort(i.month)}
+              {i.number}/{purchase.installmentCount} · {i.status === "PREPAID" ? "adiantada" : monthShort(i.month)}
             </span>
           ))}
+          {prepayments.length > 0 && (
+            <ul className="mt-1.5 w-full space-y-1">
+              {prepayments.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12.5px] text-muted">
+                  <span>
+                    {prepaidRange(p)} adiantada{p.count > 1 ? "s" : ""} em {formatDate(p.date)} · pagou <span className="num text-ink">{formatBRL(p.paidCents)}</span>
+                    {p.discountCents > 0 && (
+                      <>
+                        {" "}
+                        · desconto <span className="num font-[600] text-warn">{formatBRL(p.discountCents)}</span>
+                      </>
+                    )}{" "}
+                    · fatura de {monthShort(p.invoiceMonth)}
+                  </span>
+                  {p.id === latest?.id && (
+                    <button type="button" onClick={() => onUndoPrepay(p)} className="inline-flex items-center gap-1 text-[12.5px] font-[540] text-accent hover:underline">
+                      <Undo2 className="size-3.5" aria-hidden /> Desfazer
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </li>
   );
 }
 
-function CardSheet({ card, onEdit, onToggle, onDelete, onAddPurchase, onEditPurchase, onDeletePurchase }) {
+function CardSheet({ card, onEdit, onToggle, onDelete, onAddPurchase, onEditPurchase, onDeletePurchase, onPrepay, onUndoPrepay }) {
   const [showFinished, setShowFinished] = useState(false);
   const active = card.purchases.filter((p) => !p.isFinished);
   const finished = card.purchases.filter((p) => p.isFinished);
@@ -200,7 +248,15 @@ function CardSheet({ card, onEdit, onToggle, onDelete, onAddPurchase, onEditPurc
       {list.length > 0 && (
         <ul className="divide-y divide-rule stagger">
           {list.map((p) => (
-            <PurchaseRow key={p.id} purchase={p} onEdit={() => onEditPurchase(p)} onDelete={() => onDeletePurchase(p)} />
+            <PurchaseRow
+              key={p.id}
+              card={card}
+              purchase={p}
+              onEdit={() => onEditPurchase(p)}
+              onDelete={() => onDeletePurchase(p)}
+              onPrepay={() => onPrepay(p)}
+              onUndoPrepay={(pre) => onUndoPrepay(p, pre)}
+            />
           ))}
         </ul>
       )}
@@ -221,6 +277,17 @@ export function CardsPage() {
   const [purchaseForm, setPurchaseForm] = useState({ open: false, cardId: null, purchase: null });
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [prepay, setPrepay] = useState(null); // { card, purchase }
+
+  async function undoPrepay(purchase, prepayment) {
+    try {
+      await api(`/card-purchases/${purchase.id}/prepayments/${prepayment.id}`, { method: "DELETE" });
+      toast.success("Adiantamento desfeito. As parcelas voltaram para as faturas.");
+      reload();
+    } catch (e) {
+      toast.error(e.message);
+    }
+  }
 
   const activeCards = (cards ?? []).filter((c) => c.isActive);
   const totalCurrent = activeCards.reduce((t, c) => t + c.upcoming[0].amountCents, 0);
@@ -318,12 +385,31 @@ export function CardsPage() {
                 onAddPurchase={() => setPurchaseForm({ open: true, cardId: card.id, purchase: null })}
                 onEditPurchase={(p) => setPurchaseForm({ open: true, cardId: card.id, purchase: p })}
                 onDeletePurchase={(p) => setToDelete({ type: "purchase", item: p })}
+                onPrepay={(p) => setPrepay({ card, purchase: p })}
+                onUndoPrepay={undoPrepay}
               />
             ))}
           </div>
         </>
       )}
 
+      <PrepayDialog
+        open={Boolean(prepay)}
+        onClose={() => setPrepay(null)}
+        onSaved={reload}
+        title={prepay ? `Adiantar parcelas · ${prepay.purchase.description}` : ""}
+        path={prepay ? `/card-purchases/${prepay.purchase.id}/prepay` : ""}
+        count={prepay?.purchase.installmentCount ?? 0}
+        candidates={prepay ? prepayCandidates(prepay.card, prepay.purchase) : []}
+        note={
+          prepay && (
+            <>
+              O valor pago entra na <strong className="text-ink">fatura de {monthShort(openInvoiceOf(prepay.card))}</strong> do {prepay.card.name}, e essas parcelas saem das próximas
+              faturas.
+            </>
+          )
+        }
+      />
       <CardFormDialog open={cardForm.open} card={cardForm.card} onClose={() => setCardForm({ open: false, card: null })} onSaved={reload} />
       <PurchaseFormDialog
         open={purchaseForm.open}

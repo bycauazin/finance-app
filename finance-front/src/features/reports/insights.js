@@ -45,7 +45,8 @@ export function spendingLines(items) {
       continue;
     }
     for (const p of inv.installments) {
-      lines.push({ name: `${p.description} (${p.number}/${p.count})`, icon: p.icon, color: p.color, amountCents: p.amountCents, group: groupOfIcon(p.icon) });
+      const which = p.toNumber && p.toNumber !== p.number ? `${p.number}–${p.toNumber}` : p.number;
+      lines.push({ name: `${p.description} (${which}/${p.count})`, icon: p.icon, color: p.color, amountCents: p.amountCents, group: groupOfIcon(p.icon) });
     }
     for (const s of inv.subscriptions) lines.push({ name: s.name, icon: s.icon, color: s.color, amountCents: s.amountCents, group: groupOfIcon(s.icon) });
     const rest = item.amountCents - known;
@@ -137,7 +138,7 @@ export function commitmentsEnding(cards = [], loans = [], fromMonth) {
   const rows = [];
   for (const card of cards) {
     for (const p of card.purchases ?? []) {
-      const left = (p.installments ?? []).filter((i) => i.month >= fromMonth && i.status !== "PAID");
+      const left = (p.installments ?? []).filter((i) => i.month >= fromMonth && i.status === "PENDING");
       if (!left.length) continue;
       rows.push({
         key: `p-${p.id}`,
@@ -153,7 +154,7 @@ export function commitmentsEnding(cards = [], loans = [], fromMonth) {
     }
   }
   for (const loan of loans) {
-    const left = (loan.installments ?? []).filter((i) => i.month >= fromMonth && i.status !== "PAID");
+    const left = (loan.installments ?? []).filter((i) => i.month >= fromMonth && i.status === "PENDING");
     if (!left.length) continue;
     rows.push({
       key: `l-${loan.id}`,

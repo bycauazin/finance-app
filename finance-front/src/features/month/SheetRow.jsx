@@ -51,12 +51,13 @@ function InvoiceBreakdown({ item }) {
       ) : (
         <ul className="flex flex-col gap-1">
           {installments.map((i) => (
-            <li key={i.purchaseId} className="flex items-center justify-between gap-3 text-[12.5px]">
+            <li key={i.prepaymentId ?? i.purchaseId} className="flex items-center justify-between gap-3 text-[12.5px]">
               <span className="flex min-w-0 items-center gap-2 text-ink-2">
                 <ItemIcon name={i.icon} className="size-3.5 shrink-0" style={{ color: i.color }} aria-hidden />
                 <span className="truncate">{i.description}</span>
                 <span className="shrink-0 text-faint tabular-nums">
-                  {i.number}/{i.count}
+                  {i.toNumber && i.toNumber !== i.number ? `${i.number}–${i.toNumber}` : i.number}/{i.count}
+                  {i.prepaymentId && i.discountCents > 0 && <span className="text-warn"> · −{formatBRL(i.discountCents)}</span>}
                 </span>
               </span>
               <span className="num shrink-0 text-ink-2">{formatBRL(i.amountCents)}</span>

@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronDown, HandCoins, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, FastForward, HandCoins, MoreHorizontal, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
@@ -8,16 +8,22 @@ import { Menu } from "@/components/ui/Menu";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { InkBar, RollingMoney } from "@/features/month/SheetBits";
+import { PrepayDialog } from "@/features/prepay/PrepayDialog";
+import { endsIn, prepaidRange } from "@/features/prepay/prepay";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { formatDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { currentMonth, monthShort } from "@/lib/months";
 import { useApi } from "@/lib/use-api";
 import { LoanFormDialog } from "./LoanFormDialog";
 
-function LoanRow({ loan, onEdit, onPayoff, onDelete }) {
+function LoanRow({ loan, onEdit, onPayoff, onDelete, onPrepay, onUndoPrepay }) {
   const [open, setOpen] = useState(false);
   const paidInApp = loan.installments.some((i) => i.status === "PAID");
+  const prepayments = loan.prepayments ?? [];
+  const latest = prepayments.reduce((m, p) => (!m || p.fromNumber < m.fromNumber ? p : m), null);
+  const canPrepay = loan.installments.some((i) => i.status === "PENDING");
   return (
     <li className="group/row">
       <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-x-4 px-4 py-3.5 sm:grid-cols-[auto_1fr_170px_140px_auto] sm:px-5">
@@ -30,8 +36,9 @@ function LoanRow({ loan, onEdit, onPayoff, onDelete }) {
           </p>
           <p className="truncate text-[12px] text-faint">
             {loan.installmentCount}× {formatBRL(loan.installmentCents)}
-            {loan.dueDay ? ` · dia ${loan.dueDay}` : ""} · até {monthShort(loan.lastMonth)}
+            {loan.dueDay ? ` · dia ${loan.dueDay}` : ""} · até {monthShort(endsIn(loan.installments, loan.lastMonth))}
             {loan.next && !loan.isFinished ? ` · próxima ${monthShort(loan.next.month)}` : ""}
+            {loan.discountCents > 0 && <span className="text-warn"> · desconto {formatBRL(loan.discountCents)}</span>}
           </p>
         </button>
         <div className="hidden sm:block">
@@ -44,9 +51,10 @@ function LoanRow({ loan, onEdit, onPayoff, onDelete }) {
         </div>
         <Menu
           items={[
+            { label: "Adiantar parcelas", icon: FastForward, onSelect: onPrepay, hidden: !canPrepay },
             { label: "Editar", icon: Pencil, onSelect: onEdit },
-            { label: "Quitar (encerrar aqui)", icon: CheckCircle2, onSelect: onPayoff, hidden: loan.isFinished || !paidInApp },
-            { label: "Excluir", icon: Trash2, onSelect: onDelete, danger: true, hidden: paidInApp },
+            { label: "Quitar (encerrar aqui)", icon: CheckCircle2, onSelect: onPayoff, hidden: loan.isFinished || !paidInApp || prepayments.length > 0 },
+            { label: "Excluir", icon: Trash2, onSelect: onDelete, danger: true, hidden: paidInApp || prepayments.length > 0 },
           ]}
           trigger={(props) => (
             <button
@@ -71,10 +79,10 @@ function LoanRow({ loan, onEdit, onPayoff, onDelete }) {
                 title={`${i.number}ª parcela · ${monthShort(i.month)} · ${formatBRL(i.amountCents)}`}
                 className={cn(
                   "inline-flex rounded-full px-2 py-0.5 text-[11.5px] tabular-nums",
-                  i.status === "PAID" ? "bg-paid-soft text-paid" : i.status === "SKIPPED" ? "bg-sunk text-faint line-through" : i.month < currentMonth() ? "bg-late-soft text-late" : i.month === currentMonth() ? "bg-accent-soft text-accent" : "bg-paper text-muted ring-1 ring-rule",
+                  i.status === "PAID" ? "bg-paid-soft text-paid" : i.status === "PREPAID" ? "bg-warn-soft text-warn" : i.status === "SKIPPED" ? "bg-sunk text-faint line-through" : i.month < currentMonth() ? "bg-late-soft text-late" : i.month === currentMonth() ? "bg-accent-soft text-accent" : "bg-paper text-muted ring-1 ring-rule",
                 )}
               >
-                {i.number} · {monthShort(i.month)}
+                {i.number} · {i.status === "PREPAID" ? "adiantada" : monthShort(i.month)}
               </span>
             ))}
           </div>
@@ -83,6 +91,28 @@ function LoanRow({ loan, onEdit, onPayoff, onDelete }) {
             {loan.paidOutsideCount > 0 && ` · ${loan.paidOutsideCount} parcela${loan.paidOutsideCount > 1 ? "s" : ""} paga${loan.paidOutsideCount > 1 ? "s" : ""} antes do app`}
             {loan.interestCents !== null && ` · recebido ${formatBRL(loan.principalCents)} · juros ${formatBRL(loan.interestCents)}`}
           </p>
+          {prepayments.length > 0 && (
+            <ul className="mt-2 space-y-1">
+              {prepayments.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12.5px] text-muted">
+                  <span>
+                    {prepaidRange(p)} adiantada{p.count > 1 ? "s" : ""} em {formatDate(p.date)} · pagou <span className="num text-ink">{formatBRL(p.paidCents)}</span>
+                    {p.discountCents > 0 && (
+                      <>
+                        {" "}
+                        · desconto <span className="num font-[600] text-warn">{formatBRL(p.discountCents)}</span>
+                      </>
+                    )}
+                  </span>
+                  {p.id === latest?.id && (
+                    <button type="button" onClick={() => onUndoPrepay(p)} className="inline-flex items-center gap-1 text-[12.5px] font-[540] text-accent hover:underline">
+                      <Undo2 className="size-3.5" aria-hidden /> Desfazer
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </li>
@@ -92,6 +122,19 @@ function LoanRow({ loan, onEdit, onPayoff, onDelete }) {
 export function LoansPage() {
   const toast = useToast();
   const { data: loans, error, loading, reload } = useApi("/loans");
+  const accounts = useApi("/accounts");
+  const [prepay, setPrepay] = useState(null); // loan
+
+  async function undoPrepay(loan, prepayment) {
+    try {
+      await api(`/loans/${loan.id}/prepayments/${prepayment.id}`, { method: "DELETE" });
+      toast.success("Adiantamento desfeito. As parcelas voltaram para os meses e o valor voltou para a conta.");
+      reload();
+      accounts.reload();
+    } catch (e) {
+      toast.error(e.message);
+    }
+  }
   const [form, setForm] = useState({ open: false, loan: null });
   const [confirm, setConfirm] = useState(null); // { type: "delete" | "payoff", loan }
   const [busy, setBusy] = useState(false);
@@ -100,7 +143,10 @@ export function LoansPage() {
   const finished = (loans ?? []).filter((l) => l.isFinished);
   const remaining = active.reduce((t, l) => t + l.remainingCents, 0);
   const monthly = active.filter((l) => l.next?.month === currentMonth()).reduce((t, l) => t + l.next.amountCents, 0);
-  const lastMonth = active.reduce((max, l) => (l.lastMonth > max ? l.lastMonth : max), "");
+  const lastMonth = active.reduce((max, l) => {
+    const end = endsIn(l.installments, l.lastMonth);
+    return end > max ? end : max;
+  }, "");
 
   async function confirmAction() {
     setBusy(true);
@@ -181,6 +227,8 @@ export function LoansPage() {
                     onEdit={() => setForm({ open: true, loan })}
                     onPayoff={() => setConfirm({ type: "payoff", loan })}
                     onDelete={() => setConfirm({ type: "delete", loan })}
+                    onPrepay={() => setPrepay(loan)}
+                    onUndoPrepay={(p) => undoPrepay(loan, p)}
                   />
                 ))}
               </ul>
@@ -194,7 +242,15 @@ export function LoansPage() {
                 </div>
                 <ul className="divide-y divide-rule">
                   {finished.map((loan) => (
-                    <LoanRow key={loan.id} loan={loan} onEdit={() => setForm({ open: true, loan })} onPayoff={() => {}} onDelete={() => setConfirm({ type: "delete", loan })} />
+                    <LoanRow
+                      key={loan.id}
+                      loan={loan}
+                      onEdit={() => setForm({ open: true, loan })}
+                      onPayoff={() => {}}
+                      onDelete={() => setConfirm({ type: "delete", loan })}
+                      onPrepay={() => {}}
+                      onUndoPrepay={(p) => undoPrepay(loan, p)}
+                    />
                   ))}
                 </ul>
               </>
@@ -203,6 +259,27 @@ export function LoansPage() {
         </>
       )}
 
+      <PrepayDialog
+        open={Boolean(prepay)}
+        onClose={() => setPrepay(null)}
+        onSaved={() => {
+          reload();
+          accounts.reload();
+        }}
+        title={prepay ? `Adiantar parcelas · ${prepay.name}` : ""}
+        path={prepay ? `/loans/${prepay.id}/prepay` : ""}
+        count={prepay?.installmentCount ?? 0}
+        candidates={prepay ? prepay.installments.filter((i) => i.status === "PENDING") : []}
+        accounts={accounts.data ?? []}
+        note={
+          prepay && (
+            <>
+              <strong className="text-ink">Sai da conta</strong> como uma saída do mês (“Adiantamento {prepay.name}”), e essas parcelas somem dos próximos meses. O
+              desconto fica guardado no empréstimo.
+            </>
+          )
+        }
+      />
       <LoanFormDialog open={form.open} loan={form.loan} onClose={() => setForm({ open: false, loan: null })} onSaved={reload} />
       <ConfirmDialog
         open={Boolean(confirm)}
