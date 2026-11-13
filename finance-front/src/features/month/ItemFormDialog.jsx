@@ -25,6 +25,7 @@ const schema = z.object({
 const PRESETS = {
   EXPENSE: { title: "Gasto avulso", icon: "receipt", color: colorForIcon("receipt"), dateLabel: "Vencimento", placeholder: "Ex.: Conserto, presente" },
   EXTRA_INCOME: { title: "Entrada extra", icon: "laptop", color: colorForIcon("laptop"), dateLabel: "Recebido em", placeholder: "Ex.: Freela, venda" },
+  LOAN_RECEIVED: { title: "Empréstimo recebido", icon: "hand-coins", color: colorForIcon("hand-coins"), dateLabel: "Recebido em", placeholder: "Ex.: Empréstimo Nubank" },
 };
 
 /** Default date inside the month: today when viewing the current month, else the 1st. */
@@ -61,7 +62,7 @@ export function ItemFormDialog({ open, onClose, onSaved, month, kind = "EXPENSE"
     );
   }, [open, item, month, preset.icon, preset.color, reset]);
 
-  const isExtra = effectiveKind === "EXTRA_INCOME";
+  const isExtra = effectiveKind === "EXTRA_INCOME" || effectiveKind === "LOAN_RECEIVED";
 
   async function onSubmit(values) {
     try {

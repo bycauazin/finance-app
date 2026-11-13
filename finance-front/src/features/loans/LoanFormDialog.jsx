@@ -4,12 +4,14 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { Field, Input } from "@/components/ui/Field";
+import { Field, Input, Select } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { AppearanceField } from "@/components/ui/Pickers";
 import { colorForIcon } from "@/lib/icons";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
+import { today } from "@/lib/dates";
+import { useApi } from "@/lib/use-api";
 import { handleFormError } from "@/lib/form-errors";
 import { formatBRL } from "@/lib/money";
 import { currentMonth, monthShort, shiftMonth } from "@/lib/months";
@@ -25,8 +27,13 @@ const schema = z
     principalCents: z.number().int().min(0),
     icon: z.string(),
     color: z.string(),
+    received: z.boolean(),
+    receivedOn: z.string(),
+    receivedAccountId: z.string(),
   })
-  .refine((d) => Number(d.paidOutsideCount || 0) < Number(d.installmentCount), { path: ["paidOutsideCount"], message: "Deve ser menor que o total de parcelas." });
+  .refine((d) => Number(d.paidOutsideCount || 0) < Number(d.installmentCount), { path: ["paidOutsideCount"], message: "Deve ser menor que o total de parcelas." })
+  .refine((d) => !d.received || d.principalCents > 0, { path: ["principalCents"], message: "Informe quanto caiu na conta." })
+  .refine((d) => !d.received || /^\d{4}-\d{2}-\d{2}$/.test(d.receivedOn), { path: ["receivedOn"], message: "Informe a data." });
 
 const LOAN_ICONS = ["hand-coins", "landmark", "car", "house", "graduation-cap", "smartphone", "briefcase", "coins", "wallet", "receipt"];
 
@@ -40,6 +47,9 @@ const EMPTY = () => ({
   principalCents: 0,
   icon: "hand-coins",
   color: colorForIcon("hand-coins"),
+  received: true,
+  receivedOn: today(),
+  receivedAccountId: "",
 });
 
 /** Create or edit a loan. Each installment shows up in its month. */
@@ -54,6 +64,8 @@ export function LoanFormDialog({ open, onClose, onSaved, loan }) {
     setError,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema), defaultValues: EMPTY() });
+  const accounts = useApi(open && !loan ? "/accounts" : null);
+  const usableAccounts = (accounts.data ?? []).filter((a) => a.isActive && a.group !== "benefit");
 
   useEffect(() => {
     if (!open) return;
@@ -69,6 +81,9 @@ export function LoanFormDialog({ open, onClose, onSaved, loan }) {
             principalCents: loan.principalCents ?? 0,
             icon: loan.icon,
             color: loan.color,
+            received: false,
+            receivedOn: today(),
+            receivedAccountId: "",
           }
         : EMPTY(),
     );
@@ -94,6 +109,9 @@ export function LoanFormDialog({ open, onClose, onSaved, loan }) {
       icon: values.icon,
       color: values.color,
     };
+    if (!editing && values.received) {
+      body.received = { date: values.receivedOn, ...(values.receivedAccountId ? { accountId: values.receivedAccountId } : {}) };
+    }
     try {
       if (editing) await api(`/loans/${loan.id}`, { method: "PATCH", body });
       else await api("/loans", { method: "POST", body });
@@ -141,7 +159,7 @@ export function LoanFormDialog({ open, onClose, onSaved, loan }) {
         <Field label="Parcelas já pagas antes do app" optional error={errors.paidOutsideCount?.message} hint="Elas não aparecem nos meses.">
           {(a11y) => <Input {...a11y} type="number" inputMode="numeric" min={0} placeholder="0" {...register("paidOutsideCount")} />}
         </Field>
-        <Field label="Valor que você recebeu" optional error={errors.principalCents?.message} hint="Para mostrar quanto paga de juros.">
+        <Field label="Valor que você recebeu" optional={!v.received || editing} error={errors.principalCents?.message} hint="Para mostrar quanto paga de juros.">
           {(a11y) => <Controller control={control} name="principalCents" render={({ field }) => <MoneyInput {...a11y} value={field.value} onChange={field.onChange} />} />}
         </Field>
 
@@ -159,6 +177,41 @@ export function LoanFormDialog({ open, onClose, onSaved, loan }) {
             <p className="mt-0.5 text-muted">
               No app: parcelas {paidBefore + 1} a {count}, de {monthShort(firstShown)} até {monthShort(last)}
             </p>
+          </div>
+        )}
+
+        {!editing && (
+          <div className="flex flex-col gap-3 rounded-[12px] border border-rule px-3 py-3 sm:col-span-2">
+            <label className="flex items-center gap-2 text-[13.5px] font-[560]">
+              <input type="checkbox" className="size-4 accent-[var(--accent)]" {...register("received")} />
+              O dinheiro já caiu na conta
+            </label>
+            {v.received && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Caiu em" error={errors.receivedOn?.message}>
+                  {(a11y) => <Input {...a11y} type="date" max={today()} {...register("receivedOn")} />}
+                </Field>
+                {usableAccounts.length > 1 && (
+                  <Field label="Na conta">
+                    {(a11y) => (
+                      <Select {...a11y} {...register("receivedAccountId")}>
+                        <option value="">{usableAccounts.find((a) => a.isPrimary)?.name ?? "Principal"} (principal)</option>
+                        {usableAccounts
+                          .filter((a) => !a.isPrimary)
+                          .map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.name}
+                            </option>
+                          ))}
+                      </Select>
+                    )}
+                  </Field>
+                )}
+                <p className="text-[12.5px] text-muted sm:col-span-2">
+                  Entra no saldo e aparece no mês como empréstimo recebido. Não conta como renda.
+                </p>
+              </div>
+            )}
           </div>
         )}
 

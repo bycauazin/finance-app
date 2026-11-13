@@ -20,6 +20,7 @@ import { currentMonth, isYearMonth, monthLabel, monthShort } from "@/lib/months"
 import { useApi } from "@/lib/use-api";
 import { ItemFormDialog } from "./ItemFormDialog";
 import { MonthTabs } from "./MonthTabs";
+import { PaidDateDialog } from "./PaidDateDialog";
 import { PayDialog } from "./PayDialog";
 import { InkBar, RollingMoney } from "./SheetBits";
 import { SheetRow } from "./SheetRow";
@@ -108,6 +109,7 @@ export function MonthPage() {
   const [itemForm, setItemForm] = useState({ open: false, kind: "EXPENSE", item: null });
   const [ruleForm, setRuleForm] = useState({ open: false, kind: "EXPENSE", rule: null });
   const [payItem, setPayItem] = useState(null);
+  const [dateItem, setDateItem] = useState(null);
   const [toDelete, setToDelete] = useState(null);
   const [purchaseForm, setPurchaseForm] = useState({ open: false, cardId: null });
   const [loanOpen, setLoanOpen] = useState(false);
@@ -186,7 +188,8 @@ export function MonthPage() {
   const items = data?.month === month ? data.items : [];
   const salaries = items.filter((i) => i.kind === "SALARY");
   const bills = items.filter((i) => i.kind === "EXPENSE");
-  const extras = items.filter((i) => i.kind === "EXTRA_INCOME");
+  // Extras and loans received: money in that is not part of "salary − bills".
+  const extras = items.filter((i) => i.kind === "EXTRA_INCOME" || i.kind === "LOAN_RECEIVED");
   const s = data?.summary;
   const hasAccounts = (accounts.data?.length ?? 0) > 0;
   const primary = accounts.data?.find((a) => a.isPrimary);
@@ -198,6 +201,7 @@ export function MonthPage() {
     onToggle: toggle,
     onSaveAmount: saveAmount,
     onPayDetails: setPayItem,
+    onPaidDate: setDateItem,
     onEdit: (item) => setItemForm({ open: true, kind: item.kind, item }),
     onEditRule: (item) => setRuleForm({ open: true, kind: item.kind, rule: rules.data?.find((r) => r.id === item.recurringItemId) ?? null, fromMonth: item.month }),
     onSkip: (item) => action(item, "skip", "Marcado como “não houve” neste mês."),
@@ -405,7 +409,7 @@ export function MonthPage() {
               <ul className="divide-y divide-rule">{salaries.map((item) => row(item))}</ul>
             )}
 
-            <SectionHead title="Extras do mês" aside={<span className="text-[12px] text-muted">fora da conta do salário</span>} />
+            <SectionHead title="Outras entradas" aside={<span className="text-[12px] text-muted">extras e empréstimos · fora da conta do salário</span>} />
             {extras.length > 0 && <ul className="divide-y divide-rule">{extras.map((item) => row(item))}</ul>}
             <AddLine onClick={() => setQuick("income")}>registrar entrada</AddLine>
 
@@ -415,6 +419,7 @@ export function MonthPage() {
               <TotalLine label="Salário" cents={s.salary.plannedCents} />
               <TotalLine label={s.resultCents < 0 ? "Falta" : "Sobra"} cents={s.resultCents} strong tone={s.resultCents < 0 ? "late" : "paid"} />
               {s.extras.receivedCents > 0 && <TotalLine label="Extras recebidos" cents={s.extras.receivedCents} tone="paid" />}
+              {s.loansReceived?.receivedCents > 0 && <TotalLine label="Empréstimos recebidos" cents={s.loansReceived.receivedCents} />}
             </div>
           </div>
         )}
@@ -446,6 +451,7 @@ export function MonthPage() {
       <LoanFormDialog open={loanOpen} onClose={() => setLoanOpen(false)} onSaved={refresh} />
       <QuickEntryDialog open={quick === "expense" || quick === "income"} mode={quick === "income" ? "income" : "expense"} accounts={accounts.data} cards={cards.data} onClose={() => setQuick(null)} onSaved={refresh} />
       <TransferDialog open={quick === "invest"} accounts={accounts.data} onClose={() => setQuick(null)} onSaved={refresh} />
+      <PaidDateDialog key={dateItem?.id ?? "none"} open={Boolean(dateItem)} item={dateItem} onClose={() => setDateItem(null)} onSaved={refresh} />
       <PayDialog open={Boolean(payItem)} item={payItem} accounts={accounts.data} onClose={() => setPayItem(null)} onSaved={refresh} />
       <ConfirmDialog
         open={Boolean(toDelete)}

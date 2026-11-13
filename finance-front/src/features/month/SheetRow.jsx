@@ -1,4 +1,4 @@
-import { Ban, ChevronDown, ExternalLink, MoreHorizontal, Pencil, Plus, Repeat, RotateCcw, Trash2, Undo2, Wallet } from "lucide-react";
+import { Ban, CalendarDays, ChevronDown, ExternalLink, MoreHorizontal, Pencil, Plus, Repeat, RotateCcw, Trash2, Undo2, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Menu } from "@/components/ui/Menu";
 import { cn } from "@/lib/cn";
@@ -37,6 +37,7 @@ function describeOrigin(item) {
     return { short: label, long: `empréstimo · ${label}` };
   }
   if (item.source === "RECURRING") return item.isOverridden ? { short: "fixa · editada", long: "fixa · editada neste mês" } : { short: "fixa", long: "fixa" };
+  if (item.kind === "LOAN_RECEIVED") return { short: "empréstimo", long: "empréstimo recebido" };
   return item.kind === "EXTRA_INCOME" ? { short: "extra", long: "entrada extra" } : { short: "avulsa", long: "só neste mês" };
 }
 
@@ -87,7 +88,7 @@ function InvoiceBreakdown({ item }) {
  * One line of the sheet. Click the amount to edit it like a spreadsheet
  * cell; for fixed bills you then choose "only this month" or "from now on".
  */
-export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle, onSaveAmount, onPayDetails, onEdit, onEditRule, onSkip, onUnskip, onDelete, onAddPurchase, onOpenSource }) {
+export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle, onSaveAmount, onPayDetails, onEdit, onEditRule, onSkip, onUnskip, onDelete, onAddPurchase, onOpenSource, onPaidDate }) {
   const [expanded, setExpanded] = useState(false);
   const paid = item.status === "PAID";
   const skipped = item.status === "SKIPPED";
@@ -226,7 +227,7 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
                 saving && "opacity-50",
               )}
             >
-              {item.kind === "EXTRA_INCOME" ? "+" : ""}
+              {item.kind === "EXTRA_INCOME" || item.kind === "LOAN_RECEIVED" ? "+" : ""}
               {formatBRL(choosing || saving ? draft : item.amountCents)}
             </button>
           )}
@@ -264,6 +265,7 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
         <Menu
           items={[
             { label: income ? "Receber com detalhes…" : "Pagar com outro valor/data…", icon: Wallet, onSelect: () => onPayDetails(item), hidden: paid || skipped },
+            { label: income ? "Mudar a data em que recebi" : "Mudar a data em que paguei", icon: CalendarDays, onSelect: () => onPaidDate?.(item), hidden: !paid || !onPaidDate },
             { label: "Desfazer pagamento", icon: Undo2, onSelect: () => onToggle(item), hidden: !paid },
             { label: "Editar só este mês", icon: Pencil, onSelect: () => onEdit(item), hidden: skipped },
             { label: item.kind === "SALARY" ? "Alterar salário (daqui pra frente)" : "Alterar conta fixa (daqui pra frente)", icon: Repeat, onSelect: () => onEditRule(item), hidden: !recurring },

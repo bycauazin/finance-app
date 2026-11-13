@@ -23,7 +23,8 @@ export function PayDialog({ open, onClose, onSaved, item, accounts }) {
   useEffect(() => {
     if (!open || !item) return;
     setAmount(item.amountCents);
-    setDate(today());
+    // Marking late (e.g. salary of the 7th marked on the 13th): suggest the due day.
+    setDate(item.dueDate && item.dueDate < today() ? item.dueDate : today());
     setAccountId(usable.find((a) => a.isPrimary)?.id ?? "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, item]);
