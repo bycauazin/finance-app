@@ -1,0 +1,26 @@
+import { z } from "zod";
+import { ONE_OFF_KINDS } from "../../shared/constants.js";
+import { BaseForm } from "../BaseForm.js";
+import { civilDateSchema, colorSchema, iconSchema, monthParams, nameSchema, optionalTextSchema, positiveCentsSchema } from "../shared/schemas.js";
+
+/** One-off line in a month: a bill that happens once, or an extra income. */
+export default class CreateItem extends BaseForm {
+  static get schemas() {
+    return {
+      params: monthParams,
+      body: z.object({
+        kind: z.enum(ONE_OFF_KINDS, { error: "Tipo inválido." }),
+        name: nameSchema,
+        amountCents: positiveCentsSchema,
+        dueDate: civilDateSchema.nullable().optional(),
+        icon: iconSchema,
+        color: colorSchema,
+        notes: optionalTextSchema(500),
+        // Extras are usually recorded when the money arrives.
+        paid: z.boolean().optional(),
+        paidAt: civilDateSchema.optional(),
+        accountId: z.uuid().nullable().optional(),
+      }),
+    };
+  }
+}
