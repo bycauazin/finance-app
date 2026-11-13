@@ -73,31 +73,41 @@ class MonthService {
   }
 
   /**
-   * Adds details to lines: the installments inside each card invoice and the
-   * "n of N" of loan installments.
+   * Adds details to lines: the installments and subscriptions inside each
+   * card invoice and the "n of N" of loan installments.
    */
   async enrich(userId, items) {
-    const cardItems = items.filter((i) => i.cardId);
+    const cardIds = [...new Set(items.filter((i) => i.cardId).map((i) => i.cardId))];
     const loanIds = [...new Set(items.filter((i) => i.loanId).map((i) => i.loanId))];
-    const [purchases, loans] = await Promise.all([
-      cardItems.length ? CardPurchaseDao.listByCards(userId, [...new Set(cardItems.map((i) => i.cardId))]) : [],
+    const [purchases, subscriptions, loans] = await Promise.all([
+      cardIds.length ? CardPurchaseDao.listByCards(userId, cardIds) : [],
+      cardIds.length ? RecurringItemDao.listByCards(userId, cardIds) : [],
       loanIds.length ? LoanDao.findAllOwned(userId, { where: { id: { in: loanIds } }, select: { id: true, installmentCount: true } }) : [],
     ]);
     const countByLoan = new Map(loans.map((l) => [l.id, l.installmentCount]));
     return items.map((item) => {
       if (item.cardId) {
         const breakdown = CardService.breakdown(purchases.filter((p) => p.cardId === item.cardId), item.month);
-        return { ...item, invoice: { installments: breakdown, installmentsCents: breakdown.reduce((t, r) => t + r.amountCents, 0), extraCents: item.extraCents } };
+        const subs = CardService.subscriptionsIn(subscriptions.filter((s) => s.cardId === item.cardId), item.month);
+        return {
+          ...item,
+          invoice: {
+            installments: breakdown,
+            installmentsCents: breakdown.reduce((t, r) => t + r.amountCents, 0),
+            subscriptions: subs,
+            subscriptionsCents: subs.reduce((t, s) => t + s.amountCents, 0),
+            extraCents: item.extraCents,
+          },
+        };
       }
       if (item.loanId) return { ...item, installment: { number: item.installmentNumber, count: countByLoan.get(item.loanId) ?? null } };
       return item;
     });
   }
 
-  /** Sum of card installments charged in the invoice of `item`'s month. */
-  async invoiceInstallments(userId, item, options) {
-    const purchases = await CardPurchaseDao.listByCard(userId, item.cardId, options);
-    return CardService.installmentsTotal(purchases, dbToYearMonth(item.month));
+  /** What the app knows is charged in the invoice of `item` (installments + subscriptions). */
+  invoiceCharges(userId, item, options) {
+    return CardService.chargesFor(userId, item.cardId, dbToYearMonth(item.month), options);
   }
 
   /** Lines, summary and — for the current month — bills left open in earlier months. */
@@ -175,12 +185,14 @@ class MonthService {
       if ("notes" in input) data.notes = input.notes ?? null;
       if (item.source === "RECURRING" || item.source === "LOAN") data.isOverridden = true;
       if (item.source === "CARD_INVOICE" && input.amountCents !== undefined) {
-        // The invoice total the user typed: what is not installments is "other spending".
-        const installments = await this.invoiceInstallments(userId, item, { tx });
-        if (input.amountCents < installments && item.status !== "PAID") {
-          throw new ValidationError("A fatura não pode ser menor que as parcelas lançadas.", { amountCents: `As parcelas deste mês somam ${formatBRL(installments)}.` });
+        // The invoice total the user typed: what is not installments/subscriptions is "other spending".
+        const charges = await this.invoiceCharges(userId, item, { tx });
+        if (input.amountCents < charges && item.status !== "PAID") {
+          throw new ValidationError("A fatura não pode ser menor que as parcelas e assinaturas lançadas.", {
+            amountCents: `Parcelas e assinaturas deste mês somam ${formatBRL(charges)}.`,
+          });
         }
-        data.extraCents = Math.max(0, input.amountCents - installments);
+        data.extraCents = Math.max(0, input.amountCents - charges);
       }
 
       const updated = await MonthItemDao.updateOwned(userId, id, data, { tx });
@@ -204,7 +216,7 @@ class MonthService {
       if (input.amountCents !== undefined && input.amountCents !== item.amountCents) {
         data.amountCents = input.amountCents;
         if (item.source === "RECURRING" || item.source === "LOAN") data.isOverridden = true;
-        if (item.source === "CARD_INVOICE") data.extraCents = Math.max(0, input.amountCents - (await this.invoiceInstallments(userId, item, { tx })));
+        if (item.source === "CARD_INVOICE") data.extraCents = Math.max(0, input.amountCents - (await this.invoiceCharges(userId, item, { tx })));
       }
       const updated = await MonthItemDao.updateOwned(userId, id, data, { tx });
       await LedgerService.recordItemEntry(updated, paidAt, { tx });

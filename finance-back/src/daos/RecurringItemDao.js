@@ -18,13 +18,21 @@ class RecurringItemDao extends BaseDao {
     );
   }
 
-  /** Rules active in the month starting at `monthDate`. */
+  /**
+   * Rules with a line of their own active in the month starting at
+   * `monthDate` (subscriptions on a card go inside the invoice instead).
+   */
   findActiveInMonth(userId, monthDate, options = {}) {
     return this.findAllOwned(
       userId,
-      { where: { startMonth: { lte: monthDate }, OR: [{ endMonth: null }, { endMonth: { gte: monthDate } }] } },
+      { where: { cardId: null, startMonth: { lte: monthDate }, OR: [{ endMonth: null }, { endMonth: { gte: monthDate } }] } },
       options,
     );
+  }
+
+  /** Subscriptions charged on these cards (all periods; callers filter by month). */
+  listByCards(userId, cardIds, options = {}) {
+    return this.findAllOwned(userId, { where: { cardId: { in: cardIds } }, orderBy: { name: "asc" } }, options);
   }
 }
 

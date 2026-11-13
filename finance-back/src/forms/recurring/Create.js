@@ -25,6 +25,8 @@ export default class Create extends BaseForm {
           icon: iconSchema,
           color: colorSchema,
           notes: optionalTextSchema(500),
+          // Subscription charged on this card: it goes inside the card invoice.
+          cardId: z.uuid({ error: "Cartão inválido." }).nullable().optional(),
         })
         .refine((d) => !d.endMonth || d.endMonth >= d.startMonth, { path: ["endMonth"], error: "O último mês deve ser igual ou depois do primeiro." }),
     };

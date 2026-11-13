@@ -50,6 +50,11 @@ class MonthItemDao extends BaseDao {
     return this.deleteManyOwned(userId, { recurringItemId, month: { gte: fromDate }, status: { not: "PAID" } }, options);
   }
 
+  /** First paid occurrence of a rule from `fromDate` on (or null). */
+  findPaidOccurrenceFrom(userId, recurringItemId, fromDate, options = {}) {
+    return this.model(options).findFirst({ where: { userId, recurringItemId, status: "PAID", month: { gte: fromDate } }, orderBy: { month: "asc" } });
+  }
+
   countByRule(userId, recurringItemId, options = {}) {
     return this.countOwned(userId, { recurringItemId }, options);
   }

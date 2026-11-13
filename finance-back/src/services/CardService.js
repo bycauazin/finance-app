@@ -1,6 +1,7 @@
 import CardPurchaseDao from "../daos/CardPurchaseDao.js";
 import CreditCardDao from "../daos/CreditCardDao.js";
 import MonthItemDao from "../daos/MonthItemDao.js";
+import RecurringItemDao from "../daos/RecurringItemDao.js";
 import { withTransaction } from "../database/transaction.js";
 import { ConflictError, NotFoundError, ValidationError, isUniqueViolation } from "../shared/errors.js";
 import { installmentIn, installmentSchedule, invoiceMonthFor, lastInstallmentMonth } from "../utils/cardUtils.js";
@@ -13,9 +14,10 @@ const duplicateName = () => new ConflictError("Já existe um cartão com esse no
 
 /**
  * Credit cards. Each card has one invoice line per month in the sheet
- * (source CARD_INVOICE): amount = installments of that month + "other
- * spending" typed by the user (extraCents). Paid invoices are frozen; pending
- * ones are recalculated whenever purchases change.
+ * (source CARD_INVOICE): amount = installments of that month + subscriptions
+ * charged on the card (fixed bills with a card) + "other spending" typed by
+ * the user (extraCents). Paid invoices are frozen; pending ones are
+ * recalculated whenever purchases or subscriptions change.
  */
 class CardService {
   /** Purchase in the shape used by the pure card utils (firstMonth as "YYYY-MM"). */
@@ -45,14 +47,26 @@ class CardService {
     return this.breakdown(purchases, ym).reduce((t, r) => t + r.amountCents, 0);
   }
 
+  /** Subscriptions charged in invoice `ym`: [{ recurringItemId, name, icon, color, amountCents }]. */
+  subscriptionsIn(subscriptions, ym) {
+    return subscriptions
+      .filter((s) => dbToYearMonth(s.startMonth) <= ym && (!s.endMonth || dbToYearMonth(s.endMonth) >= ym))
+      .map((s) => ({ recurringItemId: s.id, name: s.name, icon: s.icon, color: s.color, amountCents: s.amountCents }));
+  }
+
+  /** Everything the app knows is charged in invoice `ym`: installments + subscriptions. */
+  chargesTotal(purchases, subscriptions, ym) {
+    return this.installmentsTotal(purchases, ym) + this.subscriptionsIn(subscriptions, ym).reduce((t, s) => t + s.amountCents, 0);
+  }
+
   /** Values of the invoice line of `card` in month `ym`. */
-  invoiceValues(card, purchases, ym, extraCents = 0) {
+  invoiceValues(card, purchases, subscriptions, ym, extraCents = 0) {
     return {
       kind: "EXPENSE",
       name: card.name,
       icon: card.icon,
       color: card.color,
-      amountCents: this.installmentsTotal(purchases, ym) + extraCents,
+      amountCents: this.chargesTotal(purchases, subscriptions, ym) + extraCents,
       dueDate: civilDateToDb(dueDateIn(ym, card.dueDay)),
     };
   }
@@ -62,23 +76,48 @@ class CardService {
     const month = yearMonthToDb(ym);
     const cards = await CreditCardDao.findActiveInMonth(userId, month, options);
     if (cards.length === 0) return [];
-    const purchases = await CardPurchaseDao.listStartedBy(userId, cards.map((c) => c.id), month, options);
+    const ids = cards.map((c) => c.id);
+    const [purchases, subscriptions] = await Promise.all([CardPurchaseDao.listStartedBy(userId, ids, month, options), RecurringItemDao.listByCards(userId, ids, options)]);
     return cards.map((card) => ({
       userId,
       month,
       source: "CARD_INVOICE",
       cardId: card.id,
-      ...this.invoiceValues(card, purchases.filter((p) => p.cardId === card.id), ym),
+      ...this.invoiceValues(
+        card,
+        purchases.filter((p) => p.cardId === card.id),
+        subscriptions.filter((s) => s.cardId === card.id),
+        ym,
+      ),
     }));
   }
 
-  /** Re-applies card data and installments to its pending invoices. */
+  /** Re-applies card data, installments and subscriptions to its pending invoices. */
   async refreshInvoices(userId, cardId, options = {}) {
     const card = await CreditCardDao.findOwned(userId, cardId, options);
-    const purchases = await CardPurchaseDao.listByCard(userId, cardId, options);
-    const lines = await MonthItemDao.listByCard(userId, cardId, { status: "PENDING" }, options);
+    if (!card) return;
+    const [purchases, subscriptions, lines] = await Promise.all([
+      CardPurchaseDao.listByCard(userId, cardId, options),
+      RecurringItemDao.listByCards(userId, [cardId], options),
+      MonthItemDao.listByCard(userId, cardId, { status: "PENDING" }, options),
+    ]);
     for (const line of lines) {
-      await MonthItemDao.updateById(line.id, this.invoiceValues(card, purchases, dbToYearMonth(line.month), line.extraCents), options);
+      await MonthItemDao.updateById(line.id, this.invoiceValues(card, purchases, subscriptions, dbToYearMonth(line.month), line.extraCents), options);
+    }
+  }
+
+  /** Total charged (installments + subscriptions) in the invoice of `cardId` for `ym`. */
+  async chargesFor(userId, cardId, ym, options = {}) {
+    const [purchases, subscriptions] = await Promise.all([CardPurchaseDao.listByCard(userId, cardId, options), RecurringItemDao.listByCards(userId, [cardId], options)]);
+    return this.chargesTotal(purchases, subscriptions, ym);
+  }
+
+  /** A card with subscriptions still running can't be switched off or deleted. */
+  async assertNoActiveSubscriptions(userId, cardId, options) {
+    const today = currentYearMonth();
+    const running = (await RecurringItemDao.listByCards(userId, [cardId], options)).filter((s) => !s.endMonth || dbToYearMonth(s.endMonth) >= today);
+    if (running.length > 0) {
+      throw new ConflictError(`Este cartão tem assinaturas (${running.map((s) => s.name).join(", ")}). Mude-as para outro cartão ou para Pix/débito antes.`);
     }
   }
 
@@ -113,7 +152,7 @@ class CardService {
     };
   }
 
-  cardDto(card, purchases, lines, today = currentYearMonth()) {
+  cardDto(card, purchases, lines, subscriptions = [], today = currentYearMonth()) {
     const byMonth = this.linesByMonth(lines);
     const purchaseDtos = purchases.map((p) => this.purchaseDto(card, p, byMonth));
     const startMonth = dbToYearMonth(card.startMonth);
@@ -121,7 +160,7 @@ class CardService {
     const upcoming = Array.from({ length: UPCOMING_MONTHS }, (_, i) => {
       const ym = addMonthsToYearMonth(firstShown, i);
       const line = byMonth.get(ym);
-      const amountCents = line && line.status === "PAID" ? line.amountCents : this.installmentsTotal(purchases, ym) + (line?.extraCents ?? 0);
+      const amountCents = line && line.status === "PAID" ? line.amountCents : this.chargesTotal(purchases, subscriptions, ym) + (line?.extraCents ?? 0);
       return { month: ym, amountCents, status: line?.status ?? "PENDING", monthItemId: line?.id ?? null };
     });
     const unpaidInstallments = purchaseDtos.reduce((t, p) => t + p.remainingCents, 0);
@@ -141,6 +180,10 @@ class CardService {
       upcoming,
       activePurchaseCount: purchaseDtos.filter((p) => !p.isFinished).length,
       purchases: purchaseDtos,
+      /** Subscriptions charged on this card, still running. */
+      subscriptions: subscriptions
+        .filter((s) => !s.endMonth || dbToYearMonth(s.endMonth) >= today)
+        .map((s) => ({ id: s.id, name: s.name, icon: s.icon, color: s.color, amountCents: s.amountCents, startMonth: dbToYearMonth(s.startMonth), endMonth: s.endMonth ? dbToYearMonth(s.endMonth) : null })),
     };
   }
 
@@ -154,13 +197,18 @@ class CardService {
     const cards = await CreditCardDao.list(userId, filters);
     if (cards.length === 0) return [];
     const ids = cards.map((c) => c.id);
-    const [purchases, lines] = await Promise.all([CardPurchaseDao.listByCards(userId, ids), MonthItemDao.listByCards(userId, ids)]);
+    const [purchases, lines, subscriptions] = await Promise.all([
+      CardPurchaseDao.listByCards(userId, ids),
+      MonthItemDao.listByCards(userId, ids),
+      RecurringItemDao.listByCards(userId, ids),
+    ]);
     const today = currentYearMonth();
     return cards.map((card) =>
       this.cardDto(
         card,
         purchases.filter((p) => p.cardId === card.id),
         lines.filter((l) => l.cardId === card.id),
+        subscriptions.filter((s) => s.cardId === card.id),
         today,
       ),
     );
@@ -168,8 +216,12 @@ class CardService {
 
   async get(userId, id, options = {}) {
     const card = await this.findCardOrThrow(userId, id, options);
-    const [purchases, lines] = await Promise.all([CardPurchaseDao.listByCard(userId, id, options), MonthItemDao.listByCard(userId, id, {}, options)]);
-    return this.cardDto(card, purchases, lines);
+    const [purchases, lines, subscriptions] = await Promise.all([
+      CardPurchaseDao.listByCard(userId, id, options),
+      MonthItemDao.listByCard(userId, id, {}, options),
+      RecurringItemDao.listByCards(userId, [id], options),
+    ]);
+    return this.cardDto(card, purchases, lines, subscriptions);
   }
 
   async create(userId, input) {
@@ -199,6 +251,7 @@ class CardService {
     try {
       return await withTransaction(async (tx) => {
         const before = await this.findCardOrThrow(userId, id, { tx });
+        if (before.isActive && input.isActive === false) await this.assertNoActiveSubscriptions(userId, id, { tx });
         const data = { ...input };
         if ("limitCents" in input) data.limitCents = input.limitCents ?? null;
         if (input.startMonth) {
@@ -228,6 +281,10 @@ class CardService {
       const card = await this.findCardOrThrow(userId, id, { tx });
       const paid = await MonthItemDao.listByCard(userId, id, { status: "PAID" }, { tx });
       if (paid.length > 0) throw new ConflictError("Este cartão tem faturas pagas e não pode ser excluído. Desative-o.");
+      await this.assertNoActiveSubscriptions(userId, id, { tx });
+      if ((await RecurringItemDao.listByCards(userId, [id], { tx })).length > 0) {
+        throw new ConflictError("Este cartão tem assinaturas antigas ligadas a ele. Desative-o em vez de excluir.");
+      }
       await MonthItemDao.deleteByCard(userId, id, { tx });
       await CardPurchaseDao.deleteByCard(userId, id, { tx });
       await CreditCardDao.deleteOwned(userId, id, { tx });

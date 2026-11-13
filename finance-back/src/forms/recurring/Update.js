@@ -17,6 +17,7 @@ export default class Update extends BaseForm {
           icon: iconSchema.optional(),
           color: colorSchema.optional(),
           notes: optionalTextSchema(500),
+          cardId: z.uuid({ error: "Cartão inválido." }).nullable().optional(),
         })
         .refine((d) => Object.keys(d).length > 1, { error: "Nada para atualizar." }),
     };
