@@ -1,0 +1,72 @@
+# Finance · bycauazin
+
+Controle financeiro pessoal no formato da planilha do mês: contas fixas e salário, faturas de cartão com compras parceladas, parcelas de empréstimo, avulsos e extras, cada um com pago/não pago. Mais saldos (disponível, reserva, investido, benefício) e relatórios com previsão.
+
+```
+finance-app/
+├── finance-back/    API — Node.js + Express + PostgreSQL (Prisma), estrutura em camadas no padrão do Desk-API
+├── finance-front/   Interface — React + Vite + Tailwind
+└── docs/            Arquitetura e regras de negócio
+```
+
+Tudo em **JavaScript**. Decisões técnicas e regras contábeis: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Requisitos
+
+- Node.js 24+
+- PostgreSQL 15+ (testado no 18)
+
+## Como rodar (desenvolvimento)
+
+### 1. Banco de dados
+
+Crie um usuário próprio do app e os bancos de dev e de testes. Rode como superusuário (`postgres`) e troque a senha:
+
+```sql
+CREATE ROLE finance LOGIN PASSWORD 'troque-esta-senha' CREATEDB;
+CREATE DATABASE finance OWNER finance ENCODING 'UTF8';
+CREATE DATABASE finance_test OWNER finance ENCODING 'UTF8';
+```
+
+### 2. API
+
+```bash
+cd finance-back
+cp .env.example .env        # preencha DATABASE_URL e TEST_DATABASE_URL
+npm install
+npm run db:deploy           # aplica as migrations
+npm run user:create         # cria o primeiro usuário (admin), de forma interativa
+npm run dev                 # http://localhost:3333
+```
+
+### 3. Interface
+
+```bash
+cd finance-front
+npm install
+npm run dev                 # http://localhost:5173
+```
+
+Abra http://localhost:5173 e entre com o usuário criado.
+
+## Testes
+
+```bash
+cd finance-back
+npm run test:unit           # regras de dinheiro e datas
+npm run test:integration    # API + banco finance_test (isolamento, auth, CSRF…)
+
+cd finance-front
+npm test
+```
+
+## Status
+
+| Etapa | Escopo | Situação |
+|---|---|---|
+| 1 | Fundação: login, segurança, multiusuário | ✅ |
+| 2 | Mês (planilha pago/não pago), contas fixas, salário, Meu dinheiro | ✅ |
+| 3 | Cartões: fatura mensal e compras parceladas | ✅ |
+| 4 | Empréstimos | ✅ |
+| 5 | Relatórios e previsões, transferências, ajuste de saldo, Caju | ✅ |
+| 6 | Testes E2E, deploy, backups | ⏳ |
