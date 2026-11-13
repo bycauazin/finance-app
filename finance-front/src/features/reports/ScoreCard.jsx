@@ -1,4 +1,4 @@
-import { Settings2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Settings2 } from "lucide-react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
@@ -27,7 +27,7 @@ function GoalRow({ label, cents, rate, goalPct, kind }) {
         />
       </div>
       <p className="mt-1 flex justify-between text-[12px] text-muted">
-        <span className={cn(!ok && (kind === "max" ? "font-[600] text-late" : "font-[600] text-warn"))}>{pct(Math.max(rate, 0))} do que entra</span>
+        <span className={cn(!ok && (kind === "max" ? "font-[600] text-late" : "font-[600] text-warn"))}>{pct(Math.max(rate, 0))} do que entrou</span>
         <span>
           meta: {kind === "max" ? "até" : "pelo menos"} {goalPct}%
         </span>
@@ -41,12 +41,25 @@ function GoalRow({ label, cents, rate, goalPct, kind }) {
  * fixed bills, card/day-to-day, what is left to save, and the reserve.
  * @param {{ month: string, result: ReturnType<import("@/lib/score").monthScore> }} props
  */
-export function ScoreCard({ month, result }) {
+export function ScoreCard({ month, result, onPrev, onNext }) {
+  const nav = (onPrev || onNext) && (
+    <div className="flex items-center gap-1">
+      <button type="button" onClick={onPrev} disabled={!onPrev} aria-label="Mês anterior" className="grid size-8 place-items-center rounded-full text-muted hover:bg-sunk hover:text-ink disabled:opacity-30">
+        <ChevronLeft className="size-4" />
+      </button>
+      <button type="button" onClick={onNext} disabled={!onNext} aria-label="Próximo mês" className="grid size-8 place-items-center rounded-full text-muted hover:bg-sunk hover:text-ink disabled:opacity-30">
+        <ChevronRight className="size-4" />
+      </button>
+    </div>
+  );
   if (!result) {
     return (
       <section className="sheet px-5 py-5">
-        <p className="text-[15px] font-[600]">Nota de {monthShort(month)}</p>
-        <p className="mt-1 text-[13px] text-muted">Cadastre o salário para ver a nota do mês.</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[15px] font-[600]">Nota final de {monthShort(month)}</p>
+          {nav}
+        </div>
+        <p className="mt-1 text-[13px] text-muted">Sem salário ou entradas neste mês, não dá para calcular a nota.</p>
       </section>
     );
   }
@@ -60,24 +73,26 @@ export function ScoreCard({ month, result }) {
           <p className="mt-1 text-[12px] text-muted">de 10</p>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] text-muted">Nota de {monthShort(month)}</p>
+          <p className="text-[13px] text-muted">Nota final de {monthShort(month)}</p>
           <p className={cn("text-[20px] font-[650]", TONE_TEXT[label.tone])}>{label.text}</p>
           <div className="mt-2 h-[6px] overflow-hidden rounded-full bg-sunk">
             <div className={cn("h-full origin-left animate-[ink-fill_900ms_cubic-bezier(.2,.8,.2,1)_backwards] rounded-full", TONE_BAR[label.tone])} style={{ width: `${score * 10}%` }} />
           </div>
         </div>
-        <Link to="/configuracoes/metas" className="hidden shrink-0 items-center gap-1.5 text-[13px] font-[540] text-accent hover:underline sm:inline-flex">
-          <Settings2 className="size-4" aria-hidden /> Metas
-        </Link>
+        {nav ?? (
+          <Link to="/configuracoes/metas" className="hidden shrink-0 items-center gap-1.5 text-[13px] font-[540] text-accent hover:underline sm:inline-flex">
+            <Settings2 className="size-4" aria-hidden /> Metas
+          </Link>
+        )}
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t border-rule bg-sunk px-5 py-3 md:px-6">
         <div className="min-w-0">
-          <p className="text-[13px] text-muted">Pode gastar até ({100 - budget.savingsPct}% do que entra)</p>
+          <p className="text-[13px] text-muted">Podia gastar até ({100 - budget.savingsPct}% do que entrou)</p>
           <p className="num text-[17px] font-[620]">{formatBRL(result.spendLimitCents)}</p>
         </div>
         <div className="text-right">
-          <p className="text-[13px] text-muted">{over > 0 ? "Passou do limite" : "Ainda cabe"}</p>
+          <p className="text-[13px] text-muted">{over > 0 ? "Passou do limite" : "Ficou abaixo do limite"}</p>
           <p className={cn("num text-[17px] font-[620]", over > 0 ? "text-late" : "text-paid")}>{formatBRL(Math.abs(over))}</p>
         </div>
       </div>
@@ -106,6 +121,7 @@ export function ScoreCard({ month, result }) {
       <Link to="/configuracoes/metas" className="flex items-center justify-center gap-1.5 border-t border-rule px-4 py-2.5 text-[13px] font-[540] text-accent hover:bg-sunk sm:hidden">
         <Settings2 className="size-4" aria-hidden /> Ajustar metas
       </Link>
+      <p className="border-t border-rule px-5 py-2 text-[11.5px] text-faint">A reserva usa o valor guardado hoje.</p>
     </section>
   );
 }

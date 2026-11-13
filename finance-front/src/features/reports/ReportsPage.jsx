@@ -8,6 +8,7 @@ import { formatBRL, formatBRLCompact } from "@/lib/money";
 import { currentMonth, monthShort, shiftMonth } from "@/lib/months";
 import { monthScore } from "@/lib/score";
 import { useApi } from "@/lib/use-api";
+import { NowCard } from "./NowCard";
 import { ScoreCard } from "./ScoreCard";
 
 /** Bills by origin. Colors validated for CVD separation (light + dark). */
@@ -18,16 +19,6 @@ const SERIES = [
   { key: "oneOff", label: "Avulsos", color: "var(--s4)" },
 ];
 const SERIES_VARS = "[--s1:#2a78d6] [--s2:#eb6834] [--s3:#1baf7a] [--s4:#eda100] dark:[--s1:#3987e5] dark:[--s2:#d95926] dark:[--s3:#199e70] dark:[--s4:#c98500]";
-
-/**
- * Reports start when the user started using the app (no guessing about the
- * past): "Desde o início" goes from that month to 5 months ahead;
- * "Próximos 12" from this month on.
- */
-const RANGES = [
-  { key: "start", label: "Desde o início", to: 5 },
-  { key: "future", label: "Próximos 12", from: 0, to: 11 },
-];
 
 /** Rounds the axis maximum up to a friendly value. */
 function niceMax(cents) {
@@ -175,64 +166,108 @@ function Tile({ label, value, hint, tone }) {
   );
 }
 
+const WINDOWS = [
+  { key: "now", label: "Agora" },
+  { key: "closed", label: "Mês fechado" },
+  { key: "future", label: "Previsão" },
+];
+
+/**
+ * Reports in three windows, each with one goal:
+ * - Agora: the running month — how much can still be spent (no score).
+ * - Mês fechado: final score of a month that ended, with its breakdown.
+ * - Próximos meses: forecast of salary and bills (no score).
+ * Nothing before the month the user started using the app.
+ */
 export function ReportsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const accounts = useApi("/accounts");
   const reserveCents = accounts.meta?.reserveCents ?? 0;
   const scoreOf = (summary) => monthScore(summary, user?.budget, reserveCents);
-  const [rangeKey, setRangeKey] = useState("start");
-  const range = RANGES.find((r) => r.key === rangeKey);
+  const [view, setView] = useState("now");
   const now = currentMonth();
   const start = user?.startMonth && user.startMonth <= now ? user.startMonth : now;
-  const from = range.key === "start" ? start : shiftMonth(now, range.from);
-  // never before the app start, at most 24 months
-  const to = range.key === "start" ? (shiftMonth(now, range.to) < shiftMonth(start, 23) ? shiftMonth(now, range.to) : shiftMonth(start, 23)) : shiftMonth(now, range.to);
-  const { data: rows, error, loading, reload } = useApi("/months", { from: from < start ? start : from, to });
+  const lastShown = shiftMonth(now, 11) < shiftMonth(start, 23) ? shiftMonth(now, 11) : shiftMonth(start, 23);
+  const { data: rows, error, loading, reload } = useApi("/months", { from: start, to: lastShown });
 
-  // Months before the app was used have nothing planned: leave them out of the average.
-  const hasData = (r) => r.summary.salary.plannedCents > 0 || r.summary.expenses.plannedCents > 0;
-  const past = (rows ?? []).filter((r) => r.timing !== "future" && hasData(r));
-  const future = (rows ?? []).filter((r) => r.timing === "future");
-  const avgBills = past.length ? Math.round(past.reduce((t, r) => t + r.summary.expenses.plannedCents, 0) / past.length) : 0;
-  const committed = future.reduce((t, r) => t + r.summary.expenses.bySource.cards + r.summary.expenses.bySource.loans, 0);
-  const negatives = (rows ?? []).filter((r) => r.summary.salary.plannedCents > 0 && r.summary.balanceCents < 0);
-  const worst = (rows ?? []).reduce((w, r) => (!w || r.summary.balanceCents < w.summary.balanceCents ? r : w), null);
+  const nowRow = rows?.find((r) => r.month === now);
+  const closed = (rows ?? []).filter((r) => r.month < now);
+  const [closedIndex, setClosedIndex] = useState(null); // null = the last closed month
+  const shownClosed = closed.length ? closed[closedIndex ?? closed.length - 1] : null;
+  const shownIndex = closedIndex ?? closed.length - 1;
+
+  const ahead = (rows ?? []).filter((r) => r.month >= now);
+  const committed = ahead.filter((r) => r.month > now).reduce((t, r) => t + r.summary.expenses.bySource.cards + r.summary.expenses.bySource.loans, 0);
+  const negatives = ahead.filter((r) => r.summary.salary.plannedCents > 0 && r.summary.balanceCents < 0);
+  const worst = ahead.reduce((w, r) => (!w || r.summary.balanceCents < w.summary.balanceCents ? r : w), null);
 
   return (
-    <div className="flex flex-col gap-7">
-      <PageHeader
-        eyebrow="Relatórios"
-        title="Meses lado a lado"
-        description="Desde que você começou a usar o app, e a previsão dos próximos meses com as contas fixas, faturas e parcelas já programadas."
-        actions={
-          <div role="radiogroup" aria-label="Período" className="flex rounded-[10px] bg-sunk p-1">
-            {RANGES.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                role="radio"
-                aria-checked={rangeKey === r.key}
-                onClick={() => setRangeKey(r.key)}
-                className={cn("rounded-[7px] px-3 py-1.5 text-[13px] transition-colors", rangeKey === r.key ? "bg-paper font-[560] text-ink shadow-sm" : "text-muted hover:text-ink")}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-        }
-      />
+    <div className="flex flex-col gap-6">
+      <PageHeader eyebrow="Relatórios" title="Como estão as contas" description="O mês de agora, a nota dos meses que já fecharam e a previsão dos próximos." />
+
+      <div role="tablist" aria-label="Janelas" className="-mt-2 grid grid-cols-3 gap-1 rounded-[12px] bg-sunk p-1">
+        {WINDOWS.map((w) => (
+          <button
+            key={w.key}
+            type="button"
+            role="tab"
+            aria-selected={view === w.key}
+            onClick={() => setView(w.key)}
+            className={cn("rounded-[9px] px-2 py-2 text-[13px] transition-colors sm:text-[14px]", view === w.key ? "bg-paper font-[600] text-ink shadow-sm" : "text-muted hover:text-ink")}
+          >
+            {w.label}
+          </button>
+        ))}
+      </div>
 
       {error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : loading && !rows ? (
         <Skeleton className="h-96" />
+      ) : view === "now" ? (
+        nowRow && <NowCard summary={nowRow.summary} result={scoreOf(nowRow.summary)} />
+      ) : view === "closed" ? (
+        shownClosed ? (
+          <>
+            <ScoreCard
+              month={shownClosed.month}
+              result={scoreOf(shownClosed.summary)}
+              onPrev={shownIndex > 0 ? () => setClosedIndex(shownIndex - 1) : undefined}
+              onNext={shownIndex < closed.length - 1 ? () => setClosedIndex(shownIndex + 1) : undefined}
+            />
+            <section className="sheet overflow-hidden">
+              <p className="px-4 py-3 text-[15px] font-[600]">Meses fechados</p>
+              <ul className="divide-y divide-rule border-t border-rule">
+                {[...closed].reverse().map((r) => {
+                  const sc = scoreOf(r.summary);
+                  const index = closed.indexOf(r);
+                  return (
+                    <li key={r.month}>
+                      <button type="button" onClick={() => setClosedIndex(index)} className={cn("flex w-full items-center justify-between px-4 py-3 text-left hover:bg-sunk", index === shownIndex && "bg-accent-soft")}>
+                        <span className="text-[14px]">{monthShort(r.month)}</span>
+                        <span className="flex items-center gap-4">
+                          <span className={cn("num text-[13px]", r.summary.balanceCents < 0 ? "text-late" : "text-paid")}>{formatBRL(r.summary.balanceCents)}</span>
+                          <span className="num w-10 text-right text-[15px] font-[650]">{sc ? sc.score.toFixed(1).replace(".", ",") : "—"}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          </>
+        ) : (
+          <section className="sheet px-5 py-6">
+            <p className="text-[15px] font-[600]">Ainda não tem mês fechado</p>
+            <p className="mt-1 text-[13.5px] text-muted">
+              A primeira nota sai quando {monthShort(now)} acabar, em 1º de {monthShort(shiftMonth(now, 1))}. Até lá, acompanhe o mês em “Agora”.
+            </p>
+          </section>
+        )
       ) : (
         <>
-          {rows?.find((r) => r.month === now) && <ScoreCard month={now} result={scoreOf(rows.find((r) => r.month === now).summary)} />}
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Tile label="Média de contas" value={formatBRL(avgBills)} hint={past.length ? `nos ${past.length} meses até agora` : "sem meses passados no período"} />
+          <div className="grid gap-3 sm:grid-cols-3">
             <Tile label="Já comprometido" value={formatBRL(committed)} hint="cartões e empréstimos nos próximos meses" />
             <Tile
               label="Meses no vermelho"
@@ -250,38 +285,36 @@ export function ReportsPage() {
 
           <section className={cn("sheet px-4 py-5 sm:px-6", SERIES_VARS)}>
             <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <h2 className="text-[15px] font-[620]">Contas do mês × salário</h2>
+              <h2 className="text-[15px] font-[620]">Contas previstas × salário</h2>
               <Legend />
             </div>
-            <BillsChart rows={rows} />
-            <p className="mt-3 text-[12px] text-faint">Barras mais claras são previsão. Clique em um mês para abrir.</p>
+            <BillsChart rows={ahead} />
+            <p className="mt-3 text-[12px] text-faint">Barras mais claras são previsão. Toque em um mês para abrir.</p>
           </section>
 
           {/* Table view — the same numbers, readable without color */}
           <section className={cn("sheet overflow-hidden", SERIES_VARS)}>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-[13.5px]">
+              <table className="w-full min-w-[700px] text-[13.5px]">
                 <thead>
                   <tr className="border-b border-rule bg-sunk/50 text-left">
                     <th className="label px-4 py-2 font-[600]">Mês</th>
                     <th className="label px-3 py-2 text-right font-[600]">Salário</th>
-                    {SERIES.map((s) => (
-                      <th key={s.key} className="label px-3 py-2 text-right font-[600]">
+                    {SERIES.map((x) => (
+                      <th key={x.key} className="label px-3 py-2 text-right font-[600]">
                         <span className="inline-flex items-center gap-1.5">
-                          <span className="size-2 rounded-[2px]" style={{ background: s.color }} aria-hidden />
-                          {s.label}
+                          <span className="size-2 rounded-[2px]" style={{ background: x.color }} aria-hidden />
+                          {x.label}
                         </span>
                       </th>
                     ))}
                     <th className="label px-3 py-2 text-right font-[600]">Contas</th>
-                    <th className="label px-3 py-2 text-right font-[600]">Saldo</th>
-                    <th className="label px-3 py-2 text-right font-[600]">Nota</th>
-                    <th className="label px-4 py-2 text-right font-[600]">Extras</th>
+                    <th className="label px-4 py-2 text-right font-[600]">Saldo previsto</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-rule">
-                  {rows.map((r) => {
-                    const s = r.summary;
+                  {ahead.map((r) => {
+                    const sm = r.summary;
                     return (
                       <tr
                         key={r.month}
@@ -290,18 +323,16 @@ export function ReportsPage() {
                       >
                         <td className="px-4 py-2.5 whitespace-nowrap">
                           <span className={cn("font-[540]", r.month === now && "text-accent")}>{monthShort(r.month)}</span>
-                          {r.timing === "future" && <span className="ml-2 text-[11px] text-faint">previsão</span>}
+                          {r.month === now && <span className="ml-2 text-[11px] text-faint">agora</span>}
                         </td>
-                        <td className="num px-3 py-2.5 text-right">{formatBRL(s.salary.plannedCents)}</td>
+                        <td className="num px-3 py-2.5 text-right">{formatBRL(sm.salary.plannedCents)}</td>
                         {SERIES.map((x) => (
-                          <td key={x.key} className={cn("num px-3 py-2.5 text-right", !s.expenses.bySource[x.key] && "text-faint")}>
-                            {formatBRL(s.expenses.bySource[x.key])}
+                          <td key={x.key} className={cn("num px-3 py-2.5 text-right", !sm.expenses.bySource[x.key] && "text-faint")}>
+                            {formatBRL(sm.expenses.bySource[x.key])}
                           </td>
                         ))}
-                        <td className="num px-3 py-2.5 text-right font-[600]">{formatBRL(s.expenses.plannedCents)}</td>
-                        <td className={cn("num px-3 py-2.5 text-right font-[600]", s.balanceCents < 0 ? "text-late" : "text-paid")}>{formatBRL(s.balanceCents)}</td>
-                        <td className="num px-3 py-2.5 text-right font-[600]">{scoreOf(s)?.score.toFixed(1).replace(".", ",") ?? "—"}</td>
-                        <td className={cn("num px-4 py-2.5 text-right", s.extras.receivedCents ? "text-paid" : "text-faint")}>{formatBRL(s.extras.receivedCents)}</td>
+                        <td className="num px-3 py-2.5 text-right font-[600]">{formatBRL(sm.expenses.plannedCents)}</td>
+                        <td className={cn("num px-4 py-2.5 text-right font-[600]", sm.balanceCents < 0 ? "text-late" : "text-paid")}>{formatBRL(sm.balanceCents)}</td>
                       </tr>
                     );
                   })}
