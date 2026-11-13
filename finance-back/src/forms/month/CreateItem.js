@@ -16,6 +16,7 @@ export default class CreateItem extends BaseForm {
         icon: iconSchema,
         color: colorSchema,
         notes: optionalTextSchema(500),
+        categoryId: z.uuid({ error: "Categoria inválida." }).nullable().optional(),
         // Extras are usually recorded when the money arrives.
         paid: z.boolean().optional(),
         paidAt: civilDateSchema.optional(),

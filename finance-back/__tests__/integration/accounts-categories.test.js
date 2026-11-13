@@ -82,8 +82,12 @@ describe("categories", () => {
     expect(income.body.data.map((c) => c.name)).toContain("Salário");
     expect(income.body.data.map((c) => c.name)).toContain("Freelancer");
     expect(expense.body.data.map((c) => c.name)).toEqual(
-      expect.arrayContaining(["Moradia", "Alimentação", "Transporte", "Lazer", "Assinaturas"]),
+      expect.arrayContaining(["Alimentação", "Transporte", "Moradia", "Lazer", "Assinaturas", "Dívidas e empréstimos", "Outros"]),
     );
+    const food = expense.body.data.find((c) => c.name === "Alimentação");
+    expect(food.children.map((c) => c.name)).toEqual(["Mercado", "Lanches e delivery"]);
+    expect(expense.body.data.find((c) => c.name === "Transporte").children.map((c) => c.name)).toContain("Uber e 99");
+    expect(income.body.data.map((c) => c.name)).toContain("Outros");
   });
 
   it("supports one level of subcategories with the same kind", async () => {
@@ -117,7 +121,7 @@ describe("categories", () => {
     expect(dup.status).toBe(409);
 
     const tree = await agent.get("/api/v1/categories?kind=EXPENSE");
-    expect(tree.body.data.find((c) => c.id === moradia.id).children.map((c) => c.name)).toEqual(["Aluguel"]);
+    expect(tree.body.data.find((c) => c.id === moradia.id).children.map((c) => c.name)).toContain("Aluguel");
     expect(income.body.data.length).toBeGreaterThan(0);
   });
 

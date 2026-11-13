@@ -10,6 +10,7 @@ import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, dbToCivilDate, d
 import { formatMonthShort } from "../utils/monthLabel.js";
 import { formatBRL } from "../utils/moneyUtils.js";
 import AuditService from "./AuditService.js";
+import CategoryService from "./CategoryService.js";
 
 const UPCOMING_MONTHS = 6;
 const duplicateName = () => new ConflictError("Já existe um cartão com esse nome.", { name: "Já existe um cartão com esse nome." });
@@ -32,6 +33,7 @@ class CardService {
       totalCents: purchase.totalCents,
       installmentCount: purchase.installmentCount,
       firstMonth: dbToYearMonth(purchase.firstMonth),
+      categoryId: purchase.categoryId ?? null,
       prepayments: (purchase.prepayments ?? []).map((p) => this.prepaymentDto(p)),
     };
   }
@@ -58,7 +60,7 @@ class CardService {
     for (const p of purchases.map((x) => (x.firstMonth instanceof Date ? this.plain(x) : x))) {
       const inst = installmentIn(p, ym);
       if (inst && inst.number < prepaidFrom(p)) {
-        rows.push({ purchaseId: p.id, description: p.description, icon: p.icon, color: p.color, number: inst.number, count: p.installmentCount, amountCents: inst.amountCents });
+        rows.push({ purchaseId: p.id, description: p.description, icon: p.icon, color: p.color, categoryId: p.categoryId ?? null, number: inst.number, count: p.installmentCount, amountCents: inst.amountCents });
       }
       for (const pre of p.prepayments ?? []) {
         if (pre.invoiceMonth !== ym) continue;
@@ -68,6 +70,7 @@ class CardService {
           description: `${p.description} · adiantamento`,
           icon: p.icon,
           color: p.color,
+          categoryId: p.categoryId ?? null,
           number: pre.fromNumber,
           toNumber: pre.toNumber,
           count: p.installmentCount,
@@ -87,7 +90,7 @@ class CardService {
   subscriptionsIn(subscriptions, ym) {
     return subscriptions
       .filter((s) => dbToYearMonth(s.startMonth) <= ym && (!s.endMonth || dbToYearMonth(s.endMonth) >= ym))
-      .map((s) => ({ recurringItemId: s.id, name: s.name, icon: s.icon, color: s.color, amountCents: s.amountCents }));
+      .map((s) => ({ recurringItemId: s.id, name: s.name, icon: s.icon, color: s.color, categoryId: s.categoryId ?? null, amountCents: s.amountCents }));
   }
 
   /** Everything the app knows is charged in invoice `ym`: installments + subscriptions. */
@@ -363,13 +366,14 @@ class CardService {
       icon: input.icon,
       color: input.color,
       notes: input.notes ?? null,
+      categoryId: input.categoryId ?? null,
     };
   }
 
   async createPurchase(userId, cardId, input) {
     return withTransaction(async (tx) => {
       const card = await this.findCardOrThrow(userId, cardId, { tx });
-      const data = this.purchaseValues(card, input);
+      const data = this.purchaseValues(card, { ...input, categoryId: await CategoryService.resolveFor(userId, input.categoryId, "EXPENSE", { tx }) });
       await this.assertInvoicesOpen(userId, card, installmentSchedule({ ...data, firstMonth: dbToYearMonth(data.firstMonth) }), { tx });
       const purchase = await CardPurchaseDao.create(userId, { ...data, cardId }, { tx });
       await this.refreshInvoices(userId, cardId, { tx });
@@ -390,6 +394,7 @@ class CardService {
       const data = {};
       for (const k of ["description", "icon", "color"]) if (k in input) data[k] = input[k];
       if ("notes" in input) data.notes = input.notes ?? null;
+      if ("categoryId" in input) data.categoryId = await CategoryService.resolveFor(userId, input.categoryId, "EXPENSE", { tx });
       if (money) {
         if (current.isLocked) {
           throw new ConflictError("Esta compra já tem parcelas pagas ou adiantadas. Só dá para mudar nome, ícone e observações.");

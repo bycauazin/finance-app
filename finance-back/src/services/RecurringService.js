@@ -7,6 +7,7 @@ import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, dbToYearMonth, d
 import { formatMonthShort } from "../utils/monthLabel.js";
 import AuditService from "./AuditService.js";
 import CardService from "./CardService.js";
+import CategoryService from "./CategoryService.js";
 
 /**
  * Fixed bills and salary. A rule repeats monthly from `startMonth` to
@@ -31,6 +32,7 @@ class RecurringService {
       notes: rule.notes,
       /** Subscription charged on this card (inside its invoice), or null. */
       cardId: rule.cardId ?? null,
+      categoryId: rule.categoryId ?? null,
       /** Still repeating this month or later. */
       isActive: !endMonth || endMonth >= today,
     };
@@ -43,6 +45,7 @@ class RecurringService {
       name: rule.name,
       icon: rule.icon,
       color: rule.color,
+      categoryId: rule.categoryId ?? null,
       amountCents: rule.amountCents,
       dueDate: rule.dayOfMonth ? civilDateToDb(dueDateIn(ym, rule.dayOfMonth)) : null,
     };
@@ -101,6 +104,7 @@ class RecurringService {
           color: input.color,
           notes: input.notes ?? null,
           cardId: input.cardId ?? null,
+          categoryId: (await CategoryService.resolveFor(userId, input.categoryId, input.kind, { tx })) ?? null,
         },
         { tx },
       );
@@ -164,6 +168,7 @@ class RecurringService {
       }
       const data = { ...changes };
       if ("notes" in changes) data.notes = changes.notes ?? null;
+      if ("categoryId" in changes) data.categoryId = await CategoryService.resolveFor(userId, changes.categoryId, rule.kind, { tx });
       const oldCardId = rule.cardId ?? null;
       const newCardId = "cardId" in changes ? (changes.cardId ?? null) : oldCardId;
       if ("cardId" in changes) data.cardId = newCardId;
@@ -186,6 +191,7 @@ class RecurringService {
             color: rule.color,
             notes: rule.notes,
             cardId: rule.cardId,
+            categoryId: rule.categoryId,
             ...data,
             startMonth: yearMonthToDb(fromMonth),
             endMonth: rule.endMonth,

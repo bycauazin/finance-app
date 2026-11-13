@@ -48,8 +48,10 @@ export const ACCOUNT_GROUP = Object.freeze({
 export const CATEGORY_KINDS = ["INCOME", "EXPENSE"];
 
 /**
- * Categories created for every new user. Users can rename, archive or add
- * more; nothing depends on these exact names. Icons are Lucide names.
+ * Categories created for every new user, in groups (a group may have
+ * subcategories). Users can rename, archive or add more. Only "Dívidas e
+ * empréstimos" is looked up by name (automatic lines of debts and loans).
+ * Icons are Lucide names.
  */
 export const DEFAULT_CATEGORIES = Object.freeze([
   { kind: "INCOME", name: "Salário", icon: "briefcase", color: "#4f9d7e" },
@@ -57,16 +59,38 @@ export const DEFAULT_CATEGORIES = Object.freeze([
   { kind: "INCOME", name: "Serviços", icon: "wrench", color: "#7b8cde" },
   { kind: "INCOME", name: "Reembolsos", icon: "rotate-ccw", color: "#5aa9b8" },
   { kind: "INCOME", name: "Rendimentos", icon: "trending-up", color: "#6cae5a" },
-  { kind: "INCOME", name: "Outras entradas", icon: "plus-circle", color: "#8a93a6" },
-  { kind: "EXPENSE", name: "Moradia", icon: "house", color: "#c77d4f" },
-  { kind: "EXPENSE", name: "Alimentação", icon: "utensils", color: "#d4a03f" },
-  { kind: "EXPENSE", name: "Transporte", icon: "car", color: "#5b8fd1" },
-  { kind: "EXPENSE", name: "Saúde", icon: "heart-pulse", color: "#d16570" },
-  { kind: "EXPENSE", name: "Educação", icon: "graduation-cap", color: "#5b8fd1" },
+  { kind: "INCOME", name: "Outros", icon: "plus-circle", color: "#8a93a6" },
+  // Specific enough to show where the money leaks (delivery vs market, Uber…).
+  {
+    kind: "EXPENSE",
+    name: "Alimentação",
+    icon: "utensils",
+    color: "#e0843c",
+    children: [
+      { name: "Mercado", icon: "shopping-cart", color: "#6cae5a" },
+      { name: "Lanches e delivery", icon: "utensils", color: "#e0843c" },
+    ],
+  },
+  {
+    kind: "EXPENSE",
+    name: "Transporte",
+    icon: "bus",
+    color: "#4fb3c8",
+    children: [
+      { name: "Uber e 99", icon: "car", color: "#4fb3c8" },
+      { name: "Combustível", icon: "fuel", color: "#5b8fd1" },
+    ],
+  },
+  { kind: "EXPENSE", name: "Moradia", icon: "house", color: "#c77d4f", children: [{ name: "Contas da casa", icon: "lightbulb", color: "#d4a03f" }] },
+  { kind: "EXPENSE", name: "Saúde", icon: "heart-pulse", color: "#2ba39a" },
+  { kind: "EXPENSE", name: "Cuidados pessoais", icon: "scissors", color: "#b07fc7" },
+  { kind: "EXPENSE", name: "Educação", icon: "graduation-cap", color: "#7b8cde" },
   { kind: "EXPENSE", name: "Lazer", icon: "party-popper", color: "#d16fa8" },
   { kind: "EXPENSE", name: "Assinaturas", icon: "repeat", color: "#4fa3a3" },
   { kind: "EXPENSE", name: "Compras", icon: "shopping-bag", color: "#d16570" },
-  { kind: "EXPENSE", name: "Outras despesas", icon: "circle-ellipsis", color: "#8a93a6" },
+  { kind: "EXPENSE", name: "Família", icon: "user-round", color: "#c98a5a" },
+  { kind: "EXPENSE", name: "Dívidas e empréstimos", icon: "hand-coins", color: "#8b6fd1" },
+  { kind: "EXPENSE", name: "Outros", icon: "circle-ellipsis", color: "#8a93a6" },
 ]);
 
 // ───────────── Monthly sheet ─────────────

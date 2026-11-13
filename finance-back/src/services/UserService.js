@@ -17,7 +17,7 @@ class UserService {
     try {
       return await withTransaction(async (tx) => {
         const user = await UserDao.createWithSettings({ email, name, passwordHash, role }, { tx });
-        await CategoryDao.createManyForUser(user.id, DEFAULT_CATEGORIES.map((c, i) => ({ ...c, sortOrder: i })), { tx });
+        await CategoryDao.createTreeForUser(user.id, DEFAULT_CATEGORIES, { tx });
         await AuditService.record({ userId: user.id, action: "user.created", entityType: "user", entityId: user.id }, { tx });
         return { id: user.id, email: user.email, name: user.name, role: user.role };
       });

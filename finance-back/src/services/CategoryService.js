@@ -3,7 +3,31 @@ import { withTransaction } from "../database/transaction.js";
 import { ConflictError, NotFoundError, ValidationError, isForeignKeyViolation } from "../shared/errors.js";
 import AuditService from "./AuditService.js";
 
+/** Category of the automatic lines (debt payments, loan installments and prepayments). */
+export const DEBTS_CATEGORY = "Dívidas e empréstimos";
+
 class CategoryService {
+  /**
+   * Category for a line, fixed bill or purchase: `undefined` = unchanged,
+   * `null` = none. It must be the user's and of the right kind (bills use
+   * EXPENSE categories; salary and other money in, INCOME ones).
+   */
+  async resolveFor(userId, categoryId, lineKind, options = {}) {
+    if (categoryId === undefined || categoryId === null) return categoryId;
+    const kind = lineKind === "EXPENSE" ? "EXPENSE" : "INCOME";
+    const category = await CategoryDao.findOwned(userId, categoryId, options);
+    if (!category || category.kind !== kind) {
+      throw new ValidationError("Categoria inválida.", { categoryId: kind === "EXPENSE" ? "Escolha uma categoria de saída." : "Escolha uma categoria de entrada." });
+    }
+    return category.id;
+  }
+
+  /** The user's active category with this exact name (case-insensitive), or null. */
+  async findIdByName(userId, kind, name, options = {}) {
+    const found = await CategoryDao.findAllOwned(userId, { where: { kind, isArchived: false, name: { equals: name, mode: "insensitive" } }, select: { id: true }, take: 1 }, options);
+    return found[0]?.id ?? null;
+  }
+
   toDto(c) {
     return { id: c.id, parentId: c.parentId, kind: c.kind, name: c.name, color: c.color, icon: c.icon, isArchived: c.isArchived, sortOrder: c.sortOrder };
   }

@@ -11,6 +11,7 @@ import { formatBRL } from "../utils/moneyUtils.js";
 import { summarizeMonth } from "../utils/monthSummary.js";
 import AccountService from "./AccountService.js";
 import AuditService from "./AuditService.js";
+import CategoryService from "./CategoryService.js";
 import CardService from "./CardService.js";
 import LedgerService from "./LedgerService.js";
 import LoanService from "./LoanService.js";
@@ -49,6 +50,7 @@ class MonthService {
       status: item.status,
       paidAt: item.paidAt ? dbToCivilDate(item.paidAt) : null,
       accountId: item.accountId,
+      categoryId: item.categoryId ?? null,
       isOverridden: item.isOverridden,
       notes: item.notes,
     };
@@ -165,6 +167,7 @@ class MonthService {
           amountCents: input.amountCents,
           dueDate: input.dueDate ? civilDateToDb(input.dueDate) : null,
           notes: input.notes ?? null,
+          categoryId: (await CategoryService.resolveFor(userId, input.categoryId, input.kind, { tx })) ?? null,
           status: paid ? "PAID" : "PENDING",
           paidAt: paidAt ? civilDateToDb(paidAt) : null,
           accountId,
@@ -192,7 +195,9 @@ class MonthService {
         data.paidAt = civilDateToDb(input.paidAt);
       }
       if ("notes" in input) data.notes = input.notes ?? null;
-      const onlyDate = Object.keys(input).every((k) => k === "paidAt");
+      if ("categoryId" in input) data.categoryId = await CategoryService.resolveFor(userId, input.categoryId, item.kind, { tx });
+      // Date and category don't make a fixed-bill line stop following its rule.
+      const onlyDate = Object.keys(input).every((k) => k === "paidAt" || k === "categoryId");
       if ((item.source === "RECURRING" || item.source === "LOAN") && !onlyDate) data.isOverridden = true;
       if (item.source === "CARD_INVOICE" && input.amountCents !== undefined) {
         // The invoice total the user typed: what is not installments/subscriptions is "other spending".

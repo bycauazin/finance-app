@@ -8,6 +8,7 @@ import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, dbToCivilDate, d
 import { formatBRL } from "../utils/moneyUtils.js";
 import AccountService from "./AccountService.js";
 import AuditService from "./AuditService.js";
+import CategoryService, { DEBTS_CATEGORY } from "./CategoryService.js";
 import LedgerService from "./LedgerService.js";
 
 /**
@@ -41,10 +42,12 @@ class LoanService {
   async installmentRows(userId, ym, options = {}) {
     const month = yearMonthToDb(ym);
     const loans = await LoanDao.listStartedBy(userId, month, options);
+    if (loans.length === 0) return [];
+    const categoryId = await CategoryService.findIdByName(userId, "EXPENSE", DEBTS_CATEGORY, options);
     const rows = [];
     for (const loan of loans) {
       const n = this.numberIn(loan, ym);
-      if (n && n < prepaidFrom(loan)) rows.push({ userId, month, source: "LOAN", loanId: loan.id, installmentNumber: n, ...this.lineValues(loan, ym) });
+      if (n && n < prepaidFrom(loan)) rows.push({ userId, month, source: "LOAN", loanId: loan.id, installmentNumber: n, categoryId, ...this.lineValues(loan, ym) });
     }
     return rows;
   }
@@ -291,6 +294,7 @@ class LoanService {
           status: "PAID",
           paidAt: civilDateToDb(date),
           accountId,
+          categoryId: await CategoryService.findIdByName(userId, "EXPENSE", DEBTS_CATEGORY, { tx }),
           notes: discount > 0 ? `${which} · desconto de ${formatBRL(discount)}` : which,
         },
         { tx },

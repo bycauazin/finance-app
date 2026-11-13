@@ -12,6 +12,7 @@ export const purchaseFields = {
   icon: iconSchema,
   color: colorSchema,
   notes: optionalTextSchema(500),
+  categoryId: z.uuid({ error: "Categoria inválida." }).nullable().optional(),
 };
 
 const enoughCents = (d) => d.totalCents === undefined || d.installmentCount === undefined || d.totalCents >= d.installmentCount;

@@ -42,6 +42,15 @@ class CategoryDao extends BaseDao {
   createManyForUser(userId, categories, options = {}) {
     return this.model(options).createMany({ data: categories.map((c) => ({ ...c, userId })) });
   }
+
+  /** Creates groups and their subcategories: [{ kind, name, icon, color, children?: [{ name, icon, color }] }]. */
+  async createTreeForUser(userId, groups, options = {}) {
+    let order = 0;
+    for (const { children = [], ...group } of groups) {
+      const parent = await this.create(userId, { ...group, sortOrder: order++ }, options);
+      for (const child of children) await this.create(userId, { ...child, kind: group.kind, parentId: parent.id, sortOrder: order++ }, options);
+    }
+  }
 }
 
 export default new CategoryDao();

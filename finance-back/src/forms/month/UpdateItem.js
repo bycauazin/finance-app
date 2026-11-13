@@ -15,6 +15,7 @@ export default class UpdateItem extends BaseForm {
           icon: iconSchema.optional(),
           color: colorSchema.optional(),
           notes: optionalTextSchema(500),
+          categoryId: z.uuid({ error: "Categoria inválida." }).nullable().optional(),
           /** Only for paid lines: the day it was really paid/received. */
           paidAt: civilDateSchema.optional(),
         })

@@ -6,6 +6,7 @@ import { ConflictError, NotFoundError, ValidationError } from "../shared/errors.
 import { civilDateToDb, dbToCivilDate, todayIn, yearMonthToDb } from "../utils/dateUtils.js";
 import { formatBRL } from "../utils/moneyUtils.js";
 import AccountService from "./AccountService.js";
+import CategoryService, { DEBTS_CATEGORY } from "./CategoryService.js";
 import AuditService from "./AuditService.js";
 import LedgerService from "./LedgerService.js";
 
@@ -127,6 +128,7 @@ class DebtService {
           amountCents: input.amountCents,
           dueDate: civilDateToDb(date),
           notes: debt.description ?? null,
+          categoryId: await CategoryService.findIdByName(userId, "EXPENSE", DEBTS_CATEGORY, { tx }),
           status: "PAID",
           paidAt: civilDateToDb(date),
           accountId,
