@@ -8,17 +8,10 @@ import { formatBRL, formatBRLCompact } from "@/lib/money";
 import { currentMonth, monthShort, shiftMonth } from "@/lib/months";
 import { monthScore } from "@/lib/score";
 import { useApi } from "@/lib/use-api";
+import { cashSoFar, runningBalance, SERIES, SERIES_VARS } from "./insights";
 import { NowCard } from "./NowCard";
+import { ByAccount, Commitments, CompareMonths, DailySpending, DebtsOverview, Metrics, Punctuality, SpendingBreakdown, Subscriptions, TopSpending, Upcoming } from "./ReportBlocks";
 import { ScoreCard } from "./ScoreCard";
-
-/** Bills by origin. Colors validated for CVD separation (light + dark). */
-const SERIES = [
-  { key: "recurring", label: "Contas fixas", color: "var(--s1)" },
-  { key: "cards", label: "Cartões", color: "var(--s2)" },
-  { key: "loans", label: "Empréstimos", color: "var(--s3)" },
-  { key: "oneOff", label: "Avulsos", color: "var(--s4)" },
-];
-const SERIES_VARS = "[--s1:#2a78d6] [--s2:#eb6834] [--s3:#1baf7a] [--s4:#eda100] dark:[--s1:#3987e5] dark:[--s2:#d95926] dark:[--s3:#199e70] dark:[--s4:#c98500]";
 
 /** Rounds the axis maximum up to a friendly value. */
 function niceMax(cents) {
@@ -158,18 +151,18 @@ function BillsChart({ rows }) {
 
 function Tile({ label, value, hint, tone }) {
   return (
-    <div className="sheet px-5 py-4">
+    <div className="sheet px-4 py-4 sm:px-5">
       <p className="label">{label}</p>
-      <p className={cn("display mt-1 text-[24px]", tone === "late" && "text-late", tone === "paid" && "text-paid")}>{value}</p>
+      <p className={cn("display mt-1 text-[20px] sm:text-[24px]", tone === "late" && "text-late", tone === "paid" && "text-paid")}>{value}</p>
       {hint && <p className="mt-0.5 text-[12.5px] text-muted">{hint}</p>}
     </div>
   );
 }
 
 const WINDOWS = [
-  { key: "now", label: "Agora" },
-  { key: "closed", label: "Mês fechado" },
-  { key: "future", label: "Previsão" },
+  { key: "now", label: "Agora", hash: "agora" },
+  { key: "closed", label: "Mês fechado", hash: "fechado" },
+  { key: "future", label: "Previsão", hash: "previsao" },
 ];
 
 /**
@@ -185,7 +178,8 @@ export function ReportsPage() {
   const accounts = useApi("/accounts");
   const reserveCents = accounts.meta?.reserveCents ?? 0;
   const scoreOf = (summary) => monthScore(summary, user?.budget, reserveCents);
-  const [view, setView] = useState("now");
+  // #fechado / #previsao open a window directly.
+  const [view, setView] = useState(() => WINDOWS.find((w) => `#${w.hash}` === window.location.hash)?.key ?? "now");
   const now = currentMonth();
   const start = user?.startMonth && user.startMonth <= now ? user.startMonth : now;
   const lastShown = shiftMonth(now, 11) < shiftMonth(start, 23) ? shiftMonth(now, 11) : shiftMonth(start, 23);
@@ -201,6 +195,32 @@ export function ReportsPage() {
   const committed = ahead.filter((r) => r.month > now).reduce((t, r) => t + r.summary.expenses.bySource.cards + r.summary.expenses.bySource.loans, 0);
   const negatives = ahead.filter((r) => r.summary.salary.plannedCents > 0 && r.summary.balanceCents < 0);
   const worst = ahead.reduce((w, r) => (!w || r.summary.balanceCents < w.summary.balanceCents ? r : w), null);
+  const nextMonths = ahead.filter((r) => r.month > now);
+  const avgBills = nextMonths.length ? Math.round(nextMonths.reduce((t, r) => t + r.summary.expenses.plannedCents, 0) / nextMonths.length) : 0;
+  const running = runningBalance(ahead);
+
+  // Lines of the month on screen (Agora = this month, Mês fechado = the one chosen).
+  const detailMonth = view === "now" ? now : view === "closed" ? shownClosed?.month : null;
+  const detail = useApi(detailMonth ? `/months/${detailMonth}` : null);
+  const items = detailMonth && detail.data?.month === detailMonth ? detail.data.items : null;
+  const cards = useApi(view === "future" ? "/cards" : null);
+  const loans = useApi(view === "future" ? "/loans" : null);
+  const debts = useApi(view === "future" ? "/debts" : null);
+
+  const closedScores = closed.map((r) => scoreOf(r.summary)).filter(Boolean);
+  const detailBlocks = (month, isCurrent) =>
+    items ? (
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        {isCurrent && <Upcoming items={items} carryOver={detail.data.carryOver} />}
+        <SpendingBreakdown items={items} summary={(isCurrent ? nowRow : shownClosed).summary} />
+        <TopSpending items={items} />
+        <DailySpending items={items} month={month} isCurrent={isCurrent} />
+        {!isCurrent && <Punctuality items={items} />}
+        <ByAccount items={items} accounts={accounts.data ?? []} />
+      </div>
+    ) : (
+      <Skeleton className="h-64" />
+    );
 
   return (
     <div className="flex flex-col gap-6">
@@ -213,7 +233,10 @@ export function ReportsPage() {
             type="button"
             role="tab"
             aria-selected={view === w.key}
-            onClick={() => setView(w.key)}
+            onClick={() => {
+              setView(w.key);
+              window.history.replaceState(null, "", `#${w.hash}`);
+            }}
             className={cn("rounded-[9px] px-2 py-2 text-[13px] transition-colors sm:text-[14px]", view === w.key ? "bg-paper font-[600] text-ink shadow-sm" : "text-muted hover:text-ink")}
           >
             {w.label}
@@ -226,7 +249,13 @@ export function ReportsPage() {
       ) : loading && !rows ? (
         <Skeleton className="h-96" />
       ) : view === "now" ? (
-        nowRow && <NowCard summary={nowRow.summary} result={scoreOf(nowRow.summary)} />
+        nowRow && (
+          <>
+            <NowCard summary={nowRow.summary} result={scoreOf(nowRow.summary)} />
+            <NowMetrics summary={nowRow.summary} />
+            {detailBlocks(now, true)}
+          </>
+        )
       ) : view === "closed" ? (
         shownClosed ? (
           <>
@@ -236,6 +265,9 @@ export function ReportsPage() {
               onPrev={shownIndex > 0 ? () => setClosedIndex(shownIndex - 1) : undefined}
               onNext={shownIndex < closed.length - 1 ? () => setClosedIndex(shownIndex + 1) : undefined}
             />
+            <ClosedMetrics summary={shownClosed.summary} result={scoreOf(shownClosed.summary)} />
+            {shownIndex > 0 && <CompareMonths current={shownClosed} previous={closed[shownIndex - 1]} scoreOf={scoreOf} />}
+            {detailBlocks(shownClosed.month, false)}
             <section className="sheet overflow-hidden">
               <p className="px-4 py-3 text-[15px] font-[600]">Meses fechados</p>
               <ul className="divide-y divide-rule border-t border-rule">
@@ -255,6 +287,17 @@ export function ReportsPage() {
                   );
                 })}
               </ul>
+              {closed.length > 1 && (
+                <div className="flex items-center justify-between border-t border-rule bg-sunk px-4 py-3 text-[13px]">
+                  <span className="text-muted">Média de {closed.length} meses</span>
+                  <span className="flex items-center gap-4">
+                    <span className="num">{formatBRL(Math.round(closed.reduce((t, r) => t + r.summary.balanceCents, 0) / closed.length))}</span>
+                    <span className="num w-10 text-right text-[15px] font-[650]">
+                      {closedScores.length ? (closedScores.reduce((t, x) => t + x.score, 0) / closedScores.length).toFixed(1).replace(".", ",") : "—"}
+                    </span>
+                  </span>
+                </div>
+              )}
             </section>
           </>
         ) : (
@@ -263,11 +306,12 @@ export function ReportsPage() {
             <p className="mt-1 text-[13.5px] text-muted">
               A primeira nota sai quando {monthShort(now)} acabar, em 1º de {monthShort(shiftMonth(now, 1))}. Até lá, acompanhe o mês em “Agora”.
             </p>
+            <p className="mt-3 text-[13px] text-muted">Quando fechar, aqui aparecem: a nota, entrou × saiu, quanto sobrou, para onde foi o dinheiro, os maiores gastos, a pontualidade das contas e a comparação com o mês anterior.</p>
           </section>
         )
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Tile label="Já comprometido" value={formatBRL(committed)} hint="cartões e empréstimos nos próximos meses" />
             <Tile
               label="Meses no vermelho"
@@ -281,6 +325,7 @@ export function ReportsPage() {
               hint={worst ? `${worst.summary.balanceCents < 0 ? "falta" : "sobra"} ${formatBRL(Math.abs(worst.summary.balanceCents))}` : undefined}
               tone={worst && worst.summary.balanceCents < 0 ? "late" : undefined}
             />
+            <Tile label="Contas por mês" value={formatBRL(avgBills)} hint={`média de ${nextMonths.length} meses à frente`} />
           </div>
 
           <section className={cn("sheet px-4 py-5 sm:px-6", SERIES_VARS)}>
@@ -295,7 +340,7 @@ export function ReportsPage() {
           {/* Table view — the same numbers, readable without color */}
           <section className={cn("sheet overflow-hidden", SERIES_VARS)}>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[700px] text-[13.5px]">
+              <table className="w-full min-w-[820px] text-[13.5px] whitespace-nowrap">
                 <thead>
                   <tr className="border-b border-rule bg-sunk/50 text-left">
                     <th className="label px-4 py-2 font-[600]">Mês</th>
@@ -309,11 +354,12 @@ export function ReportsPage() {
                       </th>
                     ))}
                     <th className="label px-3 py-2 text-right font-[600]">Contas</th>
-                    <th className="label px-4 py-2 text-right font-[600]">Saldo previsto</th>
+                    <th className="label px-3 py-2 text-right font-[600]">Saldo previsto</th>
+                    <th className="label px-4 py-2 text-right font-[600]">Acumulado</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-rule">
-                  {ahead.map((r) => {
+                  {ahead.map((r, i) => {
                     const sm = r.summary;
                     return (
                       <tr
@@ -332,16 +378,64 @@ export function ReportsPage() {
                           </td>
                         ))}
                         <td className="num px-3 py-2.5 text-right font-[600]">{formatBRL(sm.expenses.plannedCents)}</td>
-                        <td className={cn("num px-4 py-2.5 text-right font-[600]", sm.balanceCents < 0 ? "text-late" : "text-paid")}>{formatBRL(sm.balanceCents)}</td>
+                        <td className={cn("num px-3 py-2.5 text-right font-[600]", sm.balanceCents < 0 ? "text-late" : "text-paid")}>{formatBRL(sm.balanceCents)}</td>
+                        <td className={cn("num px-4 py-2.5 text-right", running[i] < 0 ? "text-late" : "text-muted")}>{formatBRL(running[i])}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
+            <p className="border-t border-rule px-4 py-2 text-[11.5px] text-faint">Acumulado: soma do saldo previsto mês a mês, a partir de {monthShort(now)}.</p>
           </section>
+
+          <div className="grid items-start gap-4 md:grid-cols-2">
+            {cards.data && loans.data ? <Commitments cards={cards.data} loans={loans.data} from={shiftMonth(now, 1)} /> : <Skeleton className="h-40" />}
+            {cards.data && <Subscriptions cards={cards.data} />}
+            {debts.data && <DebtsOverview debts={debts.data} totals={debts.meta?.totals} />}
+          </div>
         </>
       )}
     </div>
+  );
+}
+
+/** Agora: what already came in and went out, and what is still open. */
+function NowMetrics({ summary }) {
+  const cash = cashSoFar(summary);
+  const e = summary.expenses;
+  return (
+    <Metrics
+      label="O mês até hoje"
+      items={[
+        { label: "Entrou até hoje", value: formatBRL(cash.inCents), hint: `de ${formatBRL(summary.incomeCents)} no mês`, tone: "paid" },
+        { label: "Já saiu", value: formatBRL(cash.outCents), hint: `${e.paidCount} de ${e.count} contas pagas` },
+        {
+          label: "Falta pagar",
+          value: formatBRL(e.remainingCents),
+          hint: summary.overdueCount ? `${summary.overdueCount} atrasada${summary.overdueCount > 1 ? "s" : ""}` : summary.dueSoonCount ? `${summary.dueSoonCount} vence${summary.dueSoonCount > 1 ? "m" : ""} em 3 dias` : "nada atrasado",
+          hintTone: summary.overdueCount ? "late" : undefined,
+        },
+        { label: "Entrou − saiu", value: formatBRL(cash.netCents), hint: "só o que já foi marcado", tone: cash.netCents < 0 ? "late" : undefined },
+      ]}
+    />
+  );
+}
+
+/** Mês fechado: the month in four numbers. */
+function ClosedMetrics({ summary, result }) {
+  const extra = summary.extras.receivedCents + summary.loansReceived.receivedCents;
+  return (
+    <Metrics
+      label="O mês em números"
+      items={[
+        { label: "Entrou", value: formatBRL(summary.incomeCents), hint: extra ? `${formatBRL(extra)} além do salário` : "só salário", tone: "paid" },
+        { label: "Contas", value: formatBRL(summary.expenses.plannedCents), hint: `${summary.expenses.count} contas` },
+        { label: summary.balanceCents < 0 ? "Faltou" : "Sobrou", value: formatBRL(Math.abs(summary.balanceCents)), tone: summary.balanceCents < 0 ? "late" : "paid" },
+        result
+          ? { label: "Guardou", value: `${Math.round(Math.max(result.rates.saved, 0) * 100)}%`, hint: `meta: ${result.budget.savingsPct}% do que entrou` }
+          : { label: "Guardou", value: "—", hint: "sem entradas no mês" },
+      ]}
+    />
   );
 }
