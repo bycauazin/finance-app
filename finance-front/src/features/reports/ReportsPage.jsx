@@ -6,7 +6,9 @@ import { ErrorState, Skeleton } from "@/components/ui/States";
 import { cn } from "@/lib/cn";
 import { formatBRL, formatBRLCompact } from "@/lib/money";
 import { currentMonth, monthShort, shiftMonth } from "@/lib/months";
+import { monthScore } from "@/lib/score";
 import { useApi } from "@/lib/use-api";
+import { ScoreCard } from "./ScoreCard";
 
 /** Bills by origin. Colors validated for CVD separation (light + dark). */
 const SERIES = [
@@ -176,6 +178,9 @@ function Tile({ label, value, hint, tone }) {
 export function ReportsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const accounts = useApi("/accounts");
+  const reserveCents = accounts.meta?.reserveCents ?? 0;
+  const scoreOf = (summary) => monthScore(summary, user?.budget, reserveCents);
   const [rangeKey, setRangeKey] = useState("start");
   const range = RANGES.find((r) => r.key === rangeKey);
   const now = currentMonth();
@@ -224,6 +229,8 @@ export function ReportsPage() {
         <Skeleton className="h-96" />
       ) : (
         <>
+          {rows?.find((r) => r.month === now) && <ScoreCard month={now} result={scoreOf(rows.find((r) => r.month === now).summary)} />}
+
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Tile label="Média de contas" value={formatBRL(avgBills)} hint={past.length ? `nos ${past.length} meses até agora` : "sem meses passados no período"} />
             <Tile label="Já comprometido" value={formatBRL(committed)} hint="cartões e empréstimos nos próximos meses" />
@@ -268,6 +275,7 @@ export function ReportsPage() {
                     ))}
                     <th className="label px-3 py-2 text-right font-[600]">Contas</th>
                     <th className="label px-3 py-2 text-right font-[600]">Saldo</th>
+                    <th className="label px-3 py-2 text-right font-[600]">Nota</th>
                     <th className="label px-3 py-2 text-right font-[600]">Extras</th>
                     <th className="label px-4 py-2 text-right font-[600]">Empréstimos</th>
                   </tr>
@@ -293,6 +301,7 @@ export function ReportsPage() {
                         ))}
                         <td className="num px-3 py-2.5 text-right font-[600]">{formatBRL(s.expenses.plannedCents)}</td>
                         <td className={cn("num px-3 py-2.5 text-right font-[600]", s.balanceCents < 0 ? "text-late" : "text-paid")}>{formatBRL(s.balanceCents)}</td>
+                        <td className="num px-3 py-2.5 text-right font-[600]">{scoreOf(s)?.score.toFixed(1).replace(".", ",") ?? "—"}</td>
                         <td className={cn("num px-3 py-2.5 text-right", s.extras.receivedCents ? "text-paid" : "text-faint")}>{formatBRL(s.extras.receivedCents)}</td>
                         <td className={cn("num px-4 py-2.5 text-right", s.loansReceived?.receivedCents ? "text-paid" : "text-faint")}>{formatBRL(s.loansReceived?.receivedCents ?? 0)}</td>
                       </tr>
