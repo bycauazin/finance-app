@@ -211,6 +211,16 @@ export function MonthPage() {
   const otherAccounts = (accounts.data ?? []).filter((a) => a.isActive && !a.isPrimary && (a.group === "available" || a.group === "benefit"));
   const heroAccount = primary ?? otherAccounts[0];
 
+  // This month's sobra = everyday accounts today + salary still to come − bills still to pay.
+  // Reserve, investments and benefit money stay out. Past/future months keep "in − bills".
+  const availableCents = (accounts.data ?? []).filter((a) => a.isActive && a.group === "available").reduce((t, a) => t + a.currentBalanceCents, 0);
+  const carryCents = (data?.carryOver ?? []).filter((i) => i.kind === "EXPENSE" && i.status === "PENDING").reduce((t, i) => t + i.amountCents, 0);
+  const toPayCents = s ? s.expenses.remainingCents + carryCents : 0;
+  const byAccount = timing === "current" && hasAccounts;
+  const leftCents = s ? (byAccount ? availableCents + toReceiveCents - toPayCents : s.balanceCents) : 0;
+  // This month the numbers are already on screen above: no explanation line.
+  const leftHint = byAccount ? null : leftCents < 0 ? "este mês sai mais do que entra" : "o que entra cobre o que sai";
+
   const openRule = (kind) => setRuleForm({ open: true, kind, rule: null });
   const openItem = (kind) => setItemForm({ open: true, kind, item: null });
 
@@ -340,15 +350,15 @@ export function MonthPage() {
               hintTone={s.overdueCount > 0 ? "font-[600] text-late" : undefined}
             />
           </div>
-          <div className={cn("flex items-center gap-3 border-t px-4 py-3 md:px-5", s.balanceCents < 0 ? "border-late/25 bg-late-soft" : "border-paid/20 bg-paid-soft")}>
-            {s.balanceCents < 0 ? <AlertTriangle className="size-5 shrink-0 text-late" aria-hidden /> : <CircleCheck className="size-5 shrink-0 text-paid" aria-hidden />}
+          <div className={cn("flex items-center gap-3 border-t px-4 py-3 md:px-5", leftCents < 0 ? "border-late/25 bg-late-soft" : "border-paid/20 bg-paid-soft")}>
+            {leftCents < 0 ? <AlertTriangle className="size-5 shrink-0 text-late" aria-hidden /> : <CircleCheck className="size-5 shrink-0 text-paid" aria-hidden />}
             <div className="min-w-0 flex-1">
-              <p className={cn("text-[14.5px] font-[620]", s.balanceCents < 0 ? "text-late" : "text-paid")}>{s.balanceCents < 0 ? "Mês no vermelho" : "Mês no azul"}</p>
-              <p className="text-[12px] text-muted">{s.balanceCents < 0 ? "este mês sai mais do que entra" : "o que entra cobre o que sai"}</p>
+              <p className={cn("text-[14.5px] font-[620]", leftCents < 0 ? "text-late" : "text-paid")}>{leftCents < 0 ? "Mês no vermelho" : "Mês no azul"}</p>
+              {leftHint && <p className="text-[12px] text-muted">{leftHint}</p>}
             </div>
             <div className="text-right">
-              <p className="text-[12px] text-muted">{s.balanceCents < 0 ? "falta" : "sobra"}</p>
-              <RollingMoney cents={Math.abs(s.balanceCents)} className={cn("display block text-[20px] md:text-[24px]", s.balanceCents < 0 ? "text-late" : "text-paid")} />
+              <p className="text-[12px] text-muted">{leftCents < 0 ? "falta" : "sobra"}</p>
+              <RollingMoney cents={Math.abs(leftCents)} className={cn("display block text-[20px] md:text-[24px]", leftCents < 0 ? "text-late" : "text-paid")} />
             </div>
           </div>
         </section>
@@ -455,19 +465,29 @@ export function MonthPage() {
               </>
             )}
 
-            {/* Totals, accounting style */}
-            <div className="border-t border-rule-strong bg-sunk py-3">
-              <TotalLine label="Salário" cents={s.salary.plannedCents} />
-              {s.extras.receivedCents > 0 && <TotalLine label="+ Extras recebidos" cents={s.extras.receivedCents} tone="paid" />}
-              {s.loansReceived?.receivedCents > 0 && <TotalLine label="+ Empréstimos recebidos" cents={s.loansReceived.receivedCents} tone="paid" />}
-              <TotalLine label="− Contas do mês" cents={s.expenses.plannedCents} />
-              <TotalLine label={s.balanceCents < 0 ? "Falta no mês" : "Sobra no mês"} cents={s.balanceCents} strong tone={s.balanceCents < 0 ? "late" : "paid"} />
-              {s.resultCents !== s.balanceCents && (
-                <p className="px-4 pt-1 text-[12px] text-muted md:pl-[52px]">
-                  Só salário − contas: {s.resultCents < 0 ? "falta" : "sobra"} {formatBRL(Math.abs(s.resultCents))}
-                </p>
-              )}
-            </div>
+            {/* Totals, accounting style. This month: from the accounts; other months: in − bills. */}
+            {byAccount ? (
+              <div className="border-t border-rule-strong bg-sunk py-3">
+                <TotalLine label="Na conta hoje" cents={availableCents} />
+                {toReceiveCents > 0 && <TotalLine label="+ A receber" cents={toReceiveCents} tone="paid" />}
+                <TotalLine label="− A pagar" cents={toPayCents} />
+                <TotalLine label={leftCents < 0 ? "Falta no mês" : "Sobra no mês"} cents={leftCents} strong tone={leftCents < 0 ? "late" : "paid"} />
+                <p className="px-4 pt-1 text-[12px] text-muted md:pl-[52px]">Reserva, investimentos e Caju ficam de fora.</p>
+              </div>
+            ) : (
+              <div className="border-t border-rule-strong bg-sunk py-3">
+                <TotalLine label="Salário" cents={s.salary.plannedCents} />
+                {s.extras.receivedCents > 0 && <TotalLine label="+ Extras recebidos" cents={s.extras.receivedCents} tone="paid" />}
+                {s.loansReceived?.receivedCents > 0 && <TotalLine label="+ Empréstimos recebidos" cents={s.loansReceived.receivedCents} tone="paid" />}
+                <TotalLine label="− Contas do mês" cents={s.expenses.plannedCents} />
+                <TotalLine label={s.balanceCents < 0 ? "Falta no mês" : "Sobra no mês"} cents={s.balanceCents} strong tone={s.balanceCents < 0 ? "late" : "paid"} />
+                {s.resultCents !== s.balanceCents && (
+                  <p className="px-4 pt-1 text-[12px] text-muted md:pl-[52px]">
+                    Só salário − contas: {s.resultCents < 0 ? "falta" : "sobra"} {formatBRL(Math.abs(s.resultCents))}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
