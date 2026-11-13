@@ -87,6 +87,13 @@ Resposta da API: `{ meta: { success: true, ...meta }, data }` em sucesso e `{ me
 - Cada pagamento é uma linha `EXPENSE` paga no mês em que aconteceu (sai da conta). O valor e a data vêm dessa linha (`debt_payments` só liga a dívida à linha): editar, desfazer ou excluir a linha no mês mantém a dívida certa. Só linhas pagas contam.
 - Dívida com pagamento lançado não pode ser excluída (desfaça os pagamentos antes).
 
+## Metas e nota do mês
+
+- Metas por usuário (`users.budget_*_pct`, padrão **50/30/20**, soma sempre 100%) e meta da reserva de emergência em meses (`reserve_goal_months`, padrão 6). Editadas em Configurações → Metas.
+- A nota (0–10) é calculada no front (`lib/score.js`, função pura e testada) a partir do resumo do mês: renda = salário + extras (empréstimo não é renda); contas fixas e parcelas = fixas + empréstimos; cartão e dia a dia = faturas + avulsas; sobra = renda − as duas. Pesos: sobra 40%, contas fixas 25%, cartão/dia a dia 20%, reserva 15%.
+- "Pode gastar até" = renda × (100% − meta de guardar).
+- Relatórios começam no mês em que o usuário começou a usar o app (`startMonth`).
+
 ## Dinheiro
 
 - Valores são **centavos inteiros** (`*_cents`, `integer`). Nunca `float`.
