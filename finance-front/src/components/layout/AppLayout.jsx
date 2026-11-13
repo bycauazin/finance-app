@@ -37,9 +37,17 @@ function UserMenu() {
           aria-expanded={props["aria-expanded"]}
           aria-haspopup="menu"
           aria-label={`Conta de ${user?.name}`}
-          className="grid size-9 place-items-center rounded-full bg-accent text-[13px] font-[650] text-accent-ink transition-transform hover:scale-105 active:scale-95"
+          className="group flex items-center gap-1.5 rounded-full py-0.5 pr-0.5 pl-0.5 active:scale-95"
         >
-          {initials}
+          <span className="grid size-9 place-items-center rounded-full bg-accent text-[13px] font-[650] text-accent-ink transition-transform group-hover:scale-105">{initials}</span>
+          {/* small caret: there are more options here */}
+          <svg
+            viewBox="0 0 10 6"
+            className={cn("h-[6px] w-[10px] text-muted transition-[transform,color] duration-300 group-hover:text-ink", props["aria-expanded"] && "rotate-180 text-ink")}
+            aria-hidden
+          >
+            <path d="M0 0h10L5 6z" fill="currentColor" />
+          </svg>
         </button>
       )}
     />
