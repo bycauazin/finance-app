@@ -73,12 +73,12 @@ export function NowCard({ summary, result }) {
         <div className="border-r border-rule px-5 py-3">
           <dt className="text-muted">Entra no mês</dt>
           <dd className="num mt-0.5 text-[16px] font-[600]">{formatBRL(result.income)}</dd>
-          {toReceive > 0 && <dd className="text-[12px] text-muted">{formatBRL(toReceive)} ainda a receber</dd>}
+          {toReceive > 0 && <dd className="text-[13px] text-muted">{formatBRL(toReceive)} ainda a receber</dd>}
         </div>
         <div className="px-5 py-3">
           <dt className="text-muted">Limite ({100 - result.budget.savingsPct}% do que entra)</dt>
           <dd className="num mt-0.5 text-[16px] font-[600]">{formatBRL(result.spendLimitCents)}</dd>
-          <dd className="text-[12px] text-muted">guardando {result.budget.savingsPct}%</dd>
+          <dd className="text-[13px] text-muted">guardando {result.budget.savingsPct}%</dd>
         </div>
       </dl>
       <Link to="/configuracoes/metas" className="flex items-center justify-center gap-1.5 border-t border-rule px-4 py-2.5 text-[13px] font-[540] text-accent hover:bg-sunk">

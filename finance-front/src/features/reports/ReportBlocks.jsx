@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronDown, Minus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ItemChip } from "@/components/ui/ItemIcon";
@@ -15,12 +15,12 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export function Section({ title, hint, action, children, className }) {
   return (
     <section className={cn("sheet overflow-hidden", className)}>
-      <div className="flex items-center justify-between gap-3 px-4 pt-4 md:px-5">
-        <h2 className="text-[15px] font-[620]">{title}</h2>
+      <div className="flex items-center justify-between gap-3 px-4 pt-4 md:px-5 md:pt-5">
+        <h2 className="text-[16px] font-[650] tracking-[-0.01em]">{title}</h2>
         {action}
       </div>
-      {hint && <p className="mt-0.5 px-4 text-[12.5px] text-muted md:px-5">{hint}</p>}
-      <div className="mt-3">{children}</div>
+      {hint && <p className="mt-1 px-4 text-[13px] leading-snug text-muted md:px-5">{hint}</p>}
+      <div className="mt-3.5">{children}</div>
     </section>
   );
 }
@@ -32,9 +32,9 @@ export function Metrics({ items, label }) {
       <dl className="grid grid-cols-2 gap-px bg-rule sm:grid-cols-4">
         {items.map((m) => (
           <div key={m.label} className="bg-paper px-4 py-3 md:px-5">
-            <dt className="text-[12.5px] text-muted">{m.label}</dt>
-            <dd className={cn("num mt-0.5 text-[18px] font-[620] md:text-[20px]", TONE[m.tone])}>{m.value}</dd>
-            {m.hint && <dd className={cn("text-[12px]", m.hintTone ? TONE[m.hintTone] : "text-muted")}>{m.hint}</dd>}
+            <dt className="text-[13px] text-muted">{m.label}</dt>
+            <dd className={cn("num mt-1 text-[20px] font-[650] leading-tight md:text-[22px]", TONE[m.tone])}>{m.value}</dd>
+            {m.hint && <dd className={cn("text-[13px]", m.hintTone ? TONE[m.hintTone] : "text-muted")}>{m.hint}</dd>}
           </div>
         ))}
       </dl>
@@ -44,27 +44,35 @@ export function Metrics({ items, label }) {
 
 /** Horizontal bars, each with its value and share. */
 function BarList({ rows, shareLabel }) {
+  const [open, setOpen] = useState(null);
   const max = Math.max(...rows.map((r) => r.cents), 1);
   return (
     <ul className="divide-y divide-rule border-t border-rule">
       {rows.map((r) => (
         <li key={r.key} className="px-4 py-2.5 md:px-5">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2 text-[14px]">
+            <span className="flex min-w-0 items-center gap-2 text-[14.5px]">
               <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: r.color }} aria-hidden />
-              <span className="truncate">{r.label}</span>
-              {r.sub && <span className="shrink-0 text-[12px] text-faint">{r.sub}</span>}
+              {r.children?.length > 0 ? (
+                <button type="button" onClick={() => setOpen(open === r.key ? null : r.key)} aria-expanded={open === r.key} className="flex min-w-0 items-center gap-1 hover:text-accent">
+                  <span className="truncate">{r.label}</span>
+                  <ChevronDown className={cn("size-3.5 shrink-0 text-muted transition-transform", open === r.key && "rotate-180")} aria-hidden />
+                </button>
+              ) : (
+                <span className="truncate">{r.label}</span>
+              )}
+              {r.sub && <span className="shrink-0 text-[13px] text-muted">{r.sub}</span>}
             </span>
             <span className="flex shrink-0 items-baseline gap-2">
               <span className="num text-[14px]">{formatBRL(r.cents)}</span>
-              {r.share !== undefined && <span className="num w-10 text-right text-[12px] text-muted">{pct(r.share)}</span>}
+              {r.share !== undefined && <span className="num w-10 text-right text-[13px] text-muted">{pct(r.share)}</span>}
             </span>
           </div>
           <div className="mt-1.5 h-[5px] overflow-hidden rounded-full bg-sunk">
             <div className="h-full origin-left animate-[ink-fill_700ms_cubic-bezier(.2,.8,.2,1)_backwards] rounded-full" style={{ width: `${(r.cents / max) * 100}%`, background: r.color }} />
           </div>
-          {r.children?.length > 0 && (
-            <ul className="mt-1.5 space-y-0.5 pl-[18px]">
+          {open === r.key && r.children?.length > 0 && (
+            <ul className="mt-1.5 space-y-0.5 pl-[18px] animate-[fade-up_160ms_ease-out]">
               {r.children.map((c) => (
                 <li key={c.key} className="flex items-baseline justify-between gap-3 text-[12.5px] text-muted">
                   <span className="truncate">{c.label}</span>
@@ -75,7 +83,7 @@ function BarList({ rows, shareLabel }) {
           )}
         </li>
       ))}
-      {shareLabel && <li className="px-4 py-2 text-[11.5px] text-faint md:px-5">{shareLabel}</li>}
+      {shareLabel && <li className="px-4 py-2 text-[12.5px] text-muted md:px-5">{shareLabel}</li>}
     </ul>
   );
 }
@@ -122,8 +130,10 @@ export function SpendingBreakdown({ items, summary, categories }) {
 }
 
 /** The biggest lines of the month (card invoices opened). */
-export function TopSpending({ items, n = 5 }) {
+export function TopSpending({ items, categories = [], n = 5 }) {
   const lines = spendingLines(items);
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const what = (l) => byId.get(l.categoryId)?.name ?? (l.group?.key === "card-lump" ? "Cartão sem detalhe" : "Sem categoria");
   const top = topLines(lines, n);
   const total = lines.reduce((t, l) => t + l.amountCents, 0);
   if (!top.length) return null;
@@ -135,7 +145,7 @@ export function TopSpending({ items, n = 5 }) {
             <ItemChip name={l.icon} color={l.color} size="sm" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px]">{l.name}</span>
-              <span className="block text-[12px] text-muted">{l.group.label}</span>
+              <span className="block text-[13px] text-muted">{what(l)}</span>
             </span>
             <span className="num text-[14px] font-[560]">{formatBRL(l.amountCents)}</span>
           </li>
@@ -180,7 +190,7 @@ export function Upcoming({ items, carryOver }) {
                 <ItemChip name={i.icon} color={i.color} size="sm" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px]">{i.name}</span>
-                  <span className={cn("block text-[12px]", due.tone ? `${TONE[due.tone]} font-[560]` : "text-muted")}>{due.text}</span>
+                  <span className={cn("block text-[13px]", due.tone ? `${TONE[due.tone]} font-[560]` : "text-muted")}>{due.text}</span>
                 </span>
                 <span className="num text-[14px]">{formatBRL(i.amountCents)}</span>
               </li>
@@ -215,7 +225,7 @@ export function DailySpending({ items, month, isCurrent }) {
             />
           ))}
         </div>
-        <div className="mt-1 flex justify-between text-[11px] text-faint tabular-nums" aria-hidden>
+        <div className="mt-1 flex justify-between text-[11px] text-muted tabular-nums" aria-hidden>
           <span>1</span>
           <span>{Math.ceil(days.length / 2)}</span>
           <span>{days.length}</span>
@@ -234,12 +244,12 @@ export function DailySpending({ items, month, isCurrent }) {
           <dt className="text-muted">Dias sem gasto</dt>
           <dd className="num text-[15px] font-[600]">
             {elapsed.filter((c) => c === 0).length}
-            <span className="text-[12px] font-[450] text-muted"> de {upTo}</span>
+            <span className="text-[13px] font-[450] text-muted"> de {upTo}</span>
           </dd>
         </div>
       </dl>
       {total > 0 && (
-        <p className="border-t border-rule px-4 py-2 text-[12px] text-muted md:px-5">
+        <p className="border-t border-rule px-4 py-2 text-[13px] text-muted md:px-5">
           Dia com mais gasto: <span className="text-ink">dia {busiest + 1}</span>, <span className="num text-ink">{formatBRL(elapsed[busiest])}</span>
         </p>
       )}
@@ -271,7 +281,7 @@ export function Punctuality({ items }) {
 }
 
 function Delta({ cents, upIsGood }) {
-  if (!cents) return <Minus className="size-3.5 text-faint" aria-label="igual" />;
+  if (!cents) return <Minus className="size-3.5 text-muted" aria-label="igual" />;
   const up = cents > 0;
   const Icon = up ? ArrowUpRight : ArrowDownRight;
   return (
@@ -297,7 +307,7 @@ export function CompareMonths({ current, previous, scoreOf }) {
     <Section title={`Comparado com ${monthShort(previous.month)}`}>
       <table className="w-full border-t border-rule text-[13px]">
         <thead>
-          <tr className="text-left text-[12px] text-muted">
+          <tr className="text-left text-[13px] text-muted">
             <th className="px-4 py-2 font-[500] md:px-5" />
             <th className="px-2 py-2 text-right font-[500]">{monthShort(previous.month)}</th>
             <th className="px-2 py-2 text-right font-[500]">{monthShort(current.month)}</th>
@@ -344,13 +354,13 @@ export function Commitments({ cards, loans, from }) {
             <ItemChip name={r.icon} color={r.color} size="sm" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px]">{r.name}</span>
-              <span className="block text-[12px] text-muted">
+              <span className="block text-[13px] text-muted">
                 {r.where} · {plural(r.leftCount, "parcela", "parcelas")} · última em {monthShort(r.lastMonth)}
               </span>
             </span>
             <span className="text-right">
               <span className="num block text-[14px]">{formatBRL(r.monthlyCents)}</span>
-              <span className="num block text-[11.5px] text-faint">falta {formatBRL(r.leftCents)}</span>
+              <span className="num block text-[12.5px] text-muted">falta {formatBRL(r.leftCents)}</span>
             </span>
           </li>
         ))}
@@ -371,7 +381,7 @@ export function Subscriptions({ cards }) {
             <ItemChip name={s.icon} color={s.color} size="sm" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px]">{s.name}</span>
-              <span className="block text-[12px] text-muted">
+              <span className="block text-[13px] text-muted">
                 {s.cardName}
                 {s.endMonth ? ` · até ${monthShort(s.endMonth)}` : ""}
               </span>
@@ -402,7 +412,7 @@ export function DebtsOverview({ debts, totals }) {
                 {d.person}
                 {d.description ? <span className="text-muted"> · {d.description}</span> : null}
               </span>
-              <span className={cn("block text-[12px]", d.isOverdue ? "font-[560] text-late" : "text-muted")}>
+              <span className={cn("block text-[13px]", d.isOverdue ? "font-[560] text-late" : "text-muted")}>
                 {d.dueDate ? `${d.isOverdue ? "venceu" : "até"} ${formatDate(d.dueDate)}` : "sem data"}
               </span>
             </span>
@@ -411,5 +421,44 @@ export function DebtsOverview({ debts, totals }) {
         ))}
       </ul>
     </Section>
+  );
+}
+
+/**
+ * Two columns that end at about the same height: each block goes to the
+ * shorter column, using an estimate of its height (`h`, in px). On phones the
+ * blocks stay in their original order, one under the other.
+ * @param {{ blocks: { key: string, node: React.ReactNode, h: number }[] }} props
+ */
+export function Balanced({ blocks }) {
+  const shown = blocks.filter((b) => b.node);
+  // Few blocks (≤ 8): try every split, keep the most even one; the first
+  // block always starts the left column and each column keeps the order.
+  let best = { diff: Infinity, mask: 0 };
+  for (let mask = 0; mask < 1 << shown.length; mask += 2) {
+    const h = [0, 0];
+    shown.forEach((b, i) => (h[(mask >> i) & 1] += b.h + 16));
+    const diff = Math.abs(h[0] - h[1]);
+    if (diff < best.diff) best = { diff, mask };
+  }
+  const cols = [[], []];
+  shown.forEach((b, i) => cols[(best.mask >> i) & 1].push(b));
+  return (
+    <>
+      <div className="report-in flex flex-col gap-4 md:hidden">
+        {shown.map((b) => (
+          <div key={b.key}>{b.node}</div>
+        ))}
+      </div>
+      <div className="hidden items-start gap-4 md:grid md:grid-cols-2">
+        {cols.map((col, i) => (
+          <div key={i} className="report-in flex flex-col gap-4">
+            {col.map((b) => (
+              <div key={b.key}>{b.node}</div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

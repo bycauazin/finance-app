@@ -27,7 +27,7 @@ function GoalRow({ label, cents, rate, goalPct, kind }) {
           style={{ width: `${fill * 100}%` }}
         />
       </div>
-      <p className="mt-1 flex justify-between text-[12px] text-muted">
+      <p className="mt-1 flex justify-between text-[13px] text-muted">
         <span className={cn(!ok && (kind === "max" ? "font-[600] text-late" : "font-[600] text-warn"))}>{pct(Math.max(rate, 0))} do que entrou</span>
         <span>
           meta: {kind === "max" ? "até" : "pelo menos"} {goalPct}%
@@ -71,7 +71,7 @@ export function ScoreCard({ month, result, onPrev, onNext }) {
       <div className="flex items-center gap-5 px-5 py-5 md:px-6">
         <div className="text-center">
           <p className={cn("display text-[44px] leading-none md:text-[52px]", TONE_TEXT[label.tone])}>{score.toFixed(1).replace(".", ",")}</p>
-          <p className="mt-1 text-[12px] text-muted">de 10</p>
+          <p className="mt-1 text-[13px] text-muted">de 10</p>
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[13px] text-muted">Nota final de {monthShort(month)}</p>
@@ -113,7 +113,7 @@ export function ScoreCard({ month, result, onPrev, onNext }) {
               style={{ width: `${Math.min(1, result.reserveMonths / budget.reserveGoalMonths) * 100}%` }}
             />
           </div>
-          <p className="mt-1 flex justify-between text-[12px] text-muted">
+          <p className="mt-1 flex justify-between text-[13px] text-muted">
             <span>cobre {coverageText(result.reserveMonths)} de contas</span>
             <span>meta: {budget.reserveGoalMonths} meses</span>
           </p>
@@ -122,7 +122,7 @@ export function ScoreCard({ month, result, onPrev, onNext }) {
       <Link to="/configuracoes/metas" className="flex items-center justify-center gap-1.5 border-t border-rule px-4 py-2.5 text-[13px] font-[540] text-accent hover:bg-sunk sm:hidden">
         <Settings2 className="size-4" aria-hidden /> Ajustar metas
       </Link>
-      <p className="border-t border-rule px-5 py-2 text-[11.5px] text-faint">A reserva usa o valor guardado hoje.</p>
+      <p className="border-t border-rule px-5 py-2 text-[12.5px] text-muted">A reserva usa o valor guardado hoje.</p>
     </section>
   );
 }
