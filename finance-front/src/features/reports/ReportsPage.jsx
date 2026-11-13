@@ -7,9 +7,11 @@ import { cn } from "@/lib/cn";
 import { formatBRL, formatBRLCompact } from "@/lib/money";
 import { currentMonth, monthShort, shiftMonth } from "@/lib/months";
 import { monthScore } from "@/lib/score";
+import { useCategories } from "@/lib/categories";
 import { useApi } from "@/lib/use-api";
 import { cashSoFar, runningBalance, SERIES, SERIES_VARS } from "./insights";
 import { NowCard } from "./NowCard";
+import { SpendingWindow } from "./SpendingWindow";
 import { ByAccount, Commitments, CompareMonths, DailySpending, DebtsOverview, Metrics, Punctuality, SpendingBreakdown, Subscriptions, TopSpending, Upcoming } from "./ReportBlocks";
 import { ScoreCard } from "./ScoreCard";
 
@@ -161,7 +163,8 @@ function Tile({ label, value, hint, tone }) {
 
 const WINDOWS = [
   { key: "now", label: "Agora", hash: "agora" },
-  { key: "closed", label: "Mês fechado", hash: "fechado" },
+  { key: "spending", label: "Gastos", hash: "gastos" },
+  { key: "closed", label: "Mês fechado", short: "Fechado", hash: "fechado" },
   { key: "future", label: "Previsão", hash: "previsao" },
 ];
 
@@ -176,6 +179,7 @@ export function ReportsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const accounts = useApi("/accounts");
+  const { list: categories } = useCategories("EXPENSE");
   const reserveCents = accounts.meta?.reserveCents ?? 0;
   const scoreOf = (summary) => monthScore(summary, user?.budget, reserveCents);
   // #fechado / #previsao open a window directly.
@@ -212,7 +216,7 @@ export function ReportsPage() {
     items ? (
       <div className="grid items-start gap-4 md:grid-cols-2">
         {isCurrent && <Upcoming items={items} carryOver={detail.data.carryOver} />}
-        <SpendingBreakdown items={items} summary={(isCurrent ? nowRow : shownClosed).summary} />
+        <SpendingBreakdown items={items} summary={(isCurrent ? nowRow : shownClosed).summary} categories={categories} />
         <TopSpending items={items} />
         <DailySpending items={items} month={month} isCurrent={isCurrent} />
         {!isCurrent && <Punctuality items={items} />}
@@ -224,9 +228,9 @@ export function ReportsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Relatórios" title="Como estão as contas" description="O mês de agora, a nota dos meses que já fecharam e a previsão dos próximos." />
+      <PageHeader eyebrow="Relatórios" title="Como estão as contas" description="O mês de agora, para onde vai o dinheiro, a nota dos meses que fecharam e a previsão dos próximos." />
 
-      <div role="tablist" aria-label="Janelas" className="-mt-2 grid grid-cols-3 gap-1 rounded-[12px] bg-sunk p-1">
+      <div role="tablist" aria-label="Janelas" className="-mt-2 grid grid-cols-4 gap-1 rounded-[12px] bg-sunk p-1">
         {WINDOWS.map((w) => (
           <button
             key={w.key}
@@ -239,7 +243,14 @@ export function ReportsPage() {
             }}
             className={cn("rounded-[9px] px-2 py-2 text-[13px] transition-colors sm:text-[14px]", view === w.key ? "bg-paper font-[600] text-ink shadow-sm" : "text-muted hover:text-ink")}
           >
-            {w.label}
+            {w.short ? (
+              <>
+                <span className="sm:hidden">{w.short}</span>
+                <span className="hidden sm:inline">{w.label}</span>
+              </>
+            ) : (
+              w.label
+            )}
           </button>
         ))}
       </div>
@@ -248,6 +259,8 @@ export function ReportsPage() {
         <ErrorState error={error} onRetry={reload} />
       ) : loading && !rows ? (
         <Skeleton className="h-96" />
+      ) : view === "spending" ? (
+        <SpendingWindow start={start} now={now} categories={categories} />
       ) : view === "now" ? (
         nowRow && (
           <>

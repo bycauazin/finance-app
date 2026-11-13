@@ -28,44 +28,155 @@ const expensesOf = (items) => (items ?? []).filter((i) => i.kind === "EXPENSE" &
 /**
  * The month's spending as single lines: card invoices are opened into their
  * installments, subscriptions and the rest typed by hand.
- * @returns {{ name: string, icon: string, color: string, amountCents: number, group: { key: string, label: string, color: string } }[]}
+ * `source`: ONE_OFF (Pix/débito/dinheiro), RECURRING, LOAN or CARD.
+ * @returns {{ name: string, icon: string, color: string, amountCents: number, categoryId: string | null,
+ *   source: string, date: string | null, card?: string, subscription?: boolean, group: object }[]}
  */
 export function spendingLines(items) {
   const lines = [];
   for (const item of expensesOf(items)) {
     const inv = item.invoice;
+    const date = item.paidAt ?? item.dueDate ?? null;
     if (!inv) {
-      lines.push({ name: item.name, icon: item.icon, color: item.color, amountCents: item.amountCents, group: groupOfIcon(item.icon) });
+      lines.push({ name: item.name, icon: item.icon, color: item.color, amountCents: item.amountCents, categoryId: item.categoryId ?? null, source: item.source, date, group: groupOfIcon(item.icon) });
       continue;
     }
+    const card = item.name;
     const known = inv.installmentsCents + inv.subscriptionsCents;
     // A paid invoice is frozen and may differ from today's breakdown: keep it whole then.
     if (known > item.amountCents) {
-      lines.push({ name: item.name, icon: item.icon, color: item.color, amountCents: item.amountCents, group: CARD_LUMP });
+      lines.push({ name: item.name, icon: item.icon, color: item.color, amountCents: item.amountCents, categoryId: null, source: "CARD", card, date, group: CARD_LUMP });
       continue;
     }
     for (const p of inv.installments) {
       const which = p.toNumber && p.toNumber !== p.number ? `${p.number}–${p.toNumber}` : p.number;
-      lines.push({ name: `${p.description} (${which}/${p.count})`, icon: p.icon, color: p.color, amountCents: p.amountCents, group: groupOfIcon(p.icon) });
+      lines.push({ name: `${p.description} (${which}/${p.count})`, icon: p.icon, color: p.color, amountCents: p.amountCents, categoryId: p.categoryId ?? null, source: "CARD", card, date, group: groupOfIcon(p.icon) });
     }
-    for (const s of inv.subscriptions) lines.push({ name: s.name, icon: s.icon, color: s.color, amountCents: s.amountCents, group: groupOfIcon(s.icon) });
+    for (const s of inv.subscriptions) {
+      lines.push({ name: s.name, icon: s.icon, color: s.color, amountCents: s.amountCents, categoryId: s.categoryId ?? null, source: "CARD", card, date, subscription: true, group: groupOfIcon(s.icon) });
+    }
     const rest = item.amountCents - known;
-    if (rest > 0) lines.push({ name: `Outros gastos no ${item.name}`, icon: item.icon, color: item.color, amountCents: rest, group: CARD_LUMP });
+    if (rest > 0) lines.push({ name: `Outros gastos no ${item.name}`, icon: item.icon, color: item.color, amountCents: rest, categoryId: null, source: "CARD", card, date, group: CARD_LUMP });
   }
   return lines.filter((l) => l.amountCents > 0);
 }
 
-/** Spending per icon theme (Casa e contas, Comida, Lazer…), largest first, with its share. */
-export function byCategory(lines) {
+const NONE = { key: "none", label: "Sem categoria", color: "#8a93a6", icon: "tag" };
+const LUMP = { key: CARD_LUMP.key, label: CARD_LUMP.label, color: CARD_LUMP.color, icon: "credit-card" };
+const sortDesc = (a, b) => b.cents - a.cents;
+
+/** Category of a line resolved to { group, sub } (sub = subcategory, or null). */
+function placeOf(line, byId) {
+  const c = line.categoryId ? byId.get(line.categoryId) : null;
+  if (!c) return { group: line.group?.key === CARD_LUMP.key ? LUMP : NONE, sub: null };
+  const parent = c.parentId ? byId.get(c.parentId) : null;
+  const root = parent ?? c;
+  const group = { key: root.id, label: root.name, color: root.color, icon: root.icon };
+  return { group, sub: parent ? { key: c.id, label: c.name, color: c.color, icon: c.icon } : null };
+}
+
+/**
+ * Spending per category group (Alimentação, Transporte…) with its
+ * subcategories (Mercado, Lanches e delivery…), largest first, with shares.
+ * Lines without a category go to "Sem categoria"; card spending typed as a
+ * lump to "Cartão sem detalhe".
+ * @param {object[]} lines from spendingLines
+ * @param {object[]} categories flat list with parentId
+ */
+export function byCategory(lines, categories = []) {
+  const byId = new Map(categories.map((c) => [c.id, c]));
   const total = lines.reduce((t, l) => t + l.amountCents, 0);
   const map = new Map();
   for (const l of lines) {
-    const row = map.get(l.group.key) ?? { ...l.group, cents: 0, count: 0 };
+    const { group, sub } = placeOf(l, byId);
+    const row = map.get(group.key) ?? { ...group, cents: 0, count: 0, subs: new Map() };
     row.cents += l.amountCents;
     row.count += 1;
-    map.set(l.group.key, row);
+    if (sub) {
+      const child = row.subs.get(sub.key) ?? { ...sub, cents: 0, count: 0 };
+      child.cents += l.amountCents;
+      child.count += 1;
+      row.subs.set(sub.key, child);
+    }
+    map.set(group.key, row);
   }
-  return [...map.values()].map((r) => ({ ...r, share: total ? r.cents / total : 0 })).sort((a, b) => b.cents - a.cents);
+  return [...map.values()]
+    .map(({ subs, ...r }) => ({ ...r, share: total ? r.cents / total : 0, children: [...subs.values()].map((c) => ({ ...c, share: r.cents ? c.cents / r.cents : 0 })).sort(sortDesc) }))
+    .sort(sortDesc);
+}
+
+/** Leaf label of a line's category ("Lanches e delivery"), or the group's. */
+function leafOf(line, byId) {
+  const { group, sub } = placeOf(line, byId);
+  return sub ?? group;
+}
+
+/**
+ * Small purchases paid on the spot (Pix/débito/dinheiro) up to `maxCents`,
+ * per category: how many times, total and average. The ones that repeat are
+ * where the money goes without being noticed.
+ */
+export function smallSpending(lines, categories = [], maxCents = 5000) {
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const debts = categories.find((c) => c.name === "Dívidas e empréstimos")?.id;
+  const map = new Map();
+  for (const l of lines) {
+    if (l.source !== "ONE_OFF" || l.amountCents > maxCents || (debts && l.categoryId === debts)) continue;
+    const leaf = leafOf(l, byId);
+    const row = map.get(leaf.key) ?? { ...leaf, cents: 0, count: 0 };
+    row.cents += l.amountCents;
+    row.count += 1;
+    map.set(leaf.key, row);
+  }
+  return [...map.values()].map((r) => ({ ...r, avgCents: Math.round(r.cents / r.count) })).sort(sortDesc);
+}
+
+/** Spending with the same name more than once in the month (Uber, iFood, BW…). */
+export function repeatedSpending(lines, minCount = 2) {
+  const map = new Map();
+  for (const l of lines) {
+    if (l.source !== "ONE_OFF") continue;
+    const key = l.name.toLowerCase().replace(/\s+/g, " ").trim();
+    const row = map.get(key) ?? { key, name: l.name, icon: l.icon, color: l.color, cents: 0, count: 0 };
+    row.cents += l.amountCents;
+    row.count += 1;
+    map.set(key, row);
+  }
+  return [...map.values()].filter((r) => r.count >= minCount).sort(sortDesc);
+}
+
+/**
+ * Subscriptions of the month: those charged on cards plus fixed bills in the
+ * "Assinaturas" category (or a subcategory of it).
+ */
+export function monthSubscriptions(items, categories = []) {
+  const subs = categories.filter((c) => c.name === "Assinaturas" || categories.find((p) => p.id === c.parentId)?.name === "Assinaturas").map((c) => c.id);
+  const list = [];
+  for (const item of expensesOf(items)) {
+    for (const s of item.invoice?.subscriptions ?? []) list.push({ key: `${item.id}-${s.recurringItemId}`, name: s.name, icon: s.icon, color: s.color, amountCents: s.amountCents, where: item.name });
+    if (!item.invoice && item.source === "RECURRING" && subs.includes(item.categoryId)) {
+      list.push({ key: item.id, name: item.name, icon: item.icon, color: item.color, amountCents: item.amountCents, where: "conta fixa" });
+    }
+  }
+  return { list: list.sort((a, b) => b.amountCents - a.amountCents), monthlyCents: list.reduce((t, s) => t + s.amountCents, 0) };
+}
+
+/** Each card invoice of the month split into installments, subscriptions and spending typed as a lump. */
+export function cardInvoices(items) {
+  return expensesOf(items)
+    .filter((i) => i.source === "CARD_INVOICE" && i.amountCents > 0)
+    .map((i) => {
+      const inst = i.invoice?.installmentsCents ?? 0;
+      const subs = i.invoice?.subscriptionsCents ?? 0;
+      return { id: i.id, name: i.name, icon: i.icon, color: i.color, status: i.status, totalCents: i.amountCents, installmentsCents: inst, subscriptionsCents: subs, lumpCents: Math.max(0, i.amountCents - inst - subs) };
+    })
+    .sort((a, b) => b.totalCents - a.totalCents);
+}
+
+/** Change of each category group against another month: { [key]: deltaCents }. */
+export function categoryChange(current, previous) {
+  const before = new Map(previous.map((r) => [r.key, r.cents]));
+  return Object.fromEntries(current.map((r) => [r.key, { deltaCents: r.cents - (before.get(r.key) ?? 0), previousCents: before.get(r.key) ?? 0 }]));
 }
 
 export function topLines(lines, n = 5) {

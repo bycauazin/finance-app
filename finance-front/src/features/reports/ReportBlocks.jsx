@@ -63,6 +63,16 @@ function BarList({ rows, shareLabel }) {
           <div className="mt-1.5 h-[5px] overflow-hidden rounded-full bg-sunk">
             <div className="h-full origin-left animate-[ink-fill_700ms_cubic-bezier(.2,.8,.2,1)_backwards] rounded-full" style={{ width: `${(r.cents / max) * 100}%`, background: r.color }} />
           </div>
+          {r.children?.length > 0 && (
+            <ul className="mt-1.5 space-y-0.5 pl-[18px]">
+              {r.children.map((c) => (
+                <li key={c.key} className="flex items-baseline justify-between gap-3 text-[12.5px] text-muted">
+                  <span className="truncate">{c.label}</span>
+                  <span className="num shrink-0">{formatBRL(c.cents)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </li>
       ))}
       {shareLabel && <li className="px-4 py-2 text-[11.5px] text-faint md:px-5">{shareLabel}</li>}
@@ -71,13 +81,13 @@ function BarList({ rows, shareLabel }) {
 }
 
 /** Where the month's money went: by category (icon theme) or by origin. */
-export function SpendingBreakdown({ items, summary }) {
+export function SpendingBreakdown({ items, summary, categories }) {
   const [mode, setMode] = useState("category");
   const lines = spendingLines(items);
   const total = summary.expenses.plannedCents;
   const rows =
     mode === "category"
-      ? byCategory(lines).map((r) => ({ key: r.key, label: r.label, color: r.color, cents: r.cents, share: r.share, sub: plural(r.count, "item", "itens") }))
+      ? byCategory(lines, categories).map((r) => ({ key: r.key, label: r.label, color: r.color, cents: r.cents, share: r.share, sub: plural(r.count, "item", "itens"), children: r.children }))
       : SERIES.map((s) => ({ key: s.key, label: s.label, color: s.color, cents: summary.expenses.bySource[s.key], share: total ? summary.expenses.bySource[s.key] / total : 0 })).filter(
           (r) => r.cents > 0,
         );
@@ -103,7 +113,7 @@ export function SpendingBreakdown({ items, summary }) {
   return (
     <Section title="Para onde foi" hint={`${formatBRL(total)} em contas no mês`} action={toggle} className={SERIES_VARS}>
       {rows.length ? (
-        <BarList rows={rows} shareLabel={mode === "category" ? "Categoria pelo ícone de cada item. As faturas são abertas em parcelas e assinaturas." : "% do total de contas do mês."} />
+        <BarList rows={rows} shareLabel={mode === "category" ? "As faturas são abertas em parcelas e assinaturas, cada uma na sua categoria." : "% do total de contas do mês."} />
       ) : (
         <p className="border-t border-rule px-4 py-4 text-[13px] text-muted md:px-5">Nenhuma conta neste mês.</p>
       )}

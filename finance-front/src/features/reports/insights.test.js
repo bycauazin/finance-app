@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byAccount, byCategory, commitmentsEnding, dailySpending, punctuality, runningBalance, spendingLines, upcomingBills } from "./insights";
+import { byAccount, byCategory, cardInvoices, commitmentsEnding, dailySpending, monthSubscriptions, punctuality, repeatedSpending, runningBalance, smallSpending, spendingLines, upcomingBills } from "./insights";
 
 const line = (over) => ({ kind: "EXPENSE", source: "ONE_OFF", status: "PAID", name: "x", icon: "tag", color: "#000", amountCents: 1000, dueDate: null, paidAt: null, accountId: null, ...over });
 
@@ -31,13 +31,63 @@ describe("spendingLines", () => {
   });
 });
 
-describe("byCategory", () => {
-  it("sums by icon theme with the share of the total", () => {
-    const rows = byCategory(spendingLines([line({ icon: "house", amountCents: 3000 }), line({ icon: "wifi", amountCents: 1000 }), line({ icon: "utensils", amountCents: 4000 })]));
-    expect(rows.map((r) => [r.key, r.cents, r.share])).toEqual([
-      ["home", 4000, 0.5],
-      ["food", 4000, 0.5],
+describe("categories in the reports", () => {
+  const categories = [
+    { id: "food", name: "Alimentação", icon: "utensils", color: "#e0843c", parentId: null },
+    { id: "market", name: "Mercado", icon: "shopping-cart", color: "#6cae5a", parentId: "food" },
+    { id: "snacks", name: "Lanches e delivery", icon: "utensils", color: "#e0843c", parentId: "food" },
+    { id: "subs", name: "Assinaturas", icon: "repeat", color: "#4fa3a3", parentId: null },
+    { id: "debts", name: "Dívidas e empréstimos", icon: "hand-coins", color: "#8b6fd1", parentId: null },
+  ];
+
+  it("sums by group with subcategories; no category and card lump apart", () => {
+    const lines = spendingLines([
+      line({ categoryId: "market", amountCents: 3000 }),
+      line({ categoryId: "snacks", amountCents: 1000 }),
+      line({ categoryId: "food", amountCents: 1000 }),
+      line({ amountCents: 2000 }),
+      line({ source: "CARD_INVOICE", name: "Nubank", amountCents: 3000, invoice: { installments: [], installmentsCents: 0, subscriptions: [], subscriptionsCents: 0 } }),
     ]);
+    const rows = byCategory(lines, categories);
+    expect(rows.map((r) => [r.label, r.cents, r.count])).toEqual([
+      ["Alimentação", 5000, 3],
+      ["Cartão sem detalhe", 3000, 1],
+      ["Sem categoria", 2000, 1],
+    ]);
+    expect(rows[0].children.map((c) => [c.label, c.cents])).toEqual([
+      ["Mercado", 3000],
+      ["Lanches e delivery", 1000],
+    ]);
+    expect(rows[0].share).toBe(0.5);
+  });
+
+  it("finds small purchases that repeat, leaving debts out", () => {
+    const lines = spendingLines([
+      line({ name: "Pastel", categoryId: "snacks", amountCents: 1600 }),
+      line({ name: "iFood", categoryId: "snacks", amountCents: 3400 }),
+      line({ name: "Pastel", categoryId: "snacks", amountCents: 1600 }),
+      line({ name: "Mercado", categoryId: "market", amountCents: 28_000 }),
+      line({ name: "Pago a Pai", categoryId: "debts", amountCents: 1000 }),
+    ]);
+    expect(smallSpending(lines, categories).map((r) => [r.label, r.count, r.cents, r.avgCents])).toEqual([["Lanches e delivery", 3, 6600, 2200]]);
+    expect(repeatedSpending(lines).map((r) => [r.name, r.count, r.cents])).toEqual([["Pastel", 2, 3200]]);
+  });
+
+  it("lists subscriptions (card + fixed bills in Assinaturas) and splits card invoices", () => {
+    const items = [
+      line({
+        id: "inv",
+        source: "CARD_INVOICE",
+        name: "Nubank",
+        amountCents: 10_000,
+        invoice: { installments: [{ description: "Tênis", number: 1, count: 2, amountCents: 3000 }], installmentsCents: 3000, subscriptions: [{ recurringItemId: "s", name: "Spotify", amountCents: 2190 }], subscriptionsCents: 2190 },
+      }),
+      line({ id: "net", source: "RECURRING", name: "Netflix", categoryId: "subs", amountCents: 4490 }),
+    ];
+    const { list, monthlyCents } = monthSubscriptions(items, categories);
+    expect(list.map((s) => s.name)).toEqual(["Netflix", "Spotify"]);
+    expect(monthlyCents).toBe(6680);
+    expect(cardInvoices(items)).toEqual([expect.objectContaining({ name: "Nubank", totalCents: 10_000, installmentsCents: 3000, subscriptionsCents: 2190, lumpCents: 4810 })]);
   });
 });
 
