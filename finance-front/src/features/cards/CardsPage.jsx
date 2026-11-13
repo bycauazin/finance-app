@@ -167,6 +167,26 @@ function CardSheet({ card, onEdit, onToggle, onDelete, onAddPurchase, onEditPurc
         <UpcomingInvoices card={card} />
       </div>
 
+      {/* Subscriptions (fixed bills charged on this card) */}
+      {card.subscriptions?.length > 0 && (
+        <>
+          <div className="flex items-center justify-between gap-3 section-head px-4 py-1.5">
+            <span className="label text-muted">Assinaturas · todo mês na fatura</span>
+            <span className="text-[12px] text-muted tabular-nums">{formatBRL(card.subscriptions.reduce((t, s) => t + s.amountCents, 0))}/mês</span>
+          </div>
+          <ul className="divide-y divide-rule">
+            {card.subscriptions.map((s) => (
+              <li key={s.id} className="flex items-center gap-3 px-4 py-2.5">
+                <ItemChip name={s.icon} color={s.color} size="sm" />
+                <span className="min-w-0 flex-1 truncate text-[14px]">{s.name}</span>
+                <span className="num text-[14px]">{formatBRL(s.amountCents)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="px-4 pb-3 text-[12px] text-faint">Para mudar, edite em Contas fixas.</p>
+        </>
+      )}
+
       {/* Purchases */}
       <div className="flex items-center justify-between gap-3 section-head px-4 py-1.5">
         <span className="label text-muted">Compras parceladas · {active.length} em andamento</span>

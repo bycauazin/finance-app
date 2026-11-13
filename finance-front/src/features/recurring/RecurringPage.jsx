@@ -73,7 +73,7 @@ function EndDialog({ rule, onClose, onDone }) {
 }
 
 /** Row with inline amount editing — applies from this month on. */
-function RuleRow({ rule, index, onSaved, onEdit, onEnd }) {
+function RuleRow({ rule, index, onSaved, onEdit, onEnd, cardName }) {
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(rule.amountCents);
@@ -128,6 +128,7 @@ function RuleRow({ rule, index, onSaved, onEdit, onEnd }) {
           <ItemChip name={rule.icon} color={rule.color} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[15px]">{rule.name}</p>
+            {cardName && <p className="truncate text-[12px] text-accent">na fatura do {cardName}</p>}
             <p className="truncate text-[12px] text-faint md:hidden">
               {rule.dayOfMonth ? `dia ${rule.dayOfMonth} · ` : ""}
               {period(rule)}
@@ -212,6 +213,8 @@ function RuleRow({ rule, index, onSaved, onEdit, onEnd }) {
 export function RecurringPage() {
   const [showEnded, setShowEnded] = useState(false);
   const { data: rules, error, loading, reload } = useApi("/recurring", { status: showEnded ? "all" : "active" });
+  const cards = useApi("/cards", { includeInactive: true });
+  const cardName = (id) => (id ? cards.data?.find((c) => c.id === id)?.name : undefined);
   const [form, setForm] = useState({ open: false, kind: "EXPENSE", rule: null });
   const [ending, setEnding] = useState(null);
 
@@ -295,7 +298,7 @@ export function RecurringPage() {
           </div>
           <ul className="divide-y divide-rule stagger">
             {bills.map((r, i) => (
-              <RuleRow key={r.id} rule={r} index={salaries.length + i + 1} onSaved={reload} onEdit={() => edit(r)} onEnd={() => setEnding(r)} />
+              <RuleRow key={r.id} rule={r} index={salaries.length + i + 1} onSaved={reload} onEdit={() => edit(r)} onEnd={() => setEnding(r)} cardName={cardName(r.cardId)} />
             ))}
           </ul>
           <button type="button" onClick={() => setForm({ open: true, kind: "EXPENSE", rule: null })} className="flex w-full items-center gap-2 px-4 py-2.5 text-[13px] text-faint hover:bg-highlight-soft hover:text-ink md:pl-[52px]">

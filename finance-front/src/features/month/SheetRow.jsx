@@ -42,10 +42,10 @@ function describeOrigin(item) {
 
 /** What makes up a card invoice: installments of the month + other spending. */
 function InvoiceBreakdown({ item }) {
-  const { installments = [], extraCents = 0 } = item.invoice ?? {};
+  const { installments = [], subscriptions = [], extraCents = 0 } = item.invoice ?? {};
   return (
     <div className="border-t border-dashed border-rule bg-sunk/50 px-4 py-2.5 animate-[fade-up_200ms_ease-out] md:pl-[96px] md:pr-[168px]">
-      {installments.length === 0 && extraCents === 0 ? (
+      {installments.length === 0 && subscriptions.length === 0 && extraCents === 0 ? (
         <p className="text-[12.5px] text-muted">Nenhuma parcela nesta fatura. Clique no valor para informar o total da fatura.</p>
       ) : (
         <ul className="flex flex-col gap-1">
@@ -59,6 +59,16 @@ function InvoiceBreakdown({ item }) {
                 </span>
               </span>
               <span className="num shrink-0 text-ink-2">{formatBRL(i.amountCents)}</span>
+            </li>
+          ))}
+          {subscriptions.map((s) => (
+            <li key={s.recurringItemId} className="flex items-center justify-between gap-3 text-[12.5px]">
+              <span className="flex min-w-0 items-center gap-2 text-ink-2">
+                <ItemIcon name={s.icon} className="size-3.5 shrink-0" style={{ color: s.color }} aria-hidden />
+                <span className="truncate">{s.name}</span>
+                <span className="shrink-0 text-faint">assinatura</span>
+              </span>
+              <span className="num shrink-0 text-ink-2">{formatBRL(s.amountCents)}</span>
             </li>
           ))}
           {extraCents > 0 && (

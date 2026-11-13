@@ -4,14 +4,16 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { Field, Input } from "@/components/ui/Field";
+import { Field, Input, Select } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { AppearanceField } from "@/components/ui/Pickers";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { handleFormError } from "@/lib/form-errors";
 import { colorForIcon, suggestIcon } from "@/lib/icons";
 import { currentMonth, monthLabel } from "@/lib/months";
+import { useApi } from "@/lib/use-api";
 
 const schema = z
   .object({
@@ -25,7 +27,10 @@ const schema = z
     icon: z.string(),
     color: z.string(),
     applyFrom: z.string(),
+    payWith: z.enum(["account", "card"]),
+    cardId: z.string(),
   })
+  .refine((d) => d.payWith !== "card" || d.cardId !== "", { path: ["cardId"], message: "Escolha o cartão." })
   .refine((d) => !d.hasEnd || /^\d{4}-\d{2}$/.test(d.endMonth), { path: ["endMonth"], message: "Informe o último mês." })
   .refine((d) => !d.hasEnd || d.endMonth >= d.startMonth, { path: ["endMonth"], message: "Deve ser depois do primeiro mês." });
 
@@ -40,11 +45,15 @@ const defaults = (kind, startMonth) => ({
   icon: kind === "SALARY" ? "briefcase" : "receipt",
   color: colorForIcon(kind === "SALARY" ? "briefcase" : "receipt"),
   applyFrom: startMonth,
+  payWith: "account",
+  cardId: "",
 });
 
 /**
  * Create or edit a fixed bill / the salary.
  * When editing, changes apply "from month X on" — earlier months keep their values.
+ * A bill paid on a card (subscription: Spotify, Claude…) has no line of its
+ * own: it goes inside that card's invoice every month.
  * @param {{ open, onClose, onSaved, rule?, kind?, startMonth?, fromMonth? }} props
  */
 export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPENSE", startMonth, fromMonth }) {
@@ -59,6 +68,8 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
     setValue,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema), defaultValues: defaults(kind, currentMonth()) });
+  const cards = useApi(open ? "/cards" : null);
+  const activeCards = (cards.data ?? []).filter((c) => c.isActive || c.id === rule?.cardId);
 
   useEffect(() => {
     if (!open) return;
@@ -75,21 +86,30 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
         icon: rule.icon,
         color: rule.color,
         applyFrom: from,
+        payWith: rule.cardId ? "card" : "account",
+        cardId: rule.cardId ?? "",
       });
     } else {
       reset(defaults(kind, startMonth ?? currentMonth()));
     }
   }, [open, rule, kind, startMonth, fromMonth, reset]);
 
-  const [currentKind, hasEnd] = useWatch({ control, name: ["kind", "hasEnd"] });
+  const [currentKind, hasEnd, payWith, cardId] = useWatch({ control, name: ["kind", "hasEnd", "payWith", "cardId"] });
+  const onCard = currentKind === "EXPENSE" && payWith === "card";
+  const chosenCard = activeCards.find((c) => c.id === cardId);
+  const choosePayWith = (value) => {
+    setValue("payWith", value);
+    if (value === "card" && !cardId && activeCards[0]) setValue("cardId", activeCards[0].id);
+  };
 
   async function onSubmit(values) {
     const dayOfMonth = values.dayOfMonth === "" ? null : Number(values.dayOfMonth);
+    const ruleCardId = values.kind === "EXPENSE" && values.payWith === "card" ? values.cardId : null;
     try {
       if (editing) {
         await api(`/recurring/${rule.id}`, {
           method: "PATCH",
-          body: { fromMonth: values.applyFrom, name: values.name, amountCents: values.amountCents, dayOfMonth, icon: values.icon, color: values.color },
+          body: { fromMonth: values.applyFrom, name: values.name, amountCents: values.amountCents, dayOfMonth, icon: values.icon, color: values.color, cardId: ruleCardId },
         });
         toast.success(`Atualizado a partir de ${monthLabel(values.applyFrom).toLowerCase()}.`);
       } else {
@@ -104,13 +124,20 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
             endMonth: values.hasEnd ? values.endMonth : null,
             icon: values.icon,
             color: values.color,
+            cardId: ruleCardId,
           },
         });
-        toast.success(values.kind === "SALARY" ? "Salário cadastrado." : "Conta fixa cadastrada.");
+        toast.success(values.kind === "SALARY" ? "Salário cadastrado." : ruleCardId ? `Assinatura cadastrada na fatura do ${chosenCard?.name ?? "cartão"}.` : "Conta fixa cadastrada.");
       }
       onSaved();
       onClose();
     } catch (error) {
+      // "from month" is the applyFrom field here
+      if (error.fields?.fromMonth) {
+        setError("applyFrom", { type: "server", message: error.fields.fromMonth });
+        toast.error(error.message);
+        return;
+      }
       handleFormError(error, setError, toast);
     }
   }
@@ -161,9 +188,52 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
           )}
         </Field>
 
-        <Field label={isSalary ? "Dia do recebimento" : "Dia do vencimento"} optional error={errors.dayOfMonth?.message} hint="Em meses mais curtos, usa o último dia.">
-          {(a11y) => <Input {...a11y} type="number" inputMode="numeric" min={1} max={31} placeholder="Ex.: 10" {...register("dayOfMonth")} />}
-        </Field>
+        {!onCard && (
+          <Field label={isSalary ? "Dia do recebimento" : "Dia do vencimento"} optional error={errors.dayOfMonth?.message} hint="Em meses mais curtos, usa o último dia.">
+            {(a11y) => <Input {...a11y} type="number" inputMode="numeric" min={1} max={31} placeholder="Ex.: 10" {...register("dayOfMonth")} />}
+          </Field>
+        )}
+
+        {!isSalary && activeCards.length > 0 && (
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <span className="text-[13px] font-[560]">Como é paga</span>
+            <div role="radiogroup" aria-label="Como é paga" className="grid grid-cols-2 gap-1 rounded-[10px] bg-sunk p-1">
+              {[
+                ["account", "Pix / Débito / Boleto"],
+                ["card", "No cartão"],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={payWith === value}
+                  onClick={() => choosePayWith(value)}
+                  className={cn("rounded-[7px] px-3 py-2 text-[13.5px] transition-colors", payWith === value ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink")}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {onCard && activeCards.length > 1 && (
+              <Field label="Cartão" error={errors.cardId?.message}>
+                {(a11y) => (
+                  <Select {...a11y} {...register("cardId")}>
+                    {activeCards.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            )}
+            {onCard && (
+              <p className="text-[12.5px] text-muted">
+                Não vira uma linha separada: entra todo mês dentro da fatura do <strong className="font-[560] text-ink">{chosenCard?.name ?? "cartão"}</strong>.
+              </p>
+            )}
+          </div>
+        )}
 
         {editing ? (
           <Field label="Aplicar a partir de" error={errors.applyFrom?.message} className="sm:col-span-2" hint="Os meses anteriores continuam com os valores antigos.">
