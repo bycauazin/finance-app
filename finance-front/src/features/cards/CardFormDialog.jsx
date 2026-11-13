@@ -7,6 +7,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { AppearanceField } from "@/components/ui/Pickers";
+import { colorForIcon } from "@/lib/icons";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { handleFormError } from "@/lib/form-errors";
@@ -25,7 +26,7 @@ const schema = z.object({
 
 const CARD_ICONS = ["credit-card", "wallet", "shopping-bag", "shopping-cart", "receipt", "landmark", "smartphone", "sparkles"];
 
-const EMPTY = () => ({ name: "", closingDay: "3", dueDay: "10", limitCents: 0, startMonth: currentMonth(), color: "#5b8fd1", icon: "credit-card" });
+const EMPTY = () => ({ name: "", closingDay: "3", dueDay: "10", limitCents: 0, startMonth: currentMonth(), color: colorForIcon("credit-card"), icon: "credit-card" });
 
 /** Create (card = null) or edit a credit card. Never asks for the card number. */
 export function CardFormDialog({ open, onClose, card, onSaved }) {

@@ -13,7 +13,7 @@ import { invoiceMonthFor, splitInstallments } from "@/lib/cards";
 import { cn } from "@/lib/cn";
 import { today } from "@/lib/dates";
 import { handleFormError } from "@/lib/form-errors";
-import { suggestIcon } from "@/lib/icons";
+import { colorForIcon, suggestIcon } from "@/lib/icons";
 import { formatBRL } from "@/lib/money";
 import { monthShort, shiftMonth } from "@/lib/months";
 
@@ -42,7 +42,7 @@ const EMPTY = (cardId) => ({
   overrideMonth: false,
   firstMonth: "",
   icon: "shopping-bag",
-  color: "#c77d4f",
+  color: colorForIcon("shopping-bag"),
 });
 
 /**
@@ -161,7 +161,10 @@ export function PurchaseFormDialog({ open, onClose, onSaved, cards, cardId, purc
               {...register("description", {
                 onChange: (e) => {
                   const icon = suggestIcon(e.target.value);
-                  if (icon && !editing) setValue("icon", icon);
+                  if (icon && !editing) {
+                    setValue("icon", icon);
+                    setValue("color", colorForIcon(icon));
+                  }
                 },
               })}
             />

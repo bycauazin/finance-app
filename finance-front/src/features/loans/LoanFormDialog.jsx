@@ -7,6 +7,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { AppearanceField } from "@/components/ui/Pickers";
+import { colorForIcon } from "@/lib/icons";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { handleFormError } from "@/lib/form-errors";
@@ -38,7 +39,7 @@ const EMPTY = () => ({
   dueDay: "",
   principalCents: 0,
   icon: "hand-coins",
-  color: "#5b8fd1",
+  color: colorForIcon("hand-coins"),
 });
 
 /** Create or edit a loan. Each installment shows up in its month. */

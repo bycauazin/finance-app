@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { invoiceMonthFor, splitInstallments } from "@/lib/cards";
 import { cn } from "@/lib/cn";
 import { today } from "@/lib/dates";
-import { SWATCHES, suggestIcon } from "@/lib/icons";
+import { colorForIcon, suggestIcon } from "@/lib/icons";
 import { formatBRL } from "@/lib/money";
 import { monthShort, shiftMonth } from "@/lib/months";
 
@@ -31,13 +31,6 @@ function rememberCard(id) {
   } catch {
     // private mode / blocked storage: just do not remember
   }
-}
-
-/** Stable color for a description, so the same kind of expense keeps its color. */
-function colorFor(text) {
-  let hash = 0;
-  for (const ch of text.toLowerCase()) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return SWATCHES[hash % SWATCHES.length];
 }
 
 function Segmented({ value, onChange, options, label }) {
@@ -126,7 +119,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
     const description = name.trim();
     if (benefit) return saveBenefit(description);
     const icon = suggestIcon(description) ?? (income ? "plus-circle" : "receipt");
-    const color = colorFor(description);
+    const color = colorForIcon(icon);
     setSaving(true);
     try {
       if (credit) {

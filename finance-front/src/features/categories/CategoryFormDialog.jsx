@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input } from "@/components/ui/Field";
 import { AppearanceField } from "@/components/ui/Pickers";
+import { colorForIcon } from "@/lib/icons";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { handleFormError } from "@/lib/form-errors";
@@ -30,7 +31,7 @@ export function CategoryFormDialog({ open, onClose, kind, parent, category, onSa
     reset,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm({ resolver: zodResolver(schema), defaultValues: { name: "", color: "#578cff", icon: "tag" } });
+  } = useForm({ resolver: zodResolver(schema), defaultValues: { name: "", color: colorForIcon("tag"), icon: "tag" } });
 
   useEffect(() => {
     if (!open) return;

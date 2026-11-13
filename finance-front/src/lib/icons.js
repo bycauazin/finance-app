@@ -124,17 +124,33 @@ export const ICONS = {
   "circle-ellipsis": CircleEllipsis,
 };
 
-/** The same icons by theme, so the picker shows a few at a time. */
+/**
+ * The same icons by theme, so the picker shows a few at a time. Each theme
+ * has a color that refers to it (color psychology), and an item takes the
+ * color of its icon's theme unless the user picks another one:
+ *   green  income & investments (money, growth) · blue   banks & cards (trust, security)
+ *   amber  home & bills (warmth, light/energy)  · orange food (appetite)
+ *   teal   health (calm, care)                  · indigo study (focus, knowledge)
+ *   pink   leisure & subscriptions (fun)        · cyan   transport (movement)
+ *   coral  shopping (desire, impulse)           · gray   other (neutral)
+ */
 export const ICON_GROUPS = [
-  { key: "money", label: "Dinheiro", icons: ["briefcase", "laptop", "hand-coins", "credit-card", "landmark", "wallet", "piggy-bank", "banknote", "coins", "trending-up", "building-2"] },
-  { key: "home", label: "Casa e contas", icons: ["house", "key", "wifi", "smartphone", "lightbulb", "zap", "droplet", "flame", "tv", "receipt"] },
-  { key: "food", label: "Comida", icons: ["cooking-pot", "utensils", "shopping-cart"] },
-  { key: "health", label: "Saúde", icons: ["brain", "heart-pulse", "stethoscope", "pill", "dumbbell", "scissors", "sparkles"] },
-  { key: "study", label: "Estudo", icons: ["graduation-cap", "languages", "book-open"] },
-  { key: "fun", label: "Lazer", icons: ["music", "film", "gamepad-2", "party-popper", "repeat"] },
-  { key: "transport", label: "Transporte", icons: ["car", "fuel", "bus", "plane"] },
-  { key: "other", label: "Outros", icons: ["shopping-bag", "shirt", "gift", "baby", "paw-print", "shield-check", "wrench", "rotate-ccw", "plus-circle", "tag", "circle-ellipsis"] },
+  { key: "income", label: "Renda", color: "#3fae74", icons: ["briefcase", "laptop", "banknote", "coins", "trending-up", "piggy-bank"] },
+  { key: "banks", label: "Bancos e cartões", color: "#578cff", icons: ["credit-card", "landmark", "wallet", "hand-coins", "building-2"] },
+  { key: "home", label: "Casa e contas", color: "#d4a03f", icons: ["house", "key", "wifi", "smartphone", "lightbulb", "zap", "droplet", "flame", "receipt"] },
+  { key: "food", label: "Comida", color: "#e0843c", icons: ["cooking-pot", "utensils", "shopping-cart"] },
+  { key: "health", label: "Saúde", color: "#2ba39a", icons: ["brain", "heart-pulse", "stethoscope", "pill", "dumbbell", "scissors", "sparkles"] },
+  { key: "study", label: "Estudo", color: "#7b8cde", icons: ["graduation-cap", "languages", "book-open"] },
+  { key: "fun", label: "Lazer", color: "#d16fa8", icons: ["music", "film", "tv", "gamepad-2", "party-popper", "repeat"] },
+  { key: "transport", label: "Transporte", color: "#4fb3c8", icons: ["car", "fuel", "bus", "plane"] },
+  { key: "shopping", label: "Compras", color: "#d16570", icons: ["shopping-bag", "shirt", "gift"] },
+  { key: "other", label: "Outros", color: "#8a93a6", icons: ["baby", "paw-print", "shield-check", "wrench", "rotate-ccw", "plus-circle", "tag", "circle-ellipsis"] },
 ];
+
+/** Color of the theme an icon belongs to ("wifi" → amber, "pill" → teal). */
+export function colorForIcon(name) {
+  return (ICON_GROUPS.find((g) => g.icons.includes(name)) ?? ICON_GROUPS[ICON_GROUPS.length - 1]).color;
+}
 
 export function iconFor(name) {
   return ICONS[name] ?? Tag;
@@ -142,9 +158,8 @@ export function iconFor(name) {
 
 /** Colors offered everywhere (readable in both themes). */
 export const SWATCHES = [
-  "#578cff", "#5b8fd1", "#7b8cde", "#d16fa8",
-  "#d16570", "#c77d4f", "#d4a03f", "#6cae5a", "#4f9d7e", "#4fa3a3",
-  "#5aa9b8", "#8a93a6",
+  "#3fae74", "#578cff", "#d4a03f", "#e0843c", "#2ba39a", "#7b8cde",
+  "#d16fa8", "#4fb3c8", "#d16570", "#8a93a6", "#5b8fd1", "#c77d4f",
 ];
 
 /** Suggests an icon from the name the user types ("Psicólogo" → brain). */

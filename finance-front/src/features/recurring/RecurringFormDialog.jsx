@@ -10,7 +10,7 @@ import { AppearanceField } from "@/components/ui/Pickers";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { handleFormError } from "@/lib/form-errors";
-import { suggestIcon } from "@/lib/icons";
+import { colorForIcon, suggestIcon } from "@/lib/icons";
 import { currentMonth, monthLabel } from "@/lib/months";
 
 const schema = z
@@ -38,7 +38,7 @@ const defaults = (kind, startMonth) => ({
   hasEnd: false,
   endMonth: "",
   icon: kind === "SALARY" ? "briefcase" : "receipt",
-  color: kind === "SALARY" ? "#4f9d7e" : "#578cff",
+  color: colorForIcon(kind === "SALARY" ? "briefcase" : "receipt"),
   applyFrom: startMonth,
 });
 
@@ -145,7 +145,10 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
               {...register("name", {
                 onChange: (e) => {
                   const icon = suggestIcon(e.target.value);
-                  if (icon && !editing) setValue("icon", icon);
+                  if (icon && !editing) {
+                    setValue("icon", icon);
+                    setValue("color", colorForIcon(icon));
+                  }
                 },
               })}
             />

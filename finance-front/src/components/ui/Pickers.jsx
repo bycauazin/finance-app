@@ -2,7 +2,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useController } from "react-hook-form";
 import { cn } from "@/lib/cn";
-import { ICONS, ICON_GROUPS, SWATCHES } from "@/lib/icons";
+import { ICONS, ICON_GROUPS, SWATCHES, colorForIcon } from "@/lib/icons";
 import { ItemChip } from "./ItemIcon";
 
 /** Radio group of color swatches. */
@@ -78,6 +78,16 @@ export function AppearanceField({ control, options, suggested = false, className
   const [open, setOpen] = useState(false);
   const groupOf = (name) => ICON_GROUPS.find((g) => g.icons.includes(name))?.key ?? ICON_GROUPS[0].key;
   const [group, setGroup] = useState(() => groupOf(icon.value));
+  // Once a color is picked by hand, icons stop changing it.
+  const [colorChosen, setColorChosen] = useState(false);
+  const pickIcon = (name) => {
+    icon.onChange(name);
+    if (!colorChosen) color.onChange(colorForIcon(name));
+  };
+  const pickColor = (value) => {
+    setColorChosen(true);
+    color.onChange(value);
+  };
 
   const toggle = () => {
     if (!open) setGroup(groupOf(icon.value));
@@ -102,8 +112,10 @@ export function AppearanceField({ control, options, suggested = false, className
       {open && (
         <div className="flex flex-col gap-4 border-t border-rule px-3 py-3 animate-[open-down_240ms_cubic-bezier(.2,.8,.2,1)]">
           <div className="flex flex-col gap-2">
-            <span className="text-[12.5px] font-[560] text-muted">Cor</span>
-            <ColorPicker value={color.value} onChange={color.onChange} />
+            <span className="text-[12.5px] font-[560] text-muted">
+              Cor <span className="font-[450]">· segue o tema do ícone, se você não escolher</span>
+            </span>
+            <ColorPicker value={color.value} onChange={pickColor} />
           </div>
 
           <div className="flex flex-col gap-2">
@@ -127,7 +139,7 @@ export function AppearanceField({ control, options, suggested = false, className
                 ))}
               </div>
             )}
-            <IconRow key={options ? "custom" : group} options={shownIcons} value={icon.value} onChange={icon.onChange} color={color.value} />
+            <IconRow key={options ? "custom" : group} options={shownIcons} value={icon.value} onChange={pickIcon} color={color.value} />
           </div>
         </div>
       )}

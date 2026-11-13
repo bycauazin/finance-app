@@ -11,7 +11,7 @@ import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { today } from "@/lib/dates";
 import { handleFormError } from "@/lib/form-errors";
-import { suggestIcon } from "@/lib/icons";
+import { colorForIcon, suggestIcon } from "@/lib/icons";
 import { monthLabel } from "@/lib/months";
 
 const schema = z.object({
@@ -23,8 +23,8 @@ const schema = z.object({
 });
 
 const PRESETS = {
-  EXPENSE: { title: "Gasto avulso", icon: "receipt", color: "#c77d4f", dateLabel: "Vencimento", placeholder: "Ex.: Conserto, presente" },
-  EXTRA_INCOME: { title: "Entrada extra", icon: "laptop", color: "#578cff", dateLabel: "Recebido em", placeholder: "Ex.: Freela, venda" },
+  EXPENSE: { title: "Gasto avulso", icon: "receipt", color: colorForIcon("receipt"), dateLabel: "Vencimento", placeholder: "Ex.: Conserto, presente" },
+  EXTRA_INCOME: { title: "Entrada extra", icon: "laptop", color: colorForIcon("laptop"), dateLabel: "Recebido em", placeholder: "Ex.: Freela, venda" },
 };
 
 /** Default date inside the month: today when viewing the current month, else the 1st. */
@@ -134,7 +134,10 @@ export function ItemFormDialog({ open, onClose, onSaved, month, kind = "EXPENSE"
               {...register("name", {
                 onChange: (e) => {
                   const icon = suggestIcon(e.target.value);
-                  if (icon && !editing) setValue("icon", icon);
+                  if (icon && !editing) {
+                    setValue("icon", icon);
+                    setValue("color", colorForIcon(icon));
+                  }
                 },
               })}
             />
