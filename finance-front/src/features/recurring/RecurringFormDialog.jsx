@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
-import { ColorPicker, IconPicker } from "@/components/ui/Pickers";
+import { AppearanceField } from "@/components/ui/Pickers";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { handleFormError } from "@/lib/form-errors";
@@ -81,7 +81,7 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
     }
   }, [open, rule, kind, startMonth, fromMonth, reset]);
 
-  const [currentKind, color, hasEnd] = useWatch({ control, name: ["kind", "color", "hasEnd"] });
+  const [currentKind, hasEnd] = useWatch({ control, name: ["kind", "hasEnd"] });
 
   async function onSubmit(values) {
     const dayOfMonth = values.dayOfMonth === "" ? null : Number(values.dayOfMonth);
@@ -185,14 +185,7 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
           </>
         )}
 
-        <div className="flex flex-col gap-2 sm:col-span-2">
-          <span className="text-[13px] font-[560]">Cor</span>
-          <Controller control={control} name="color" render={({ field }) => <ColorPicker value={field.value} onChange={field.onChange} />} />
-        </div>
-        <div className="flex flex-col gap-2 sm:col-span-2">
-          <span className="text-[13px] font-[560]">Ícone</span>
-          <Controller control={control} name="icon" render={({ field }) => <IconPicker value={field.value} onChange={field.onChange} color={color} />} />
-        </div>
+        <AppearanceField control={control} suggested />
       </form>
     </Dialog>
   );

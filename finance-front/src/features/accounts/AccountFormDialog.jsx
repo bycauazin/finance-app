@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
-import { ColorPicker, IconPicker } from "@/components/ui/Pickers";
+import { AppearanceField } from "@/components/ui/Pickers";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { today } from "@/lib/dates";
@@ -64,7 +64,7 @@ export function AccountFormDialog({ open, onClose, account, onSaved }) {
     );
   }, [open, account, reset]);
 
-  const [color, type] = useWatch({ control, name: ["color", "type"] });
+  const type = useWatch({ control, name: "type" });
   const balanceChanged = editing && (dirtyFields.initialBalanceCents || dirtyFields.initialBalanceDate);
 
   async function onSubmit(values) {
@@ -163,19 +163,7 @@ export function AccountFormDialog({ open, onClose, account, onSaved }) {
           </p>
         )}
 
-        <div className="flex flex-col gap-2 sm:col-span-2">
-          <span className="text-[13px] font-[560]">Cor</span>
-          <Controller control={control} name="color" render={({ field }) => <ColorPicker value={field.value} onChange={field.onChange} />} />
-        </div>
-
-        <div className="flex flex-col gap-2 sm:col-span-2">
-          <span className="text-[13px] font-[560]">Ícone</span>
-          <Controller
-            control={control}
-            name="icon"
-            render={({ field }) => <IconPicker value={field.value} onChange={field.onChange} color={color} options={ACCOUNT_ICONS} />}
-          />
-        </div>
+        <AppearanceField control={control} options={ACCOUNT_ICONS} />
       </form>
     </Dialog>
   );

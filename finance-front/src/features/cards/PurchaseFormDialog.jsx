@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
-import { ColorPicker, IconPicker } from "@/components/ui/Pickers";
+import { AppearanceField } from "@/components/ui/Pickers";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { invoiceMonthFor, splitInstallments } from "@/lib/cards";
@@ -221,9 +221,9 @@ export function PurchaseFormDialog({ open, onClose, onSaved, cards, cardId, purc
           <div className="rounded-[10px] border border-rule bg-sunk/60 px-4 py-3 text-[13px] sm:col-span-2">
             <p className="text-ink">
               <strong className="num font-[620]">
-                {count}× {formatBRL(parts[parts.length - 1])}
+                {count}× {formatBRL(parts[parts.length - 1], { reveal: true })}
               </strong>
-              {parts[0] !== parts[parts.length - 1] && <span className="text-muted"> (1ª de {formatBRL(parts[0])})</span>} · total <span className="num">{formatBRL(totalCents)}</span>
+              {parts[0] !== parts[parts.length - 1] && <span className="text-muted"> (1ª de {formatBRL(parts[0], { reveal: true })})</span>} · total <span className="num">{formatBRL(totalCents, { reveal: true })}</span>
             </p>
             <p className="mt-0.5 text-muted">
               Faturas de {monthShort(firstMonth)}
@@ -233,14 +233,7 @@ export function PurchaseFormDialog({ open, onClose, onSaved, cards, cardId, purc
           </div>
         )}
 
-        <div className="flex flex-col gap-2 sm:col-span-2">
-          <span className="text-[13px] font-[560]">Cor</span>
-          <Controller control={control} name="color" render={({ field }) => <ColorPicker value={field.value} onChange={field.onChange} />} />
-        </div>
-        <div className="flex flex-col gap-2 sm:col-span-2">
-          <span className="text-[13px] font-[560]">Ícone</span>
-          <Controller control={control} name="icon" render={({ field }) => <IconPicker value={field.value} onChange={field.onChange} color={v.color} />} />
-        </div>
+        <AppearanceField control={control} suggested />
       </form>
     </Dialog>
   );

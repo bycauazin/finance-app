@@ -124,6 +124,18 @@ export const ICONS = {
   "circle-ellipsis": CircleEllipsis,
 };
 
+/** The same icons by theme, so the picker shows a few at a time. */
+export const ICON_GROUPS = [
+  { key: "money", label: "Dinheiro", icons: ["briefcase", "laptop", "hand-coins", "credit-card", "landmark", "wallet", "piggy-bank", "banknote", "coins", "trending-up", "building-2"] },
+  { key: "home", label: "Casa e contas", icons: ["house", "key", "wifi", "smartphone", "lightbulb", "zap", "droplet", "flame", "tv", "receipt"] },
+  { key: "food", label: "Comida", icons: ["cooking-pot", "utensils", "shopping-cart"] },
+  { key: "health", label: "Saúde", icons: ["brain", "heart-pulse", "stethoscope", "pill", "dumbbell", "scissors", "sparkles"] },
+  { key: "study", label: "Estudo", icons: ["graduation-cap", "languages", "book-open"] },
+  { key: "fun", label: "Lazer", icons: ["music", "film", "gamepad-2", "party-popper", "repeat"] },
+  { key: "transport", label: "Transporte", icons: ["car", "fuel", "bus", "plane"] },
+  { key: "other", label: "Outros", icons: ["shopping-bag", "shirt", "gift", "baby", "paw-print", "shield-check", "wrench", "rotate-ccw", "plus-circle", "tag", "circle-ellipsis"] },
+];
+
 export function iconFor(name) {
   return ICONS[name] ?? Tag;
 }
@@ -139,7 +151,7 @@ export const SWATCHES = [
 const HINTS = [
   [/sal[aá]rio|pagamento|holerite/i, "briefcase"],
   [/freela|projeto|site|servi[cç]o/i, "laptop"],
-  [/fatura|cart[aã]o|nubank|ita[uú]|mercado ?livre|inter|c6/i, "credit-card"],
+  [/fatura|cart[aã]o|nubank|ita[uú]|mercado ?livre|\binter\b|\bc6\b/i, "credit-card"],
   [/empr[eé]stimo|financiamento|parcela/i, "hand-coins"],
   [/aluguel|condom[ií]nio|casa|moradia/i, "house"],
   [/internet|wi-?fi|fibra/i, "wifi"],

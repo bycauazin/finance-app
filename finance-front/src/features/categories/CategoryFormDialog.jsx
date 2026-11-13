@@ -1,11 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input } from "@/components/ui/Field";
-import { ColorPicker, IconPicker } from "@/components/ui/Pickers";
+import { AppearanceField } from "@/components/ui/Pickers";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { handleFormError } from "@/lib/form-errors";
@@ -41,7 +41,6 @@ export function CategoryFormDialog({ open, onClose, kind, parent, category, onSa
     );
   }, [open, category, parent, reset]);
 
-  const color = useWatch({ control, name: "color" });
 
   async function onSubmit(values) {
     try {
@@ -80,18 +79,7 @@ export function CategoryFormDialog({ open, onClose, kind, parent, category, onSa
         <Field label="Nome" error={errors.name?.message}>
           {(a11y) => <Input {...a11y} autoFocus {...register("name")} />}
         </Field>
-        <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-[560]">Cor</span>
-          <Controller control={control} name="color" render={({ field }) => <ColorPicker value={field.value} onChange={field.onChange} />} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-[560]">Ícone</span>
-          <Controller
-            control={control}
-            name="icon"
-            render={({ field }) => <IconPicker value={field.value} onChange={field.onChange} color={color} />}
-          />
-        </div>
+        <AppearanceField control={control} />
       </form>
     </Dialog>
   );

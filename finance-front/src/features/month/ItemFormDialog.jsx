@@ -1,12 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
-import { ColorPicker, IconPicker } from "@/components/ui/Pickers";
+import { AppearanceField } from "@/components/ui/Pickers";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { today } from "@/lib/dates";
@@ -61,7 +61,6 @@ export function ItemFormDialog({ open, onClose, onSaved, month, kind = "EXPENSE"
     );
   }, [open, item, month, preset.icon, preset.color, reset]);
 
-  const color = useWatch({ control, name: "color" });
   const isExtra = effectiveKind === "EXTRA_INCOME";
 
   async function onSubmit(values) {
@@ -149,14 +148,7 @@ export function ItemFormDialog({ open, onClose, onSaved, month, kind = "EXPENSE"
         <Field label={item?.kind === "SALARY" ? "Recebimento" : preset.dateLabel} optional={!isExtra} error={errors.date?.message}>
           {(a11y) => <Input {...a11y} type="date" min={first} max={last} {...register("date")} />}
         </Field>
-        <div className="flex flex-col gap-2 sm:col-span-2">
-          <span className="text-[13px] font-[560]">Cor</span>
-          <Controller control={control} name="color" render={({ field }) => <ColorPicker value={field.value} onChange={field.onChange} />} />
-        </div>
-        <div className="flex flex-col gap-2 sm:col-span-2">
-          <span className="text-[13px] font-[560]">Ícone</span>
-          <Controller control={control} name="icon" render={({ field }) => <IconPicker value={field.value} onChange={field.onChange} color={color} />} />
-        </div>
+        <AppearanceField control={control} suggested />
       </form>
     </Dialog>
   );
