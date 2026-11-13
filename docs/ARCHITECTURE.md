@@ -80,6 +80,13 @@ Resposta da API: `{ meta: { success: true, ...meta }, data }` em sucesso e `{ me
 - **Benefício (Caju)**: o crédito é digitado pelo usuário todo mês (botão Entrada → Benefício), porque os dias na empresa variam. Vira um lançamento `BENEFIT_CREDIT` na conta `BENEFIT`. Pode haver mais de um no mês (correções). O benefício fica fora do patrimônio e fora do resultado salário − contas.
 - Lançamentos com data anterior ao saldo inicial da conta são recusados (não entrariam no saldo).
 
+## Dívidas com pessoas
+
+- Dinheiro que o usuário deve para alguém (amigo, família), com **data opcional** (sem data = "pagar quando der"). Fica fora das contas do mês até ser pago.
+- `paid_outside_cents` guarda o que já foi pago antes de anotar no app.
+- Cada pagamento é uma linha `EXPENSE` paga no mês em que aconteceu (sai da conta). O valor e a data vêm dessa linha (`debt_payments` só liga a dívida à linha): editar, desfazer ou excluir a linha no mês mantém a dívida certa. Só linhas pagas contam.
+- Dívida com pagamento lançado não pode ser excluída (desfaça os pagamentos antes).
+
 ## Dinheiro
 
 - Valores são **centavos inteiros** (`*_cents`, `integer`). Nunca `float`.
