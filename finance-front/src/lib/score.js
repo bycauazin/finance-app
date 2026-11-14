@@ -1,7 +1,7 @@
 /**
  * Month score (0–10) against the user's budget goals — by default the
  * 50/30/20 rule: up to 50% of income on needs, up to 30% on lifestyle, at
- * least 20% left to save; plus an emergency reserve of N months of bills.
+ * least 20% left to save; plus an emergency reserve of N months of fixed bills.
  *
  * How lines are grouped (from the month summary):
  *   income    = salary + extras received (loans are not income)
@@ -72,8 +72,9 @@ export function monthScore(summary, budget = DEFAULT_BUDGET, reserveCents = 0) {
   const wants = src.cards + src.oneOff;
   const saved = income - needs - wants;
   const rates = { needs: needs / income, wants: wants / income, saved: saved / income };
-  const bills = summary.expenses.plannedCents;
-  const reserveMonths = bills > 0 ? reserveCents / bills : 0;
+  // Reserve measured in months of fixed bills (cards and one-off spending vary too much).
+  const fixed = src.recurring;
+  const reserveMonths = fixed > 0 ? reserveCents / fixed : 0;
 
   const parts = {
     saved: b.savingsPct > 0 ? clamp01(rates.saved / (b.savingsPct / 100)) : rates.saved >= 0 ? 1 : 0,

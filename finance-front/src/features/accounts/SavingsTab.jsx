@@ -84,7 +84,7 @@ export function SavingsTab({ accounts, meta, monthlyBillsCents, reserveGoalMonth
         <div className="px-4 py-3">
           <div className="flex items-baseline justify-between gap-3">
             <p className="text-[15px] font-[600]">Reserva de emergência</p>
-            <p className="text-[12.5px] text-muted">meta: {reserveGoalMonths} meses de contas</p>
+            <p className="text-[12.5px] text-muted">meta: {reserveGoalMonths} meses de contas fixas</p>
           </div>
           {monthlyBillsCents > 0 ? (
             <>
@@ -96,7 +96,7 @@ export function SavingsTab({ accounts, meta, monthlyBillsCents, reserveGoalMonth
               </div>
               <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-[12.5px] text-muted">
                 <span>
-                  cobre <strong className="text-ink">{coverageText(months)}</strong> de contas
+                  cobre <strong className="text-ink">{coverageText(months)}</strong> de contas fixas
                 </span>
                 <span>
                   {ratio >= 1 ? (
@@ -107,6 +107,9 @@ export function SavingsTab({ accounts, meta, monthlyBillsCents, reserveGoalMonth
                     </>
                   )}
                 </span>
+              </p>
+              <p className="mt-0.5 text-[12.5px] text-muted">
+                meta de <span className="num text-ink">{formatBRL(goalCents)}</span> = contas fixas de <span className="num">{formatBRL(monthlyBillsCents)}</span> × {reserveGoalMonths} meses
               </p>
             </>
           ) : (

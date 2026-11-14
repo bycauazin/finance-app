@@ -129,7 +129,7 @@ export function BudgetSettings() {
 
       <section className="sheet px-4 py-4">
         <p className="text-[15px] font-[600]">Reserva de emergência</p>
-        <p className="text-[12.5px] text-muted">Quantos meses de contas a reserva deve cobrir. O comum é de 3 a 6.</p>
+        <p className="text-[12.5px] text-muted">Quantos meses de contas fixas a reserva deve cobrir. O comum é de 3 a 6.</p>
         <div className="mt-3 grid grid-cols-3 gap-1 rounded-[10px] bg-sunk p-1" role="radiogroup" aria-label="Meta da reserva">
           {RESERVE_OPTIONS.map((m) => (
             <button

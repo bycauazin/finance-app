@@ -114,7 +114,7 @@ export function ScoreCard({ month, result, onPrev, onNext }) {
             />
           </div>
           <p className="mt-1 flex justify-between text-[13px] text-muted">
-            <span>cobre {coverageText(result.reserveMonths)} de contas</span>
+            <span>cobre {coverageText(result.reserveMonths)} de contas fixas</span>
             <span>meta: {budget.reserveGoalMonths} meses</span>
           </p>
         </li>

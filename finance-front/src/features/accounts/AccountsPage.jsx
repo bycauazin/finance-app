@@ -67,7 +67,7 @@ function AccountRow({ account, manage, onEdit, onPrimary, onToggle, onDelete, on
   );
 }
 
-/** Emergency reserve vs. 3 and 6 months of the current month's bills. */
+/** Emergency reserve vs. 3 and 6 months of the fixed bills (not cards nor one-off spending). */
 function ReserveGoal({ reserveCents, monthlyBillsCents }) {
   if (!monthlyBillsCents) return <p className="mt-2 text-[12px] text-faint">Cadastre suas contas fixas para ver a meta.</p>;
   const min = monthlyBillsCents * 3;
@@ -81,7 +81,7 @@ function ReserveGoal({ reserveCents, monthlyBillsCents }) {
       </div>
       <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-[12px] text-muted">
         <span>
-          cobre <strong className="text-ink">{coverageText(months)}</strong> de contas
+          cobre <strong className="text-ink">{coverageText(months)}</strong> de contas fixas
         </span>
         <span>
           <strong className="text-ink">{goalPercent(reserveCents / min)}</strong> dos 3 meses
@@ -224,7 +224,7 @@ export function AccountsPage({ manage = false }) {
             <SavingsTab
               accounts={accounts}
               meta={meta}
-              monthlyBillsCents={month.data?.summary?.expenses?.plannedCents ?? 0}
+              monthlyBillsCents={month.data?.summary?.expenses?.bySource?.recurring ?? 0}
               reserveGoalMonths={user?.budget?.reserveGoalMonths ?? 6}
               onTransfer={(account) => setMove({ type: "transfer", account: null, toId: account?.id ?? null })}
               onAdjust={(account) => setMove({ type: "adjust", account })}
@@ -261,7 +261,7 @@ export function AccountsPage({ manage = false }) {
                     {GROUPS[g].label}
                   </p>
                   <RollingMoney cents={groupTotal[g]} className={cn("num mt-0.5 block text-[20px]", groupTotal[g] < 0 && "text-late")} />
-                  {g === "reserve" && <ReserveGoal reserveCents={groupTotal.reserve} monthlyBillsCents={month.data?.summary?.expenses?.plannedCents ?? 0} />}
+                  {g === "reserve" && <ReserveGoal reserveCents={groupTotal.reserve} monthlyBillsCents={month.data?.summary?.expenses?.bySource?.recurring ?? 0} />}
                 </div>
               ))}
             </div>
