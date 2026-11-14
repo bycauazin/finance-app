@@ -6,11 +6,13 @@ import { cn } from "@/lib/cn";
 import { formatDate, today } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { daysUntil, monthShort } from "@/lib/months";
-import { byAccount, byCategory, cardSubscriptions, commitmentsEnding, dailySpending, punctuality, SERIES, SERIES_VARS, spendingLines, topLines, upcomingBills } from "./insights";
+import { byAccount, CARD_LUMP, commitmentsEnding, dailySpending, punctuality, sortCommitments, spendingLines, topLines, upcomingBills } from "./insights";
+import { LIST_LIMIT, lineWhere } from "./report-utils";
 
 const TONE = { paid: "text-paid", late: "text-late", warn: "text-warn", accent: "text-accent" };
 const pct = (v) => `${Math.round(v * 100)}%`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
 
 export function Section({ title, hint, action, children, className }) {
   return (
@@ -22,6 +24,43 @@ export function Section({ title, hint, action, children, className }) {
       {hint && <p className="mt-1 px-4 text-[13px] leading-snug text-muted md:px-5">{hint}</p>}
       <div className="mt-3.5">{children}</div>
     </section>
+  );
+}
+
+/**
+ * A list that shows the first `limit` rows and opens the rest on demand, so
+ * every block keeps about the same size. `grid` = two columns from md up.
+ * `plain` = no outer border (inside an opened row).
+ * @param {{ items: any[], limit?: number, grid?: boolean, plain?: boolean, children: (item: any, i: number) => React.ReactNode }} props
+ */
+export function LimitedList({ items, limit = LIST_LIMIT, grid = false, plain = false, children }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, limit);
+  return (
+    <>
+      <ul
+        className={
+          plain
+            ? "divide-y divide-rule"
+            : grid
+              ? "-mb-px border-t border-rule md:grid md:grid-cols-2 [&>li]:border-b [&>li]:border-rule md:[&>li:nth-child(odd)]:border-r"
+              : "divide-y divide-rule border-t border-rule"
+        }
+      >
+        {shown.map(children)}
+      </ul>
+      {items.length > limit && (
+        <button
+          type="button"
+          onClick={() => setAll((v) => !v)}
+          aria-expanded={all}
+          className={cn("flex w-full items-center justify-center gap-1 px-4 py-2.5 text-[13px] font-[560] text-accent transition-colors hover:bg-sunk", !grid && "border-t border-rule")}
+        >
+          {all ? "Mostrar menos" : `Ver todos (${items.length})`}
+          <ChevronDown className={cn("size-3.5 transition-transform", all && "rotate-180")} aria-hidden />
+        </button>
+      )}
+    </>
   );
 }
 
@@ -42,9 +81,123 @@ export function Metrics({ items, label }) {
   );
 }
 
-/** Horizontal bars, each with its value and share. */
-function BarList({ rows, shareLabel }) {
+/** One spending line: name, where it was paid (and category), value. */
+export function LineRow({ line, showCategory }) {
+  const meta = [showCategory && line.subLabel, lineWhere(line), line.date && formatDate(line.date).slice(0, 5)].filter(Boolean).join(" · ");
+  return (
+    <li className="flex items-center gap-3 py-2">
+      <ItemChip name={line.icon} color={line.color} size="sm" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13.5px]">{line.name}</span>
+        {meta && <span className="block truncate text-[12.5px] text-muted">{meta}</span>}
+      </span>
+      <span className="num shrink-0 text-[13.5px]">{formatBRL(line.amountCents)}</span>
+    </li>
+  );
+}
+
+/** "↑ R$ 40 (+25%)" against the month before; neutral colors (no judgment). */
+function Change({ deltaCents, previousCents }) {
+  if (!deltaCents) return <span className="text-[12.5px] text-muted">igual ao mês anterior</span>;
+  const up = deltaCents > 0;
+  const Icon = up ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span className="inline-flex items-center gap-0.5 text-[12.5px] text-muted" title="Comparado com o mês anterior">
+      <Icon className="size-3" aria-hidden />
+      <span className="num">{formatBRL(Math.abs(deltaCents))}</span>
+      {previousCents > 0 && (
+        <span>
+          ({up ? "+" : "−"}
+          {pct(Math.abs(deltaCents) / previousCents)})
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Where the money goes, by category group. Every group opens (arrow) to show
+ * its subcategories and the very lines inside it.
+ * @param {{ rows: object[], change: object | null, total: number }} props
+ */
+export function WhereItGoes({ rows, change, total }) {
   const [open, setOpen] = useState(null);
+  const max = Math.max(...rows.map((r) => r.cents), 1);
+  return (
+    <Section title="Para onde foi o dinheiro" hint={`${formatBRL(total)} no mês, por categoria. Toque numa categoria para ver o que tem dentro.`}>
+      {rows.length ? (
+        <ul className="-mb-px border-t border-rule md:grid md:grid-cols-2 md:items-start">
+          {rows.map((r) => {
+            const isOpen = open === r.key;
+            const childSum = r.children.reduce((t, c) => t + c.cents, 0);
+            return (
+              <li key={r.key} className="border-b border-rule md:odd:border-r">
+                <button type="button" onClick={() => setOpen(isOpen ? null : r.key)} aria-expanded={isOpen} className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-sunk md:px-5">
+                  <span className="flex items-center gap-2.5">
+                    <ItemChip name={r.icon} color={r.color} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="flex min-w-0 items-center gap-1 text-[14px] font-[560]">
+                          <span className="truncate">{r.label}</span>
+                          <ChevronDown className={cn("size-4 shrink-0 text-muted transition-transform", isOpen && "rotate-180")} aria-hidden />
+                        </span>
+                        <span className="num shrink-0 text-[14px] font-[600]">{formatBRL(r.cents)}</span>
+                      </span>
+                      <span className="mt-0.5 flex items-center justify-between gap-3 text-[12.5px] text-muted">
+                        <span>
+                          {pct(r.share)} · {plural(r.count, "item", "itens")}
+                        </span>
+                        {change?.[r.key] && <Change {...change[r.key]} />}
+                      </span>
+                      <span className="mt-1 block h-[5px] overflow-hidden rounded-full bg-sunk">
+                        <span
+                          className="block h-full origin-left animate-[ink-fill_700ms_cubic-bezier(.2,.8,.2,1)_backwards] rounded-full"
+                          style={{ width: `${(r.cents / max) * 100}%`, background: r.color }}
+                        />
+                      </span>
+                    </span>
+                  </span>
+                </button>
+                {isOpen && (
+                  <div className="border-t border-dashed border-rule bg-sunk/50 px-4 pt-2 pb-1 animate-[fade-up_160ms_ease-out] md:px-5">
+                    {r.key === CARD_LUMP.key && (
+                      <p className="pb-1 text-[12.5px] leading-snug text-muted">
+                        É a parte da fatura que não está lançada como compra no app (o valor da fatura menos as parcelas e assinaturas cadastradas). Lançando as compras no cartão,
+                        cada uma vai para a sua categoria.
+                      </p>
+                    )}
+                    {r.children.length > 0 && (
+                      <ul className="flex flex-wrap gap-1.5 pb-1.5">
+                        {r.children.map((c) => (
+                          <li key={c.key} className="rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[12.5px]">
+                            {c.label} <span className="num font-[600]">{formatBRL(c.cents)}</span>
+                          </li>
+                        ))}
+                        {r.cents - childSum > 0 && (
+                          <li className="rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[12.5px] text-muted">
+                            {r.label} (outros) <span className="num font-[600] text-ink">{formatBRL(r.cents - childSum)}</span>
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                    <LimitedList items={r.lines} limit={6} plain>
+                      {(l, i) => <LineRow key={`${l.name}-${i}`} line={l} showCategory={r.children.length > 0} />}
+                    </LimitedList>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="border-t border-rule px-4 py-4 text-[13px] text-muted md:px-5">Nenhum gasto neste mês.</p>
+      )}
+    </Section>
+  );
+}
+
+/** Horizontal bars, each with its value and share. */
+function BarList({ rows }) {
   const max = Math.max(...rows.map((r) => r.cents), 1);
   return (
     <ul className="divide-y divide-rule border-t border-rule">
@@ -53,14 +206,7 @@ function BarList({ rows, shareLabel }) {
           <div className="flex items-baseline justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2 text-[14.5px]">
               <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: r.color }} aria-hidden />
-              {r.children?.length > 0 ? (
-                <button type="button" onClick={() => setOpen(open === r.key ? null : r.key)} aria-expanded={open === r.key} className="flex min-w-0 items-center gap-1 hover:text-accent">
-                  <span className="truncate">{r.label}</span>
-                  <ChevronDown className={cn("size-3.5 shrink-0 text-muted transition-transform", open === r.key && "rotate-180")} aria-hidden />
-                </button>
-              ) : (
-                <span className="truncate">{r.label}</span>
-              )}
+              <span className="truncate">{r.label}</span>
               {r.sub && <span className="shrink-0 text-[13px] text-muted">{r.sub}</span>}
             </span>
             <span className="flex shrink-0 items-baseline gap-2">
@@ -71,81 +217,37 @@ function BarList({ rows, shareLabel }) {
           <div className="mt-1.5 h-[5px] overflow-hidden rounded-full bg-sunk">
             <div className="h-full origin-left animate-[ink-fill_700ms_cubic-bezier(.2,.8,.2,1)_backwards] rounded-full" style={{ width: `${(r.cents / max) * 100}%`, background: r.color }} />
           </div>
-          {open === r.key && r.children?.length > 0 && (
-            <ul className="mt-1.5 space-y-0.5 pl-[18px] animate-[fade-up_160ms_ease-out]">
-              {r.children.map((c) => (
-                <li key={c.key} className="flex items-baseline justify-between gap-3 text-[12.5px] text-muted">
-                  <span className="truncate">{c.label}</span>
-                  <span className="num shrink-0">{formatBRL(c.cents)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
         </li>
       ))}
-      {shareLabel && <li className="px-4 py-2 text-[12.5px] text-muted md:px-5">{shareLabel}</li>}
     </ul>
   );
 }
 
-/** Where the month's money went: by category (icon theme) or by origin. */
-export function SpendingBreakdown({ items, summary, categories }) {
-  const [mode, setMode] = useState("category");
-  const lines = spendingLines(items);
-  const total = summary.expenses.plannedCents;
-  const rows =
-    mode === "category"
-      ? byCategory(lines, categories).map((r) => ({ key: r.key, label: r.label, color: r.color, cents: r.cents, share: r.share, sub: plural(r.count, "item", "itens"), children: r.children }))
-      : SERIES.map((s) => ({ key: s.key, label: s.label, color: s.color, cents: summary.expenses.bySource[s.key], share: total ? summary.expenses.bySource[s.key] / total : 0 })).filter(
-          (r) => r.cents > 0,
-        );
-  const toggle = (
-    <div role="tablist" aria-label="Agrupar por" className="flex rounded-[9px] bg-sunk p-0.5 text-[12.5px]">
-      {[
-        ["category", "Categoria"],
-        ["origin", "Origem"],
-      ].map(([key, label]) => (
-        <button
-          key={key}
-          type="button"
-          role="tab"
-          aria-selected={mode === key}
-          onClick={() => setMode(key)}
-          className={cn("rounded-[7px] px-2.5 py-1", mode === key ? "bg-paper font-[600] text-ink shadow-sm" : "text-muted hover:text-ink")}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-  return (
-    <Section title="Para onde foi" hint={`${formatBRL(total)} em contas no mês`} action={toggle} className={SERIES_VARS}>
-      {rows.length ? (
-        <BarList rows={rows} shareLabel={mode === "category" ? "As faturas são abertas em parcelas e assinaturas, cada uma na sua categoria." : "% do total de contas do mês."} />
-      ) : (
-        <p className="border-t border-rule px-4 py-4 text-[13px] text-muted md:px-5">Nenhuma conta neste mês.</p>
-      )}
-    </Section>
-  );
-}
-
-/** The biggest lines of the month (card invoices opened). */
+/**
+ * The biggest single spends of the month: each purchase, installment or bill
+ * on its own (an invoice is opened into its purchases). The part of an
+ * invoice with no purchases typed is not one spend, so it stays out.
+ */
 export function TopSpending({ items, categories = [], n = 5 }) {
   const lines = spendingLines(items);
+  const singles = lines.filter((l) => l.group?.key !== CARD_LUMP.key);
   const byId = new Map(categories.map((c) => [c.id, c]));
-  const what = (l) => byId.get(l.categoryId)?.name ?? (l.group?.key === "card-lump" ? "Cartão sem detalhe" : "Sem categoria");
-  const top = topLines(lines, n);
+  const top = topLines(singles, n);
   const total = lines.reduce((t, l) => t + l.amountCents, 0);
   if (!top.length) return null;
   return (
-    <Section title="Maiores gastos" hint={`Os ${top.length} maiores somam ${pct(top.reduce((t, l) => t + l.amountCents, 0) / (total || 1))} das contas`}>
+    <Section
+      title="Maiores gastos, um a um"
+      hint={`Cada compra, parcela ou conta sozinha (faturas abertas em compras). Os ${top.length} maiores são ${pct(top.reduce((t, l) => t + l.amountCents, 0) / (total || 1))} do mês.`}
+    >
       <ul className="divide-y divide-rule border-t border-rule">
         {top.map((l, i) => (
           <li key={`${l.name}-${i}`} className="flex items-center gap-3 px-4 py-2.5 md:px-5">
+            <span className="w-4 shrink-0 text-right text-[13px] font-[600] text-muted tabular-nums">{i + 1}</span>
             <ItemChip name={l.icon} color={l.color} size="sm" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px]">{l.name}</span>
-              <span className="block text-[13px] text-muted">{what(l)}</span>
+              <span className="block truncate text-[13px] text-muted">{[byId.get(l.categoryId)?.name ?? "Sem categoria", lineWhere(l)].join(" · ")}</span>
             </span>
             <span className="num text-[14px] font-[560]">{formatBRL(l.amountCents)}</span>
           </li>
@@ -178,12 +280,12 @@ function dueLabel(date) {
 
 /** Bills still open, soonest first. */
 export function Upcoming({ items, carryOver }) {
-  const list = upcomingBills(items, carryOver, 6);
+  const list = upcomingBills(items, carryOver, 50);
   return (
     <Section title="Próximos vencimentos" action={<Link to="/mes" className="text-[13px] font-[540] text-accent hover:underline">Ver o mês</Link>}>
       {list.length ? (
-        <ul className="divide-y divide-rule border-t border-rule">
-          {list.map((i) => {
+        <LimitedList items={list}>
+          {(i) => {
             const due = dueLabel(i.dueDate);
             return (
               <li key={i.id} className="flex items-center gap-3 px-4 py-2.5 md:px-5">
@@ -195,8 +297,8 @@ export function Upcoming({ items, carryOver }) {
                 <span className="num text-[14px]">{formatBRL(i.amountCents)}</span>
               </li>
             );
-          })}
-        </ul>
+          }}
+        </LimitedList>
       ) : (
         <p className="border-t border-rule px-4 py-4 text-[13px] text-muted md:px-5">Tudo pago por enquanto.</p>
       )}
@@ -341,86 +443,58 @@ export function CompareMonths({ current, previous, scoreOf }) {
   );
 }
 
-/** Card installments and loans still running, the ones ending first on top. */
+const COMMITMENT_SORTS = [
+  ["big", "Maior valor"],
+  ["small", "Menor valor"],
+  ["ending", "Acaba antes"],
+];
+
+/** Card installments and loans still running, in the order chosen; a few at a time. */
 export function Commitments({ cards, loans, from }) {
-  const rows = commitmentsEnding(cards, loans, from);
+  const [mode, setMode] = useState("big");
+  const rows = sortCommitments(commitmentsEnding(cards, loans, from), mode);
   if (!rows.length) return null;
   const monthly = rows.reduce((t, r) => t + r.monthlyCents, 0);
   return (
-    <Section title="Parcelas que ainda correm" hint={`${plural(rows.length, "compromisso", "compromissos")} · ${formatBRL(monthly)} por mês hoje · ${formatBRL(rows.reduce((t, r) => t + r.leftCents, 0))} no total`}>
-      <ul className="divide-y divide-rule border-t border-rule">
-        {rows.map((r) => (
-          <li key={r.key} className="flex items-center gap-3 px-4 py-2.5 md:px-5">
-            <ItemChip name={r.icon} color={r.color} size="sm" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px]">{r.name}</span>
-              <span className="block text-[13px] text-muted">
-                {r.where} · {plural(r.leftCount, "parcela", "parcelas")} · última em {monthShort(r.lastMonth)}
+    <section className="sheet overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-4 md:px-5 md:pt-5">
+        <h2 className="text-[16px] font-[650] tracking-[-0.01em]">Parcelas que ainda correm</h2>
+        <div role="tablist" aria-label="Ordenar por" className="flex rounded-[9px] bg-sunk p-0.5 text-[12.5px]">
+          {COMMITMENT_SORTS.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={mode === key}
+              onClick={() => setMode(key)}
+              className={cn("rounded-[7px] px-2.5 py-1 whitespace-nowrap", mode === key ? "bg-paper font-[600] text-ink shadow-sm" : "text-muted hover:text-ink")}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="mt-1 px-4 text-[13px] leading-snug text-muted md:px-5">
+        {plural(rows.length, "compromisso", "compromissos")} · {formatBRL(monthly)} por mês hoje · {formatBRL(rows.reduce((t, r) => t + r.leftCents, 0))} no total. O valor à
+        direita é o que falta pagar.
+      </p>
+      <div className="mt-3.5">
+        <LimitedList key={mode} items={rows} limit={6} grid>
+          {(r) => (
+            <li key={r.key} className="flex items-center gap-3 px-4 py-2.5 md:px-5">
+              <ItemChip name={r.icon} color={r.color} size="sm" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px]">{r.name}</span>
+                <span className="block text-[13px] leading-snug text-muted">
+                  {r.where} · {plural(r.leftCount, "parcela", "parcelas")} de {formatBRL(r.monthlyCents)} · até {monthShort(r.lastMonth)}
+                </span>
               </span>
-            </span>
-            <span className="text-right">
-              <span className="num block text-[14px]">{formatBRL(r.monthlyCents)}</span>
-              <span className="num block text-[12.5px] text-muted">falta {formatBRL(r.leftCents)}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Section>
-  );
-}
-
-/** Subscriptions charged on cards: per month and per year. */
-export function Subscriptions({ cards }) {
-  const { list, monthlyCents } = cardSubscriptions(cards);
-  if (!list.length) return null;
-  return (
-    <Section title="Assinaturas no cartão" hint={`${formatBRL(monthlyCents)} por mês · ${formatBRL(monthlyCents * 12)} em 12 meses`}>
-      <ul className="divide-y divide-rule border-t border-rule">
-        {list.map((s) => (
-          <li key={s.id} className="flex items-center gap-3 px-4 py-2.5 md:px-5">
-            <ItemChip name={s.icon} color={s.color} size="sm" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px]">{s.name}</span>
-              <span className="block text-[13px] text-muted">
-                {s.cardName}
-                {s.endMonth ? ` · até ${monthShort(s.endMonth)}` : ""}
-              </span>
-            </span>
-            <span className="num text-[14px]">{formatBRL(s.amountCents)}</span>
-          </li>
-        ))}
-      </ul>
-    </Section>
-  );
-}
-
-/** Open debts to people: these are outside the month sheet until paid. */
-export function DebtsOverview({ debts, totals }) {
-  const open = (debts ?? []).filter((d) => !d.isSettled).sort((a, b) => (a.dueDate ?? "9999") < (b.dueDate ?? "9999") ? -1 : 1);
-  if (!open.length) return null;
-  return (
-    <Section
-      title="Dívidas com pessoas"
-      hint={`${formatBRL(totals?.owedCents ?? 0)} em aberto · ficam fora das contas do mês até você pagar`}
-      action={<Link to="/dinheiro#dividas" className="text-[13px] font-[540] text-accent hover:underline">Abrir</Link>}
-    >
-      <ul className="divide-y divide-rule border-t border-rule">
-        {open.map((d) => (
-          <li key={d.id} className="flex items-center justify-between gap-3 px-4 py-2.5 md:px-5">
-            <span className="min-w-0">
-              <span className="block truncate text-[14px]">
-                {d.person}
-                {d.description ? <span className="text-muted"> · {d.description}</span> : null}
-              </span>
-              <span className={cn("block text-[13px]", d.isOverdue ? "font-[560] text-late" : "text-muted")}>
-                {d.dueDate ? `${d.isOverdue ? "venceu" : "até"} ${formatDate(d.dueDate)}` : "sem data"}
-              </span>
-            </span>
-            <span className="num text-[14px]">{formatBRL(d.remainingCents)}</span>
-          </li>
-        ))}
-      </ul>
-    </Section>
+              <span className="num shrink-0 text-[14px] font-[600]">{formatBRL(r.leftCents)}</span>
+            </li>
+          )}
+        </LimitedList>
+      </div>
+    </section>
   );
 }
 
@@ -431,8 +505,8 @@ export function DebtsOverview({ debts, totals }) {
  * @param {{ blocks: { key: string, node: React.ReactNode, h: number }[] }} props
  */
 export function Balanced({ blocks }) {
-  const shown = blocks.filter((b) => b.node);
-  // Few blocks (≤ 8): try every split, keep the most even one; the first
+  const shown = blocks.filter((b) => b && b.node);
+  // Few blocks (≤ 10): try every split, keep the most even one; the first
   // block always starts the left column and each column keeps the order.
   let best = { diff: Infinity, mask: 0 };
   for (let mask = 0; mask < 1 << shown.length; mask += 2) {

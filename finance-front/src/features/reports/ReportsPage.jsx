@@ -3,30 +3,19 @@ import { useAuth } from "@/auth/AuthProvider";
 import { PageHeader } from "@/components/ui/Layout";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { cn } from "@/lib/cn";
-import { formatBRL } from "@/lib/money";
-import { currentMonth, monthShort, shiftMonth } from "@/lib/months";
-import { monthScore } from "@/lib/score";
 import { useCategories } from "@/lib/categories";
+import { formatBRL } from "@/lib/money";
+import { monthLeft } from "@/lib/month-left";
+import { currentMonth, monthShort, shiftMonth } from "@/lib/months";
+import { DEFAULT_BUDGET, monthScore } from "@/lib/score";
 import { useApi } from "@/lib/use-api";
-import { byAccount, byCategory, cardSubscriptions, cashSoFar, commitmentsEnding, runningBalance, spendingLines, upcomingBills } from "./insights";
 import { ForecastList } from "./Forecast";
+import { byAccount, byCategory, cardInvoices, categoryChange, monthSubscriptions, repeatedSpending, runningBalance, smallSpending, spendingLines, upcomingBills } from "./insights";
 import { NowCard } from "./NowCard";
-import { SpendingWindow } from "./SpendingWindow";
-import {
-  Balanced,
-  ByAccount,
-  Commitments,
-  CompareMonths,
-  DailySpending,
-  DebtsOverview,
-  Metrics,
-  Punctuality,
-  SpendingBreakdown,
-  Subscriptions,
-  TopSpending,
-  Upcoming,
-} from "./ReportBlocks";
+import { Balanced, ByAccount, Commitments, CompareMonths, DailySpending, Metrics, Punctuality, TopSpending, Upcoming, WhereItGoes } from "./ReportBlocks";
+import { listH, SMALL_LIMIT } from "./report-utils";
 import { ScoreCard } from "./ScoreCard";
+import { CardInvoices, RepeatedSpending, SmallSpending, Subscriptions, UncategorizedNotice } from "./SpendingBlocks";
 
 function Tile({ label, value, hint, tone }) {
   return (
@@ -40,16 +29,16 @@ function Tile({ label, value, hint, tone }) {
 
 const WINDOWS = [
   { key: "now", label: "Agora", hash: "agora" },
-  { key: "spending", label: "Gastos", hash: "gastos" },
   { key: "closed", label: "Mês fechado", short: "Fechado", hash: "fechado" },
   { key: "future", label: "Previsão", hash: "previsao" },
 ];
 
 /**
  * Reports in three windows, each with one goal:
- * - Agora: the running month — how much can still be spent (no score).
- * - Mês fechado: final score of a month that ended, with its breakdown.
- * - Próximos meses: forecast of salary and bills (no score).
+ * - Agora: the running month — how much can still be spent, where the money
+ *   goes and the spending patterns (no score).
+ * - Mês fechado: final score of a month that ended, with the same breakdown.
+ * - Previsão: what is already scheduled for the coming months.
  * Nothing before the month the user started using the app.
  */
 export function ReportsPage() {
@@ -57,8 +46,9 @@ export function ReportsPage() {
   const accounts = useApi("/accounts");
   const { list: categories } = useCategories("EXPENSE");
   const reserveCents = accounts.meta?.reserveCents ?? 0;
+  const budget = { ...DEFAULT_BUDGET, ...user?.budget };
   const scoreOf = (summary) => monthScore(summary, user?.budget, reserveCents);
-  // #fechado / #previsao open a window directly.
+  // #fechado / #previsao open a window directly (the old #gastos lives in Agora now).
   const [view, setView] = useState(() => WINDOWS.find((w) => `#${w.hash}` === window.location.hash)?.key ?? "now");
   const now = currentMonth();
   const start = user?.startMonth && user.startMonth <= now ? user.startMonth : now;
@@ -71,54 +61,66 @@ export function ReportsPage() {
   const shownClosed = closed.length ? closed[closedIndex ?? closed.length - 1] : null;
   const shownIndex = closedIndex ?? closed.length - 1;
 
-  const ahead = (rows ?? []).filter((r) => r.month >= now);
-  const committed = ahead.filter((r) => r.month > now).reduce((t, r) => t + r.summary.expenses.bySource.cards + r.summary.expenses.bySource.loans, 0);
   // Forecast = the months after this one (this month is in “Agora”, with the account balance).
-  const nextMonths = ahead.filter((r) => r.month > now);
+  const nextMonths = (rows ?? []).filter((r) => r.month > now);
+  const committed = nextMonths.reduce((t, r) => t + r.summary.expenses.bySource.cards + r.summary.expenses.bySource.loans, 0);
   const negatives = nextMonths.filter((r) => r.summary.salary.plannedCents > 0 && r.summary.balanceCents < 0);
   const worst = nextMonths.reduce((w, r) => (!w || r.summary.balanceCents < w.summary.balanceCents ? r : w), null);
-  const avgBills = nextMonths.length ? Math.round(nextMonths.reduce((t, r) => t + r.summary.expenses.plannedCents, 0) / nextMonths.length) : 0;
   const running = runningBalance(nextMonths);
+  const runningEnd = running.at(-1) ?? 0;
 
-  // Lines of the month on screen (Agora = this month, Mês fechado = the one chosen).
+  // Lines of the month on screen (Agora = this month, Mês fechado = the one chosen), and of the month before it.
   const detailMonth = view === "now" ? now : view === "closed" ? shownClosed?.month : null;
   const detail = useApi(detailMonth ? `/months/${detailMonth}` : null);
   const items = detailMonth && detail.data?.month === detailMonth ? detail.data.items : null;
+  const prevMonth = detailMonth ? shiftMonth(detailMonth, -1) : null;
+  const before = useApi(prevMonth && prevMonth >= start ? `/months/${prevMonth}` : null);
+  const prevItems = prevMonth && before.data?.month === prevMonth ? before.data.items : null;
   const cards = useApi(view === "future" ? "/cards" : null);
   const loans = useApi(view === "future" ? "/loans" : null);
-  const debts = useApi(view === "future" ? "/debts" : null);
 
   const closedScores = closed.map((r) => scoreOf(r.summary)).filter(Boolean);
-  const detailBlocks = (month, isCurrent) => {
+
+  /** Everything about one month's money out: groups, categories, patterns. */
+  const monthBlocks = (month, summary, isCurrent) => {
     if (!items) return <Skeleton className="h-64" />;
-    // Estimated heights (px) so the two columns end together.
     const lines = spendingLines(items);
-    const upcoming = upcomingBills(items, detail.data.carryOver, 6).length;
-    const groups = byCategory(lines, categories).length;
+    const rowsByCategory = byCategory(lines, categories);
+    const change = prevItems ? categoryChange(rowsByCategory, byCategory(spendingLines(prevItems), categories)) : null;
+    const upcoming = upcomingBills(items, detail.data.carryOver, 50).length;
     const paidFrom = byAccount(items, accounts.data ?? []).length;
+    const small = smallSpending(lines, categories, SMALL_LIMIT);
+    const repeated = repeatedSpending(lines);
+    const subs = monthSubscriptions(items, categories);
+    const invoices = cardInvoices(items);
     return (
-      <Balanced
-        blocks={[
-          isCurrent && { key: "upcoming", h: 90 + Math.max(upcoming, 1) * 58, node: <Upcoming items={items} carryOver={detail.data.carryOver} /> },
-          { key: "where", h: 140 + groups * 52, node: <SpendingBreakdown items={items} summary={(isCurrent ? nowRow : shownClosed).summary} categories={categories} /> },
-          { key: "top", h: 90 + Math.min(lines.length, 5) * 58, node: <TopSpending items={items} categories={categories} /> },
-          { key: "daily", h: 305, node: <DailySpending items={items} month={month} isCurrent={isCurrent} /> },
-          !isCurrent && { key: "punctual", h: 150, node: <Punctuality items={items} /> },
-          paidFrom > 0 && { key: "accounts", h: 95 + paidFrom * 48, node: <ByAccount items={items} accounts={accounts.data ?? []} /> },
-        ].filter(Boolean)}
-      />
+      <>
+        <OutMetrics summary={summary} />
+        <UncategorizedNotice lines={lines} month={month} isCurrent={isCurrent} />
+        <WhereItGoes rows={rowsByCategory} change={change} total={lines.reduce((t, l) => t + l.amountCents, 0)} />
+        {/* Estimated heights (px) so the two columns end together. */}
+        <Balanced
+          blocks={[
+            isCurrent && { key: "upcoming", h: 70 + listH(Math.max(upcoming, 1), 58), node: <Upcoming items={items} carryOver={detail.data.carryOver} /> },
+            { key: "top", h: 110 + Math.min(lines.length, 5) * 58, node: <TopSpending items={items} categories={categories} /> },
+            { key: "daily", h: 305, node: <DailySpending items={items} month={month} isCurrent={isCurrent} /> },
+            !isCurrent && { key: "punctual", h: 150, node: <Punctuality items={items} /> },
+            { key: "small", h: 95 + listH(Math.max(small.length, 1), 60), node: <SmallSpending rows={small} month={month} isCurrent={isCurrent} /> },
+            { key: "repeated", h: 95 + listH(repeated.length, 48), node: repeated.length > 0 && <RepeatedSpending rows={repeated} /> },
+            { key: "subs", h: 95 + listH(Math.max(subs.list.length, 1), 58), node: <Subscriptions subs={subs} /> },
+            { key: "cards", h: 120 + invoices.length * 92, node: invoices.length > 0 && <CardInvoices cards={invoices} lines={lines} /> },
+            paidFrom > 0 && { key: "accounts", h: 95 + paidFrom * 48, node: <ByAccount items={items} accounts={accounts.data ?? []} /> },
+          ]}
+        />
+      </>
     );
   };
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow="Relatórios"
-        title="Como estão as contas"
-        description="O mês de agora, para onde vai o dinheiro, a nota dos meses que fecharam e a previsão dos próximos."
-      />
+      <PageHeader eyebrow="Relatórios" title="Como estão as contas" description="O mês de agora e para onde vai o dinheiro, a nota dos meses que fecharam e a previsão dos próximos." />
 
-      <div role="tablist" aria-label="Janelas" className="-mt-2 grid grid-cols-4 gap-1 rounded-[12px] bg-sunk p-1">
+      <div role="tablist" aria-label="Janelas" className="-mt-2 grid grid-cols-3 gap-1 rounded-[12px] bg-sunk p-1">
         {WINDOWS.map((w) => (
           <button
             key={w.key}
@@ -151,16 +153,21 @@ export function ReportsPage() {
           <ErrorState error={error} onRetry={reload} />
         ) : loading && !rows ? (
           <Skeleton className="h-96" />
-        ) : view === "spending" ? (
-          <SpendingWindow start={start} now={now} categories={categories} />
         ) : view === "now" ? (
-          nowRow && (
+          nowRow &&
+          (items && accounts.data ? (
             <>
-              <NowCard summary={nowRow.summary} result={scoreOf(nowRow.summary)} />
-              <NowMetrics summary={nowRow.summary} />
-              {detailBlocks(now, true)}
+              <NowCard
+                live={monthLeft({ accounts: accounts.data, summary: nowRow.summary, carryOver: detail.data.carryOver })}
+                income={nowRow.summary.salary.plannedCents + nowRow.summary.extras.receivedCents}
+                budget={budget}
+                toPayCount={upcomingBills(items, detail.data.carryOver, 999).length}
+              />
+              {monthBlocks(now, nowRow.summary, true)}
             </>
-          )
+          ) : (
+            <Skeleton className="h-96" />
+          ))
         ) : view === "closed" ? (
           shownClosed ? (
             <>
@@ -172,7 +179,7 @@ export function ReportsPage() {
               />
               <ClosedMetrics summary={shownClosed.summary} result={scoreOf(shownClosed.summary)} />
               {shownIndex > 0 && <CompareMonths current={shownClosed} previous={closed[shownIndex - 1]} scoreOf={scoreOf} />}
-              {detailBlocks(shownClosed.month, false)}
+              {monthBlocks(shownClosed.month, shownClosed.summary, false)}
               <section className="sheet overflow-hidden">
                 <p className="px-4 pt-4 pb-3 text-[16px] font-[650] md:px-5">Meses fechados</p>
                 <ul className="divide-y divide-rule border-t border-rule">
@@ -221,7 +228,7 @@ export function ReportsPage() {
               </p>
             </section>
           )
-        ) : (
+        ) : nextMonths.length ? (
           <>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Tile label="Já comprometido" value={formatBRL(committed)} hint="cartões e empréstimos nos próximos meses" />
@@ -244,64 +251,39 @@ export function ReportsPage() {
                 hint={worst ? `${worst.summary.balanceCents < 0 ? "falta" : "sobra"} ${formatBRL(Math.abs(worst.summary.balanceCents))}` : undefined}
                 tone={worst && worst.summary.balanceCents < 0 ? "late" : undefined}
               />
-              <Tile label="Contas por mês" value={formatBRL(avgBills)} hint={`média de ${nextMonths.length} meses à frente`} />
+              <Tile
+                label={runningEnd < 0 ? "Falta, somando tudo" : "Sobra, somando tudo"}
+                value={formatBRL(Math.abs(runningEnd))}
+                hint={`de ${monthShort(nextMonths[0].month)} a ${monthShort(nextMonths.at(-1).month)}, se nada mudar`}
+                tone={runningEnd < 0 ? "late" : "paid"}
+              />
             </div>
 
             <ForecastList rows={nextMonths} now={now} running={running} />
 
-            {cards.data && loans.data ? (
-              <Balanced
-                blocks={[
-                  {
-                    key: "commitments",
-                    h: 95 + commitmentsEnding(cards.data, loans.data, shiftMonth(now, 1)).length * 58,
-                    node: commitmentsEnding(cards.data, loans.data, shiftMonth(now, 1)).length > 0 && (
-                      <Commitments cards={cards.data} loans={loans.data} from={shiftMonth(now, 1)} />
-                    ),
-                  },
-                  {
-                    key: "subs",
-                    h: 95 + cardSubscriptions(cards.data).list.length * 58,
-                    node: cardSubscriptions(cards.data).list.length > 0 && <Subscriptions cards={cards.data} />,
-                  },
-                  {
-                    key: "debts",
-                    h: 95 + (debts.data ?? []).filter((d) => !d.isSettled).length * 58,
-                    node: (debts.data ?? []).some((d) => !d.isSettled) && <DebtsOverview debts={debts.data} totals={debts.meta?.totals} />,
-                  },
-                ]}
-              />
-            ) : (
-              <Skeleton className="h-40" />
-            )}
+            {cards.data && loans.data ? <Commitments cards={cards.data} loans={loans.data} from={shiftMonth(now, 1)} /> : <Skeleton className="h-40" />}
           </>
+        ) : (
+          <section className="sheet px-5 py-6 text-[13.5px] text-muted">Nada marcado para os próximos meses ainda.</section>
         )}
       </div>
     </div>
   );
 }
 
-/** Agora: what already came in and went out, and what is still open. */
-function NowMetrics({ summary }) {
-  const cash = cashSoFar(summary);
+/** The month's bills in the same groups as Início: fixed, cards and loans, one-off. */
+function OutMetrics({ summary }) {
   const e = summary.expenses;
+  const src = e.bySource;
+  const share = (v) => (e.plannedCents ? `${Math.round((v / e.plannedCents) * 100)}% das contas` : null);
   return (
     <Metrics
-      label="O mês até hoje"
+      label="Contas do mês por grupo"
       items={[
-        { label: "Entrou até hoje", value: formatBRL(cash.inCents), hint: `de ${formatBRL(summary.incomeCents)} no mês`, tone: "paid" },
-        { label: "Já saiu", value: formatBRL(cash.outCents), hint: `${e.paidCount} de ${e.count} contas pagas` },
-        {
-          label: "Falta pagar",
-          value: formatBRL(e.remainingCents),
-          hint: summary.overdueCount
-            ? `${summary.overdueCount} atrasada${summary.overdueCount > 1 ? "s" : ""}`
-            : summary.dueSoonCount
-              ? `${summary.dueSoonCount} vence${summary.dueSoonCount > 1 ? "m" : ""} em 3 dias`
-              : "nada atrasado",
-          hintTone: summary.overdueCount ? "late" : undefined,
-        },
-        { label: "Entrou − saiu", value: formatBRL(cash.netCents), hint: "só o que já foi marcado", tone: cash.netCents < 0 ? "late" : undefined },
+        { label: "Contas do mês", value: formatBRL(e.plannedCents), hint: `${e.paidCount} de ${e.count} pagas` },
+        { label: "Contas fixas", value: formatBRL(src.recurring), hint: share(src.recurring) },
+        { label: "Cartões e empréstimos", value: formatBRL(src.cards + src.loans), hint: share(src.cards + src.loans) },
+        { label: "Saídas avulsas", value: formatBRL(src.oneOff), hint: share(src.oneOff) },
       ]}
     />
   );

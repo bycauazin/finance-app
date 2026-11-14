@@ -11,9 +11,10 @@ export const SERIES = [
   { key: "recurring", label: "Contas fixas", color: "var(--s1)" },
   { key: "cards", label: "Cartões", color: "var(--s2)" },
   { key: "loans", label: "Empréstimos", color: "var(--s3)" },
-  { key: "oneOff", label: "Avulsos", color: "var(--s4)" },
+  { key: "oneOff", label: "Saídas avulsas", color: "var(--s4)" },
 ];
-export const SERIES_VARS = "[--s1:#2a78d6] [--s2:#eb6834] [--s3:#1baf7a] [--s4:#eda100] dark:[--s1:#3987e5] dark:[--s2:#d95926] dark:[--s3:#199e70] dark:[--s4:#c98500]";
+// No green here: green means money coming in across the app.
+export const SERIES_VARS = "[--s1:#2a78d6] [--s2:#eb6834] [--s3:#8b6fd1] [--s4:#eda100] dark:[--s1:#3987e5] dark:[--s2:#d95926] dark:[--s3:#9a80e0] dark:[--s4:#c98500]";
 
 const OTHER_GROUP =ICON_GROUPS[ICON_GROUPS.length - 1];
 /** Card spending typed as a lump sum ("other spending" of the invoice). */
@@ -42,21 +43,33 @@ export function spendingLines(items) {
       continue;
     }
     const card = item.name;
+    const invoiceId = item.id;
     const known = inv.installmentsCents + inv.subscriptionsCents;
     // A paid invoice is frozen and may differ from today's breakdown: keep it whole then.
     if (known > item.amountCents) {
-      lines.push({ name: item.name, icon: item.icon, color: item.color, amountCents: item.amountCents, categoryId: null, source: "CARD", card, date, group: CARD_LUMP });
+      lines.push({ name: item.name, icon: item.icon, color: item.color, amountCents: item.amountCents, categoryId: null, source: "CARD", card, invoiceId, date, group: CARD_LUMP });
       continue;
     }
     for (const p of inv.installments) {
       const which = p.toNumber && p.toNumber !== p.number ? `${p.number}–${p.toNumber}` : p.number;
-      lines.push({ name: `${p.description} (${which}/${p.count})`, icon: p.icon, color: p.color, amountCents: p.amountCents, categoryId: p.categoryId ?? null, source: "CARD", card, date, group: groupOfIcon(p.icon) });
+      lines.push({
+        name: `${p.description} (${which}/${p.count})`,
+        icon: p.icon,
+        color: p.color,
+        amountCents: p.amountCents,
+        categoryId: p.categoryId ?? null,
+        source: "CARD",
+        card,
+        invoiceId,
+        date,
+        group: groupOfIcon(p.icon),
+      });
     }
     for (const s of inv.subscriptions) {
-      lines.push({ name: s.name, icon: s.icon, color: s.color, amountCents: s.amountCents, categoryId: s.categoryId ?? null, source: "CARD", card, date, subscription: true, group: groupOfIcon(s.icon) });
+      lines.push({ name: s.name, icon: s.icon, color: s.color, amountCents: s.amountCents, categoryId: s.categoryId ?? null, source: "CARD", card, invoiceId, date, subscription: true, group: groupOfIcon(s.icon) });
     }
     const rest = item.amountCents - known;
-    if (rest > 0) lines.push({ name: `Outros gastos no ${item.name}`, icon: item.icon, color: item.color, amountCents: rest, categoryId: null, source: "CARD", card, date, group: CARD_LUMP });
+    if (rest > 0) lines.push({ name: `Outros gastos no ${item.name}`, icon: item.icon, color: item.color, amountCents: rest, categoryId: null, source: "CARD", card, invoiceId, date, group: CARD_LUMP });
   }
   return lines.filter((l) => l.amountCents > 0);
 }
@@ -89,9 +102,10 @@ export function byCategory(lines, categories = []) {
   const map = new Map();
   for (const l of lines) {
     const { group, sub } = placeOf(l, byId);
-    const row = map.get(group.key) ?? { ...group, cents: 0, count: 0, subs: new Map() };
+    const row = map.get(group.key) ?? { ...group, cents: 0, count: 0, subs: new Map(), lines: [] };
     row.cents += l.amountCents;
     row.count += 1;
+    row.lines.push({ ...l, subLabel: sub?.label ?? null });
     if (sub) {
       const child = row.subs.get(sub.key) ?? { ...sub, cents: 0, count: 0 };
       child.cents += l.amountCents;
@@ -101,7 +115,11 @@ export function byCategory(lines, categories = []) {
     map.set(group.key, row);
   }
   return [...map.values()]
-    .map(({ subs, ...r }) => ({ ...r, share: total ? r.cents / total : 0, children: [...subs.values()].map((c) => ({ ...c, share: r.cents ? c.cents / r.cents : 0 })).sort(sortDesc) }))
+    .map(({ subs, ...r }) => ({
+      ...r,
+      lines: r.lines.sort((a, b) => b.amountCents - a.amountCents),
+      share: total ? r.cents / total : 0,
+      children: [...subs.values()].map((c) => ({ ...c, share: r.cents ? c.cents / r.cents : 0 })).sort(sortDesc) }))
     .sort(sortDesc);
 }
 
@@ -239,6 +257,17 @@ export function upcomingBills(items, carryOver = [], n = 5) {
 export function cashSoFar(summary) {
   const inCents = summary.salary.receivedCents + summary.extras.receivedCents + summary.loansReceived.receivedCents;
   return { inCents, outCents: summary.expenses.paidCents, netCents: inCents - summary.expenses.paidCents };
+}
+
+/**
+ * Commitments in the order asked: "big" (most left to pay first), "small"
+ * (least left first) or "ending" (the ones that end first).
+ */
+export function sortCommitments(rows, mode = "big") {
+  const byLeft = (a, b) => b.leftCents - a.leftCents || b.monthlyCents - a.monthlyCents;
+  if (mode === "big") return [...rows].sort(byLeft);
+  if (mode === "small") return [...rows].sort((a, b) => -byLeft(a, b));
+  return [...rows].sort((a, b) => (a.lastMonth === b.lastMonth ? b.monthlyCents - a.monthlyCents : a.lastMonth < b.lastMonth ? -1 : 1));
 }
 
 /**

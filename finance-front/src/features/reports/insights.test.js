@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byAccount, byCategory, cardInvoices, commitmentsEnding, dailySpending, monthSubscriptions, punctuality, repeatedSpending, runningBalance, smallSpending, spendingLines, upcomingBills } from "./insights";
+import { byAccount, byCategory, sortCommitments, cardInvoices, commitmentsEnding, dailySpending, monthSubscriptions, punctuality, repeatedSpending, runningBalance, smallSpending, spendingLines, upcomingBills } from "./insights";
 
 const line = (over) => ({ kind: "EXPENSE", source: "ONE_OFF", status: "PAID", name: "x", icon: "tag", color: "#000", amountCents: 1000, dueDate: null, paidAt: null, accountId: null, ...over });
 
@@ -140,5 +140,33 @@ describe("commitmentsEnding / runningBalance", () => {
 
   it("accumulates the planned balance", () => {
     expect(runningBalance([{ summary: { balanceCents: 100 } }, { summary: { balanceCents: -30 } }])).toEqual([100, 70]);
+  });
+});
+
+describe("report additions", () => {
+  it("keeps the lines of each category group, biggest first, with the subcategory name", () => {
+    const categories = [
+      { id: "food", name: "Alimentação", parentId: null },
+      { id: "market", name: "Mercado", parentId: "food" },
+    ];
+    const rows = byCategory(
+      spendingLines([line({ name: "Pão", categoryId: "food", amountCents: 500 }), line({ name: "Feira", categoryId: "market", amountCents: 4000 })]),
+      categories,
+    );
+    expect(rows[0].lines.map((l) => [l.name, l.subLabel])).toEqual([
+      ["Feira", "Mercado"],
+      ["Pão", null],
+    ]);
+  });
+
+  it("sorts commitments by what is left, both ways, or by the end month", () => {
+    const rows = [
+      { key: "a", leftCents: 100, monthlyCents: 100, lastMonth: "2027-03" },
+      { key: "b", leftCents: 900, monthlyCents: 300, lastMonth: "2027-01" },
+      { key: "c", leftCents: 400, monthlyCents: 200, lastMonth: "2026-12" },
+    ];
+    expect(sortCommitments(rows, "big").map((r) => r.key)).toEqual(["b", "c", "a"]);
+    expect(sortCommitments(rows, "small").map((r) => r.key)).toEqual(["a", "c", "b"]);
+    expect(sortCommitments(rows, "ending").map((r) => r.key)).toEqual(["c", "b", "a"]);
   });
 });
