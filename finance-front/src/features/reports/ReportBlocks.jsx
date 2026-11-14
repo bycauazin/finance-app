@@ -306,14 +306,13 @@ export function Upcoming({ items, carryOver }) {
   );
 }
 
-/** Day-to-day (one-off) spending per day, with average and days without spending. */
+/** Day-to-day (one-off) spending, one bar per day of the month. */
 export function DailySpending({ items, month, isCurrent }) {
   const days = dailySpending(items, month);
   const upTo = isCurrent ? Number(today().slice(8, 10)) : days.length;
   const elapsed = days.slice(0, upTo);
   const total = elapsed.reduce((t, c) => t + c, 0);
   const busiest = elapsed.reduce((b, c, i) => (c > (elapsed[b] ?? 0) ? i : b), 0);
-  const avg = Math.round(total / Math.max(upTo, 1));
   // One very big day would flatten all the others: cut its bar (marked) and scale by the next one.
   const sorted = [...elapsed].filter((c) => c > 0).sort((a, b) => b - a);
   const top = sorted[0] ?? 0;
@@ -324,15 +323,24 @@ export function DailySpending({ items, month, isCurrent }) {
   const labelPos = (day) => (day <= 3 ? "left-0" : day >= days.length - 2 ? "right-0" : "left-1/2 -translate-x-1/2");
 
   return (
-    <Section title="Dia a dia" hint="Pix, débito e dinheiro, pelo dia em que saiu. Cartão e contas fixas ficam fora.">
+    <Section title="Dia a dia" hint="Quanto você gastou em cada dia no Pix, débito ou dinheiro. Compras no cartão e contas fixas não entram aqui.">
       <dl className="grid grid-cols-3 gap-px border-y border-rule bg-rule text-[12.5px]">
         <div className="bg-paper px-4 py-2.5 md:px-5">
           <dt className="text-muted">{isCurrent ? "Até hoje" : "No mês"}</dt>
           <dd className="num text-[17px] font-[650]">{formatBRL(total)}</dd>
         </div>
         <div className="bg-paper px-4 py-2.5 md:px-5">
-          <dt className="text-muted">Média por dia</dt>
-          <dd className="num text-[17px] font-[650]">{formatBRL(avg)}</dd>
+          <dt className="text-muted">Dia que mais gastou</dt>
+          <dd className="num text-[17px] font-[650]">
+            {total > 0 ? (
+              <>
+                {busiest + 1}
+                <span className="text-[13px] font-[450] text-muted"> · {formatBRL(elapsed[busiest])}</span>
+              </>
+            ) : (
+              "—"
+            )}
+          </dd>
         </div>
         <div className="bg-paper px-4 py-2.5 md:px-5">
           <dt className="text-muted">Dias sem gasto</dt>
@@ -345,12 +353,6 @@ export function DailySpending({ items, month, isCurrent }) {
 
       <div className="px-4 pt-7 pb-3 md:px-5">
         <div className="relative h-[150px]" role="img" aria-label={`Gastos no Pix, débito e dinheiro por dia em ${monthShort(month)}`}>
-          {/* Average line */}
-          {avg > 0 && (
-            <div className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-ink/40" style={{ bottom: `${pctOf(avg)}%` }}>
-              <span className="absolute -top-[18px] right-0 rounded bg-paper px-1 text-[11.5px] text-muted">média {formatBRL(avg)}</span>
-            </div>
-          )}
           <div className="flex h-full items-end gap-[3px] border-b border-rule-strong">
             {days.map((c, i) => {
               const day = i + 1;
@@ -394,10 +396,9 @@ export function DailySpending({ items, month, isCurrent }) {
         </div>
       </div>
 
-      {total > 0 && (
+      {top > scale && (
         <p className="border-t border-rule px-4 py-2.5 text-[13px] text-muted md:px-5">
-          Dia que mais saiu: <span className="font-[600] text-ink">dia {busiest + 1}</span>, <span className="num font-[600] text-ink">{formatBRL(elapsed[busiest])}</span>
-          {elapsed[busiest] > scale && <span> (barra cortada para caber)</span>}
+          A barra do dia {busiest + 1} foi cortada para caber; inteira, ela deixaria os outros dias achatados.
         </p>
       )}
     </Section>

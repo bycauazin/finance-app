@@ -95,6 +95,7 @@ export function ReportsPage() {
         <OutMetrics summary={summary} />
         <UncategorizedNotice lines={lines} month={month} isCurrent={isCurrent} />
         <WhereItGoes rows={rowsByCategory} change={change} total={lines.reduce((t, l) => t + l.amountCents, 0)} />
+        {invoices.length > 0 && <CardInvoices cards={invoices} lines={lines} />}
         {/* Estimated heights (px) so the two columns end together. */}
         <Balanced
           blocks={[
@@ -104,7 +105,6 @@ export function ReportsPage() {
             !isCurrent && { key: "punctual", h: 150, node: <Punctuality items={items} /> },
             { key: "repeated", h: 95 + listH(Math.max(repeated.length, 1), 60), node: <RepeatedSpending rows={repeated} /> },
             { key: "subs", h: 95 + listH(Math.max(subs.list.length, 1), 58), node: <Subscriptions subs={subs} /> },
-            { key: "cards", h: 120 + invoices.length * 92, node: invoices.length > 0 && <CardInvoices cards={invoices} lines={lines} /> },
             paidFrom > 0 && { key: "accounts", h: 95 + paidFrom * 48, node: <ByAccount items={items} accounts={accounts.data ?? []} /> },
           ]}
         />

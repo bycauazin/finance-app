@@ -100,55 +100,76 @@ export function Subscriptions({ subs }) {
   );
 }
 
-/** Each invoice of the month split into installments, subscriptions and "avulsos no cartão"; opens to its lines. */
+const PARTS = [
+  { key: "installmentsCents", label: "Parcelas", color: "var(--color-accent)" },
+  { key: "subscriptionsCents", label: "Assinaturas", color: "#4fa3a3" },
+  { key: "lumpCents", label: "Avulsos", color: "#8a93a6" },
+];
+
+/**
+ * The month's card invoices, full width: the total of all of them split into
+ * installments, subscriptions and "avulsos no cartão", then one tile per card
+ * with the same split. A card opens to its lines.
+ */
 export function CardInvoices({ cards, lines }) {
   const [open, setOpen] = useState(null);
+  const total = cards.reduce((t, c) => t + c.totalCents, 0);
+  const sums = PARTS.map((p) => ({ ...p, cents: cards.reduce((t, c) => t + c[p.key], 0) })).filter((p) => p.cents > 0);
+  const bar = (row, h) => (
+    <span className={cn("flex gap-[2px] overflow-hidden rounded-full bg-sunk", h)} aria-hidden>
+      {PARTS.filter((p) => row[p.key] > 0).map((p) => (
+        <span key={p.key} className="origin-left animate-[ink-fill_700ms_cubic-bezier(.2,.8,.2,1)_backwards]" style={{ background: p.color, flexGrow: row[p.key], flexBasis: 0 }} />
+      ))}
+    </span>
+  );
+
   return (
-    <Section title="Faturas dos cartões" hint="Do que cada fatura é feita. Toque no cartão para ver as compras.">
-      <ul className="divide-y divide-rule border-t border-rule">
+    <Section
+      title="Faturas dos cartões"
+      hint="Do que cada fatura é feita. Toque no cartão para ver as compras."
+      action={<span className="num text-[18px] font-[700]">{formatBRL(total)}</span>}
+    >
+      {/* All invoices together (with a single card the tile below already says it) */}
+      <div className={cn("px-4 pb-4 md:px-5", cards.length < 2 && "hidden")}>
+        {bar(Object.fromEntries(sums.map((p) => [p.key, p.cents])), "h-[14px]")}
+        <dl className="mt-3 grid grid-cols-3 gap-3">
+          {sums.map((p) => (
+            <div key={p.key}>
+              <dt className="flex items-center gap-1.5 text-[12.5px] text-muted">
+                <span className="size-2.5 rounded-[3px]" style={{ background: p.color }} aria-hidden />
+                {p.label}
+              </dt>
+              <dd className="num text-[17px] font-[650]">{formatBRL(p.cents)}</dd>
+              <dd className="text-[12.5px] text-muted">{pct(p.cents / Math.max(total, 1))} do total</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      {/* One tile per card */}
+      <ul className="grid gap-px border-t border-rule bg-rule md:grid-cols-2">
         {cards.map((c) => {
           const isOpen = open === c.id;
           const own = lines.filter((l) => l.invoiceId === c.id);
           return (
-            <li key={c.id}>
-              <button type="button" onClick={() => setOpen(isOpen ? null : c.id)} aria-expanded={isOpen} className="block w-full px-4 py-3 text-left transition-colors hover:bg-sunk md:px-5">
+            <li key={c.id} className="bg-paper md:last:odd:col-span-2">
+              <button type="button" onClick={() => setOpen(isOpen ? null : c.id)} aria-expanded={isOpen} className="block w-full px-4 py-3.5 text-left transition-colors hover:bg-sunk md:px-5">
                 <span className="flex items-center gap-3">
                   <ItemChip name={c.icon} color={c.color} size="sm" />
-                  <span className="flex min-w-0 flex-1 items-center gap-1 text-[14px] font-[560]">
+                  <span className="flex min-w-0 flex-1 items-center gap-1 text-[15px] font-[600]">
                     <span className="truncate">{c.name}</span>
                     <ChevronDown className={cn("size-4 shrink-0 text-muted transition-transform", isOpen && "rotate-180")} aria-hidden />
                   </span>
-                  <span className="num text-[14px] font-[600]">{formatBRL(c.totalCents)}</span>
+                  <span className="num text-[16px] font-[680]">{formatBRL(c.totalCents)}</span>
                 </span>
-                <span className="mt-2 flex h-[6px] gap-[2px] overflow-hidden rounded-full bg-sunk" aria-hidden>
-                  {[
-                    [c.installmentsCents, "bg-accent"],
-                    [c.subscriptionsCents, "bg-[#4fa3a3]"],
-                    [c.lumpCents, "bg-[#8a93a6]"],
-                  ]
-                    .filter(([v]) => v > 0)
-                    .map(([v, color]) => (
-                      <span key={color} className={color} style={{ flexGrow: v, flexBasis: 0 }} />
-                    ))}
-                </span>
-                <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-muted">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="size-2 rounded-full bg-accent" aria-hidden />
-                    parcelas <span className="num text-ink">{formatBRL(c.installmentsCents)}</span>
-                  </span>
-                  {c.subscriptionsCents > 0 && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="size-2 rounded-full bg-[#4fa3a3]" aria-hidden />
-                      assinaturas <span className="num text-ink">{formatBRL(c.subscriptionsCents)}</span>
+                <span className="mt-2.5 block">{bar(c, "h-[10px]")}</span>
+                <span className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-muted">
+                  {PARTS.filter((p) => c[p.key] > 0).map((p) => (
+                    <span key={p.key} className="inline-flex items-center gap-1.5">
+                      <span className="size-2 rounded-full" style={{ background: p.color }} aria-hidden />
+                      {p.label.toLowerCase()} <span className="num font-[560] text-ink">{formatBRL(c[p.key])}</span>
                     </span>
-                  )}
-                  {c.lumpCents > 0 && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="size-2 rounded-full bg-[#8a93a6]" aria-hidden />
-                      avulsos <span className="num text-ink">{formatBRL(c.lumpCents)}</span>
-                      {c.totalCents > 0 && <span>({pct(c.lumpCents / c.totalCents)})</span>}
-                    </span>
-                  )}
+                  ))}
                 </span>
               </button>
               {isOpen && (
@@ -163,7 +184,7 @@ export function CardInvoices({ cards, lines }) {
         })}
       </ul>
       {cards.some((c) => c.lumpCents > 0) && (
-        <p className="border-t border-rule px-4 py-2 text-[12.5px] text-muted md:px-5">
+        <p className="border-t border-rule px-4 py-2.5 text-[12.5px] text-muted md:px-5">
           “Avulsos” são os gastos de uma vez só que você jogou no cartão sem lançar a compra no app. Lançando a compra (com a categoria), ela sai daqui e entra na categoria certa.
         </p>
       )}
