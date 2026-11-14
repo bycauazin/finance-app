@@ -3,27 +3,16 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ItemChip } from "@/components/ui/ItemIcon";
 import { cn } from "@/lib/cn";
-import { today } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { LimitedList, LineRow, Section } from "./ReportBlocks";
-import { SMALL_LIMIT } from "./report-utils";
 
 /**
- * Spending patterns of a month (what used to be the "Gastos" window): small
- * purchases that add up, what repeats, subscriptions and what each card
- * invoice is made of. Shown in Agora and in Mês fechado.
+ * Spending patterns of a month (what used to be the "Gastos" window): what
+ * repeats, subscriptions and what each card invoice is made of. Shown in
+ * Agora and in Mês fechado.
  */
 
 const pct = (v) => `${Math.round(v * 100)}%`;
-const times = (n) => `${n}×`;
-
-/** Days of `month` and how many already passed (all of them for a past month). */
-function pace(month, isCurrent) {
-  const [y, m] = month.split("-").map(Number);
-  const daysInMonth = new Date(y, m, 0).getDate();
-  const elapsed = isCurrent ? Number(today().slice(8, 10)) : daysInMonth;
-  return { daysInMonth, elapsed, projected: (cents) => Math.round((cents / Math.max(elapsed, 1)) * daysInMonth) };
-}
 
 /** Lines with no category: a shortcut to fix them in the month. */
 export function UncategorizedNotice({ lines, month, isCurrent }) {
@@ -42,48 +31,46 @@ export function UncategorizedNotice({ lines, month, isCurrent }) {
   );
 }
 
-/** Small purchases (Pix/débito/dinheiro up to SMALL_LIMIT) per category. `rows` from smallSpending. */
-export function SmallSpending({ rows, month, isCurrent }) {
-  const { daysInMonth, elapsed, projected } = pace(month, isCurrent);
-  const total = rows.reduce((t, r) => t + r.cents, 0);
+/**
+ * What was bought more than once in the month, paid on the spot, per
+ * category: "Lanches e delivery · 6 compras · R$ 98,50". Opens to each one.
+ * `rows` from repeatedByCategory.
+ */
+export function RepeatedSpending({ rows }) {
+  const [open, setOpen] = useState(null);
   return (
-    <Section title="Pequenos gastos que somam" hint={`Pix, débito e dinheiro de até ${formatBRL(SMALL_LIMIT)} cada · ${formatBRL(total)} no mês`}>
+    <Section title="O que mais se repete" hint="Compras no Pix, débito ou dinheiro feitas mais de uma vez no mês. Toque para ver cada uma.">
       {rows.length ? (
         <LimitedList items={rows}>
-          {(r) => (
-            <li key={r.key} className="flex items-center gap-3 px-4 py-2.5 md:px-5">
-              <ItemChip name={r.icon} color={r.color} size="sm" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px]">{r.label}</span>
-                <span className="block text-[13px] text-muted">
-                  {times(r.count)} · média {formatBRL(r.avgCents)}
-                  {isCurrent && r.count > 1 && elapsed < daysInMonth && <> · nesse ritmo, ~{formatBRL(projected(r.cents))} no mês</>}
-                </span>
-              </span>
-              <span className="num text-[14px] font-[560]">{formatBRL(r.cents)}</span>
-            </li>
-          )}
+          {(r) => {
+            const isOpen = open === r.key;
+            return (
+              <li key={r.key}>
+                <button type="button" onClick={() => setOpen(isOpen ? null : r.key)} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-sunk md:px-5">
+                  <ItemChip name={r.icon} color={r.color} size="sm" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1 text-[14px]">
+                      <span className="truncate">{r.label}</span>
+                      <ChevronDown className={cn("size-4 shrink-0 text-muted transition-transform", isOpen && "rotate-180")} aria-hidden />
+                    </span>
+                    <span className="block text-[13px] text-muted">{r.count} compras no mês</span>
+                  </span>
+                  <span className="num text-[14px] font-[600]">{formatBRL(r.cents)}</span>
+                </button>
+                {isOpen && (
+                  <div className="border-t border-dashed border-rule bg-sunk/50 px-4 pt-1 pb-1 animate-[fade-up_160ms_ease-out] md:px-5">
+                    <LimitedList items={r.lines} limit={6} plain>
+                      {(l, i) => <LineRow key={`${l.name}-${i}`} line={{ ...l, source: null }} />}
+                    </LimitedList>
+                  </div>
+                )}
+              </li>
+            );
+          }}
         </LimitedList>
       ) : (
-        <p className="border-t border-rule px-4 py-3 text-[13px] text-muted md:px-5">Nenhum gasto pequeno no mês.</p>
+        <p className="border-t border-rule px-4 py-3 text-[13px] text-muted md:px-5">Nenhuma compra se repetiu neste mês.</p>
       )}
-    </Section>
-  );
-}
-
-export function RepeatedSpending({ rows }) {
-  return (
-    <Section title="Gastos que se repetem" hint="Mesmo nome mais de uma vez no mês">
-      <LimitedList items={rows}>
-        {(r) => (
-          <li key={r.key} className="flex items-center gap-3 px-4 py-2.5 md:px-5">
-            <ItemChip name={r.icon} color={r.color} size="sm" />
-            <span className="min-w-0 flex-1 truncate text-[14px]">{r.name}</span>
-            <span className="text-[13px] text-muted">{times(r.count)}</span>
-            <span className="num w-24 text-right text-[14px]">{formatBRL(r.cents)}</span>
-          </li>
-        )}
-      </LimitedList>
     </Section>
   );
 }
@@ -113,7 +100,7 @@ export function Subscriptions({ subs }) {
   );
 }
 
-/** Each invoice of the month split into installments, subscriptions and "sem detalhe"; opens to its lines. */
+/** Each invoice of the month split into installments, subscriptions and "avulsos no cartão"; opens to its lines. */
 export function CardInvoices({ cards, lines }) {
   const [open, setOpen] = useState(null);
   return (
@@ -137,7 +124,7 @@ export function CardInvoices({ cards, lines }) {
                   {[
                     [c.installmentsCents, "bg-accent"],
                     [c.subscriptionsCents, "bg-[#4fa3a3]"],
-                    [c.lumpCents, "bg-warn"],
+                    [c.lumpCents, "bg-[#8a93a6]"],
                   ]
                     .filter(([v]) => v > 0)
                     .map(([v, color]) => (
@@ -156,9 +143,9 @@ export function CardInvoices({ cards, lines }) {
                     </span>
                   )}
                   {c.lumpCents > 0 && (
-                    <span className="inline-flex items-center gap-1.5 text-warn">
-                      <span className="size-2 rounded-full bg-warn" aria-hidden />
-                      sem detalhe <span className="num font-[600]">{formatBRL(c.lumpCents)}</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="size-2 rounded-full bg-[#8a93a6]" aria-hidden />
+                      avulsos <span className="num text-ink">{formatBRL(c.lumpCents)}</span>
                       {c.totalCents > 0 && <span>({pct(c.lumpCents / c.totalCents)})</span>}
                     </span>
                   )}
@@ -167,7 +154,7 @@ export function CardInvoices({ cards, lines }) {
               {isOpen && (
                 <div className="border-t border-dashed border-rule bg-sunk/50 px-4 pt-1 pb-1 animate-[fade-up_160ms_ease-out] md:px-5">
                   <LimitedList items={own} limit={6} plain>
-                    {(l, i) => <LineRow key={`${l.name}-${i}`} line={{ ...l, card: l.subscription ? "assinatura" : l.group?.key === "card-lump" ? "sem detalhe" : "parcela" }} />}
+                    {(l, i) => <LineRow key={`${l.name}-${i}`} line={{ ...l, card: l.subscription ? "assinatura" : l.group?.key === "card-lump" ? "avulso" : "parcela" }} />}
                   </LimitedList>
                 </div>
               )}
@@ -177,7 +164,7 @@ export function CardInvoices({ cards, lines }) {
       </ul>
       {cards.some((c) => c.lumpCents > 0) && (
         <p className="border-t border-rule px-4 py-2 text-[12.5px] text-muted md:px-5">
-          “Sem detalhe” é a parte da fatura que não está lançada como compra no app. Lançando as compras no cartão, elas entram nas categorias.
+          “Avulsos” são os gastos de uma vez só que você jogou no cartão sem lançar a compra no app. Lançando a compra (com a categoria), ela sai daqui e entra na categoria certa.
         </p>
       )}
     </Section>

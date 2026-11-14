@@ -18,7 +18,7 @@ export const SERIES_VARS = "[--s1:#2a78d6] [--s2:#eb6834] [--s3:#8b6fd1] [--s4:#
 
 const OTHER_GROUP =ICON_GROUPS[ICON_GROUPS.length - 1];
 /** Card spending typed as a lump sum ("other spending" of the invoice). */
-export const CARD_LUMP = { key: "card-lump", label: "Cartão sem detalhe", color: "#8a93a6" };
+export const CARD_LUMP = { key: "card-lump", label: "Avulsos no cartão", color: "#8a93a6" };
 
 export function groupOfIcon(icon) {
   return ICON_GROUPS.find((g) => g.icons.includes(icon)) ?? OTHER_GROUP;
@@ -69,7 +69,7 @@ export function spendingLines(items) {
       lines.push({ name: s.name, icon: s.icon, color: s.color, amountCents: s.amountCents, categoryId: s.categoryId ?? null, source: "CARD", card, invoiceId, date, subscription: true, group: groupOfIcon(s.icon) });
     }
     const rest = item.amountCents - known;
-    if (rest > 0) lines.push({ name: `Outros gastos no ${item.name}`, icon: item.icon, color: item.color, amountCents: rest, categoryId: null, source: "CARD", card, invoiceId, date, group: CARD_LUMP });
+    if (rest > 0) lines.push({ name: `Avulsos no ${item.name}`, icon: item.icon, color: item.color, amountCents: rest, categoryId: null, source: "CARD", card, invoiceId, date, group: CARD_LUMP });
   }
   return lines.filter((l) => l.amountCents > 0);
 }
@@ -92,7 +92,7 @@ function placeOf(line, byId) {
  * Spending per category group (Alimentação, Transporte…) with its
  * subcategories (Mercado, Lanches e delivery…), largest first, with shares.
  * Lines without a category go to "Sem categoria"; card spending typed as a
- * lump to "Cartão sem detalhe".
+ * lump to "Avulsos no cartão".
  * @param {object[]} lines from spendingLines
  * @param {object[]} categories flat list with parentId
  */
@@ -130,37 +130,29 @@ function leafOf(line, byId) {
 }
 
 /**
- * Small purchases paid on the spot (Pix/débito/dinheiro) up to `maxCents`,
- * per category: how many times, total and average. The ones that repeat are
- * where the money goes without being noticed.
+ * Purchases paid on the spot (Pix/débito/dinheiro) that happened more than
+ * once in the month, per category (Lanches e delivery, Uber e 99…): how many
+ * times and how much in total, with the purchases themselves. Debt payments
+ * stay out.
+ * @returns {{ key: string, label: string, icon: string, color: string, cents: number, count: number, lines: object[] }[]}
  */
-export function smallSpending(lines, categories = [], maxCents = 5000) {
+export function repeatedByCategory(lines, categories = [], minCount = 2) {
   const byId = new Map(categories.map((c) => [c.id, c]));
   const debts = categories.find((c) => c.name === "Dívidas e empréstimos")?.id;
   const map = new Map();
   for (const l of lines) {
-    if (l.source !== "ONE_OFF" || l.amountCents > maxCents || (debts && l.categoryId === debts)) continue;
+    if (l.source !== "ONE_OFF" || (debts && l.categoryId === debts)) continue;
     const leaf = leafOf(l, byId);
-    const row = map.get(leaf.key) ?? { ...leaf, cents: 0, count: 0 };
+    const row = map.get(leaf.key) ?? { ...leaf, cents: 0, count: 0, lines: [] };
     row.cents += l.amountCents;
     row.count += 1;
+    row.lines.push(l);
     map.set(leaf.key, row);
   }
-  return [...map.values()].map((r) => ({ ...r, avgCents: Math.round(r.cents / r.count) })).sort(sortDesc);
-}
-
-/** Spending with the same name more than once in the month (Uber, iFood, BW…). */
-export function repeatedSpending(lines, minCount = 2) {
-  const map = new Map();
-  for (const l of lines) {
-    if (l.source !== "ONE_OFF") continue;
-    const key = l.name.toLowerCase().replace(/\s+/g, " ").trim();
-    const row = map.get(key) ?? { key, name: l.name, icon: l.icon, color: l.color, cents: 0, count: 0 };
-    row.cents += l.amountCents;
-    row.count += 1;
-    map.set(key, row);
-  }
-  return [...map.values()].filter((r) => r.count >= minCount).sort(sortDesc);
+  return [...map.values()]
+    .filter((r) => r.count >= minCount)
+    .map((r) => ({ ...r, lines: r.lines.sort((a, b) => (a.date ?? "") < (b.date ?? "") ? -1 : 1) }))
+    .sort(sortDesc);
 }
 
 /**
@@ -316,10 +308,4 @@ export function cardSubscriptions(cards = []) {
   const list = cards.flatMap((c) => (c.isActive === false ? [] : (c.subscriptions ?? []).map((s) => ({ ...s, cardName: c.name }))));
   const monthlyCents = list.reduce((t, s) => t + s.amountCents, 0);
   return { list: list.sort((a, b) => b.amountCents - a.amountCents), monthlyCents };
-}
-
-/** Running sum of the planned balance month after month. */
-export function runningBalance(rows) {
-  let total = 0;
-  return rows.map((r) => (total += r.summary.balanceCents));
 }

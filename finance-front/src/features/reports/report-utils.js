@@ -1,6 +1,3 @@
-/** "Small" spending in the reports: up to R$ 50 each. */
-export const SMALL_LIMIT = 5000;
-
 /** How many rows a report list shows before "Ver todos". */
 export const LIST_LIMIT = 5;
 

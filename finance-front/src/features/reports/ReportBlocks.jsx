@@ -162,8 +162,8 @@ export function WhereItGoes({ rows, change, total }) {
                   <div className="border-t border-dashed border-rule bg-sunk/50 px-4 pt-2 pb-1 animate-[fade-up_160ms_ease-out] md:px-5">
                     {r.key === CARD_LUMP.key && (
                       <p className="pb-1 text-[12.5px] leading-snug text-muted">
-                        É a parte da fatura que não está lançada como compra no app (o valor da fatura menos as parcelas e assinaturas cadastradas). Lançando as compras no cartão,
-                        cada uma vai para a sua categoria.
+                        Gastos de uma vez só que foram para o cartão sem a compra lançada no app (o valor da fatura menos as parcelas e assinaturas cadastradas). Lançando a
+                        compra no cartão, ela vai para a sua categoria.
                       </p>
                     )}
                     {r.children.length > 0 && (
@@ -312,47 +312,92 @@ export function DailySpending({ items, month, isCurrent }) {
   const upTo = isCurrent ? Number(today().slice(8, 10)) : days.length;
   const elapsed = days.slice(0, upTo);
   const total = elapsed.reduce((t, c) => t + c, 0);
-  const max = Math.max(...days, 1);
   const busiest = elapsed.reduce((b, c, i) => (c > (elapsed[b] ?? 0) ? i : b), 0);
+  const avg = Math.round(total / Math.max(upTo, 1));
+  // One very big day would flatten all the others: cut its bar (marked) and scale by the next one.
+  const sorted = [...elapsed].filter((c) => c > 0).sort((a, b) => b - a);
+  const top = sorted[0] ?? 0;
+  const scale = sorted.length >= 3 && top > sorted[1] * 2.5 ? sorted[1] * 1.6 : Math.max(top, 1);
+  const pctOf = (c) => Math.min(100, (c / scale) * 100);
+  const ticks = [1, 5, 10, 15, 20, 25, days.length];
+  const at = (day) => `${((day - 0.5) / days.length) * 100}%`;
+  const labelPos = (day) => (day <= 3 ? "left-0" : day >= days.length - 2 ? "right-0" : "left-1/2 -translate-x-1/2");
+
   return (
-    <Section title="Dia a dia" hint="Gastos avulsos (Pix, débito, dinheiro) pelo dia em que saíram. Cartão e contas fixas ficam fora.">
-      <div className="px-4 md:px-5">
-        <div className="flex h-[88px] items-end gap-[2px]" role="img" aria-label={`Gastos avulsos por dia em ${monthShort(month)}`}>
-          {days.map((c, i) => (
-            <div
-              key={i}
-              title={`Dia ${i + 1}: ${formatBRL(c)}`}
-              className={cn("flex-1 rounded-t-[2px]", i >= upTo ? "bg-sunk" : c > 0 ? "bg-ink/70" : "bg-rule", isCurrent && i === upTo - 1 && "outline outline-1 outline-offset-1 outline-accent")}
-              style={{ height: i >= upTo || c === 0 ? 3 : `${Math.max(4, (c / max) * 100)}%` }}
-            />
-          ))}
-        </div>
-        <div className="mt-1 flex justify-between text-[11px] text-muted tabular-nums" aria-hidden>
-          <span>1</span>
-          <span>{Math.ceil(days.length / 2)}</span>
-          <span>{days.length}</span>
-        </div>
-      </div>
-      <dl className="mt-3 grid grid-cols-3 gap-px border-t border-rule bg-rule text-[12.5px]">
+    <Section title="Dia a dia" hint="Pix, débito e dinheiro, pelo dia em que saiu. Cartão e contas fixas ficam fora.">
+      <dl className="grid grid-cols-3 gap-px border-y border-rule bg-rule text-[12.5px]">
         <div className="bg-paper px-4 py-2.5 md:px-5">
           <dt className="text-muted">{isCurrent ? "Até hoje" : "No mês"}</dt>
-          <dd className="num text-[15px] font-[600]">{formatBRL(total)}</dd>
+          <dd className="num text-[17px] font-[650]">{formatBRL(total)}</dd>
         </div>
         <div className="bg-paper px-4 py-2.5 md:px-5">
           <dt className="text-muted">Média por dia</dt>
-          <dd className="num text-[15px] font-[600]">{formatBRL(Math.round(total / Math.max(upTo, 1)))}</dd>
+          <dd className="num text-[17px] font-[650]">{formatBRL(avg)}</dd>
         </div>
         <div className="bg-paper px-4 py-2.5 md:px-5">
           <dt className="text-muted">Dias sem gasto</dt>
-          <dd className="num text-[15px] font-[600]">
+          <dd className="num text-[17px] font-[650]">
             {elapsed.filter((c) => c === 0).length}
             <span className="text-[13px] font-[450] text-muted"> de {upTo}</span>
           </dd>
         </div>
       </dl>
+
+      <div className="px-4 pt-7 pb-3 md:px-5">
+        <div className="relative h-[150px]" role="img" aria-label={`Gastos no Pix, débito e dinheiro por dia em ${monthShort(month)}`}>
+          {/* Average line */}
+          {avg > 0 && (
+            <div className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-ink/40" style={{ bottom: `${pctOf(avg)}%` }}>
+              <span className="absolute -top-[18px] right-0 rounded bg-paper px-1 text-[11.5px] text-muted">média {formatBRL(avg)}</span>
+            </div>
+          )}
+          <div className="flex h-full items-end gap-[3px] border-b border-rule-strong">
+            {days.map((c, i) => {
+              const day = i + 1;
+              const future = i >= upTo;
+              const cut = !future && c > scale;
+              const isTop = !future && c > 0 && i === busiest;
+              return (
+                <div key={i} className="relative flex h-full flex-1 items-end" title={future ? `Dia ${day}` : `Dia ${day}: ${formatBRL(c)}`}>
+                  {isTop && (
+                    <span className={cn("absolute -top-[22px] z-10 text-[11.5px] font-[650] whitespace-nowrap tabular-nums", labelPos(day))}>{formatBRL(c)}</span>
+                  )}
+                  {future ? (
+                    <span className="mb-[1px] block h-[2px] w-full rounded-full bg-rule" />
+                  ) : c === 0 ? (
+                    <span className="block h-[3px] w-full rounded-full bg-rule-strong" />
+                  ) : (
+                    <span
+                      className={cn("relative block w-full origin-bottom animate-[grow-up_600ms_cubic-bezier(.2,.8,.2,1)_backwards] rounded-t-[4px]", isTop ? "bg-ink" : "bg-ink/55")}
+                      style={{ height: `${Math.max(4, pctOf(c))}%`, animationDelay: `${i * 12}ms` }}
+                    >
+                      {cut && <span className="absolute inset-x-0 top-[14px] h-[3px] -skew-y-12 bg-paper" aria-hidden />}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        {/* Days axis, with today marked */}
+        <div className="relative mt-1.5 h-4 text-[11.5px] text-muted tabular-nums" aria-hidden>
+          {ticks.map((d) => (
+            <span key={d} className={cn("absolute -translate-x-1/2", isCurrent && Math.abs(d - upTo) <= 2 && "hidden")} style={{ left: at(d) }}>
+              {d}
+            </span>
+          ))}
+          {isCurrent && (
+            <span className="absolute -translate-x-1/2 font-[650] text-accent" style={{ left: at(upTo) }}>
+              hoje
+            </span>
+          )}
+        </div>
+      </div>
+
       {total > 0 && (
-        <p className="border-t border-rule px-4 py-2 text-[13px] text-muted md:px-5">
-          Dia com mais gasto: <span className="text-ink">dia {busiest + 1}</span>, <span className="num text-ink">{formatBRL(elapsed[busiest])}</span>
+        <p className="border-t border-rule px-4 py-2.5 text-[13px] text-muted md:px-5">
+          Dia que mais saiu: <span className="font-[600] text-ink">dia {busiest + 1}</span>, <span className="num font-[600] text-ink">{formatBRL(elapsed[busiest])}</span>
+          {elapsed[busiest] > scale && <span> (barra cortada para caber)</span>}
         </p>
       )}
     </Section>

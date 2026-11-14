@@ -192,7 +192,7 @@ export function MonthPage() {
         const res = await api(`/month-items/${item.id}`, { method: "PATCH", body: { amountCents } });
         if (item.source === "CARD_INVOICE") {
           const extra = res.data.extraCents;
-          toast.success(`Fatura ${item.name}: ${formatBRL(amountCents)}${extra ? ` (${formatBRL(extra)} em outros gastos)` : ""}.`);
+          toast.success(`Fatura ${item.name}: ${formatBRL(amountCents)}${extra ? ` (${formatBRL(extra)} em avulsos)` : ""}.`);
         } else {
           toast.success(`${item.name}: ${formatBRL(amountCents)} só em ${monthShort(item.month)}.`);
         }

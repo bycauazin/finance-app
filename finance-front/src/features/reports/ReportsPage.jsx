@@ -10,12 +10,12 @@ import { currentMonth, monthShort, shiftMonth } from "@/lib/months";
 import { DEFAULT_BUDGET, monthScore } from "@/lib/score";
 import { useApi } from "@/lib/use-api";
 import { ForecastList } from "./Forecast";
-import { byAccount, byCategory, cardInvoices, categoryChange, monthSubscriptions, repeatedSpending, runningBalance, smallSpending, spendingLines, upcomingBills } from "./insights";
+import { byAccount, byCategory, cardInvoices, categoryChange, monthSubscriptions, repeatedByCategory, spendingLines, upcomingBills } from "./insights";
 import { NowCard } from "./NowCard";
 import { Balanced, ByAccount, Commitments, CompareMonths, DailySpending, Metrics, Punctuality, TopSpending, Upcoming, WhereItGoes } from "./ReportBlocks";
-import { listH, SMALL_LIMIT } from "./report-utils";
+import { listH } from "./report-utils";
 import { ScoreCard } from "./ScoreCard";
-import { CardInvoices, RepeatedSpending, SmallSpending, Subscriptions, UncategorizedNotice } from "./SpendingBlocks";
+import { CardInvoices, RepeatedSpending, Subscriptions, UncategorizedNotice } from "./SpendingBlocks";
 
 function Tile({ label, value, hint, tone }) {
   return (
@@ -66,8 +66,6 @@ export function ReportsPage() {
   const committed = nextMonths.reduce((t, r) => t + r.summary.expenses.bySource.cards + r.summary.expenses.bySource.loans, 0);
   const negatives = nextMonths.filter((r) => r.summary.salary.plannedCents > 0 && r.summary.balanceCents < 0);
   const worst = nextMonths.reduce((w, r) => (!w || r.summary.balanceCents < w.summary.balanceCents ? r : w), null);
-  const running = runningBalance(nextMonths);
-  const runningEnd = running.at(-1) ?? 0;
 
   // Lines of the month on screen (Agora = this month, Mês fechado = the one chosen), and of the month before it.
   const detailMonth = view === "now" ? now : view === "closed" ? shownClosed?.month : null;
@@ -89,8 +87,7 @@ export function ReportsPage() {
     const change = prevItems ? categoryChange(rowsByCategory, byCategory(spendingLines(prevItems), categories)) : null;
     const upcoming = upcomingBills(items, detail.data.carryOver, 50).length;
     const paidFrom = byAccount(items, accounts.data ?? []).length;
-    const small = smallSpending(lines, categories, SMALL_LIMIT);
-    const repeated = repeatedSpending(lines);
+    const repeated = repeatedByCategory(lines, categories);
     const subs = monthSubscriptions(items, categories);
     const invoices = cardInvoices(items);
     return (
@@ -105,8 +102,7 @@ export function ReportsPage() {
             { key: "top", h: 110 + Math.min(lines.length, 5) * 58, node: <TopSpending items={items} categories={categories} /> },
             { key: "daily", h: 305, node: <DailySpending items={items} month={month} isCurrent={isCurrent} /> },
             !isCurrent && { key: "punctual", h: 150, node: <Punctuality items={items} /> },
-            { key: "small", h: 95 + listH(Math.max(small.length, 1), 60), node: <SmallSpending rows={small} month={month} isCurrent={isCurrent} /> },
-            { key: "repeated", h: 95 + listH(repeated.length, 48), node: repeated.length > 0 && <RepeatedSpending rows={repeated} /> },
+            { key: "repeated", h: 95 + listH(Math.max(repeated.length, 1), 60), node: <RepeatedSpending rows={repeated} /> },
             { key: "subs", h: 95 + listH(Math.max(subs.list.length, 1), 58), node: <Subscriptions subs={subs} /> },
             { key: "cards", h: 120 + invoices.length * 92, node: invoices.length > 0 && <CardInvoices cards={invoices} lines={lines} /> },
             paidFrom > 0 && { key: "accounts", h: 95 + paidFrom * 48, node: <ByAccount items={items} accounts={accounts.data ?? []} /> },
@@ -230,8 +226,10 @@ export function ReportsPage() {
           )
         ) : nextMonths.length ? (
           <>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Tile label="Já comprometido" value={formatBRL(committed)} hint="cartões e empréstimos nos próximos meses" />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+              <div className="col-span-2 lg:col-span-1">
+                <Tile label="Já comprometido" value={formatBRL(committed)} hint="cartões e empréstimos nos próximos meses" />
+              </div>
               <Tile
                 label="Meses no vermelho"
                 value={String(negatives.length)}
@@ -251,15 +249,9 @@ export function ReportsPage() {
                 hint={worst ? `${worst.summary.balanceCents < 0 ? "falta" : "sobra"} ${formatBRL(Math.abs(worst.summary.balanceCents))}` : undefined}
                 tone={worst && worst.summary.balanceCents < 0 ? "late" : undefined}
               />
-              <Tile
-                label={runningEnd < 0 ? "Falta, somando tudo" : "Sobra, somando tudo"}
-                value={formatBRL(Math.abs(runningEnd))}
-                hint={`de ${monthShort(nextMonths[0].month)} a ${monthShort(nextMonths.at(-1).month)}, se nada mudar`}
-                tone={runningEnd < 0 ? "late" : "paid"}
-              />
             </div>
 
-            <ForecastList rows={nextMonths} now={now} running={running} />
+            <ForecastList rows={nextMonths} now={now} />
 
             {cards.data && loans.data ? <Commitments cards={cards.data} loans={loans.data} from={shiftMonth(now, 1)} /> : <Skeleton className="h-40" />}
           </>

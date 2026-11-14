@@ -91,7 +91,6 @@ export function NowCard({ live, income, budget, toPayCount }) {
         </p>
       )}
 
-      <p className="border-t border-rule px-5 py-2 text-[12.5px] text-muted md:px-6">Reserva, investimentos e Caju ficam de fora desta conta.</p>
       <Link to="/configuracoes/metas" className="flex items-center justify-center gap-1.5 border-t border-rule px-4 py-2.5 text-[13px] font-[540] text-accent hover:bg-sunk">
         <Settings2 className="size-4" aria-hidden /> Ajustar metas
       </Link>

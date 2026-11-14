@@ -29,7 +29,7 @@ function describeOrigin(item) {
   if (item.source === "CARD_INVOICE") {
     const n = item.invoice?.installments.length ?? 0;
     const parts = n ? `${n} parcela${n > 1 ? "s" : ""}` : "sem parcelas";
-    const extra = item.extraCents > 0 ? " + outros gastos" : "";
+    const extra = item.extraCents > 0 ? " + avulsos" : "";
     return { short: "fatura", long: `fatura do cartão · ${parts}${extra}` };
   }
   if (item.source === "LOAN") {
@@ -75,7 +75,7 @@ function InvoiceBreakdown({ item }) {
           ))}
           {extraCents > 0 && (
             <li className="flex items-center justify-between gap-3 text-[12.5px]">
-              <span className="text-ink-2">Outros gastos no cartão</span>
+              <span className="text-ink-2">Avulsos no cartão</span>
               <span className="num text-ink-2">{formatBRL(extraCents)}</span>
             </li>
           )}

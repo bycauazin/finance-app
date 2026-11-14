@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byAccount, byCategory, sortCommitments, cardInvoices, commitmentsEnding, dailySpending, monthSubscriptions, punctuality, repeatedSpending, runningBalance, smallSpending, spendingLines, upcomingBills } from "./insights";
+import { byAccount, byCategory, sortCommitments, cardInvoices, commitmentsEnding, dailySpending, monthSubscriptions, punctuality, repeatedByCategory, spendingLines, upcomingBills } from "./insights";
 
 const line = (over) => ({ kind: "EXPENSE", source: "ONE_OFF", status: "PAID", name: "x", icon: "tag", color: "#000", amountCents: 1000, dueDate: null, paidAt: null, accountId: null, ...over });
 
@@ -21,7 +21,7 @@ describe("spendingLines", () => {
     expect(lines.map((l) => [l.name, l.amountCents, l.group.key])).toEqual([
       ["Tênis (2/5)", 3000, "shopping"],
       ["Spotify", 2000, "fun"],
-      ["Outros gastos no Nubank", 5000, "card-lump"],
+      ["Avulsos no Nubank", 5000, "card-lump"],
     ]);
   });
 
@@ -51,7 +51,7 @@ describe("categories in the reports", () => {
     const rows = byCategory(lines, categories);
     expect(rows.map((r) => [r.label, r.cents, r.count])).toEqual([
       ["Alimentação", 5000, 3],
-      ["Cartão sem detalhe", 3000, 1],
+      ["Avulsos no cartão", 3000, 1],
       ["Sem categoria", 2000, 1],
     ]);
     expect(rows[0].children.map((c) => [c.label, c.cents])).toEqual([
@@ -61,16 +61,18 @@ describe("categories in the reports", () => {
     expect(rows[0].share).toBe(0.5);
   });
 
-  it("finds small purchases that repeat, leaving debts out", () => {
+  it("finds what repeats in the month by category, leaving debts and single purchases out", () => {
     const lines = spendingLines([
-      line({ name: "Pastel", categoryId: "snacks", amountCents: 1600 }),
-      line({ name: "iFood", categoryId: "snacks", amountCents: 3400 }),
-      line({ name: "Pastel", categoryId: "snacks", amountCents: 1600 }),
+      line({ name: "Pastel", categoryId: "snacks", amountCents: 1600, paidAt: "2026-11-09" }),
+      line({ name: "iFood", categoryId: "snacks", amountCents: 3400, paidAt: "2026-11-02" }),
+      line({ name: "Pastel", categoryId: "snacks", amountCents: 1600, paidAt: "2026-11-05" }),
       line({ name: "Mercado", categoryId: "market", amountCents: 28_000 }),
       line({ name: "Pago a Pai", categoryId: "debts", amountCents: 1000 }),
+      line({ name: "Pago a Pai", categoryId: "debts", amountCents: 1000 }),
     ]);
-    expect(smallSpending(lines, categories).map((r) => [r.label, r.count, r.cents, r.avgCents])).toEqual([["Lanches e delivery", 3, 6600, 2200]]);
-    expect(repeatedSpending(lines).map((r) => [r.name, r.count, r.cents])).toEqual([["Pastel", 2, 3200]]);
+    const rows = repeatedByCategory(lines, categories);
+    expect(rows.map((r) => [r.label, r.count, r.cents])).toEqual([["Lanches e delivery", 3, 6600]]);
+    expect(rows[0].lines.map((l) => l.name)).toEqual(["iFood", "Pastel", "Pastel"]);
   });
 
   it("lists subscriptions (card + fixed bills in Assinaturas) and splits card invoices", () => {
@@ -120,7 +122,7 @@ describe("dailySpending / upcomingBills", () => {
   });
 });
 
-describe("commitmentsEnding / runningBalance", () => {
+describe("commitmentsEnding", () => {
   it("lists what is still running, ending first", () => {
     const cards = [
       {
@@ -136,10 +138,6 @@ describe("commitmentsEnding / runningBalance", () => {
       ["FGTS", 1, 900],
       ["Notebook", 2, 1000],
     ]);
-  });
-
-  it("accumulates the planned balance", () => {
-    expect(runningBalance([{ summary: { balanceCents: 100 } }, { summary: { balanceCents: -30 } }])).toEqual([100, 70]);
   });
 });
 

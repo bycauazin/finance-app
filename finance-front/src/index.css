@@ -305,6 +305,12 @@ dialog[open]::backdrop {
   to { transform: scaleX(1); }
 }
 
+/* Vertical bars grow up from the axis. */
+@keyframes grow-up {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
 /* Skeleton: a calm pulse while data loads. */
 @keyframes skeleton-pulse {
   0%, 100% { opacity: 1; }

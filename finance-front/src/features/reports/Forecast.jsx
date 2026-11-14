@@ -12,9 +12,9 @@ import { SERIES, SERIES_VARS } from "./insights";
  * gray = bills the income covers, green = what is left, red = what the bills
  * pass the income by. Same scale for every month. Tap a month for what the
  * bills are made of.
- * @param {{ rows: { month: string, summary: object }[], now: string, running: number[] }} props
+ * @param {{ rows: { month: string, summary: object }[], now: string }} props
  */
-export function ForecastList({ rows, now, running }) {
+export function ForecastList({ rows, now }) {
   const [open, setOpen] = useState(null);
   const incomeOf = (s) => s.incomeCents ?? s.salary.plannedCents;
   const scale = Math.max(...rows.map((r) => Math.max(r.summary.expenses.plannedCents, incomeOf(r.summary))), 1);
@@ -108,15 +108,6 @@ export function ForecastList({ rows, now, running }) {
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-2.5 flex items-center justify-between gap-3 border-t border-rule pt-2.5 text-[13px] text-muted">
-                    <span>
-                      Somando de {monthShort(rows[0].month)} até {monthShort(r.month)}
-                    </span>
-                    <span className={cn("num font-[600]", running[i] < 0 ? "text-late" : "text-ink")}>
-                      {running[i] < 0 ? "falta " : "sobra "}
-                      {formatBRL(Math.abs(running[i]))}
-                    </span>
-                  </p>
                   <Link to={isNow ? "/mes" : `/mes/${r.month}`} className="mt-2 inline-block text-[13px] font-[540] text-accent hover:underline">
                     Abrir {monthLabel(r.month).toLowerCase()} →
                   </Link>
