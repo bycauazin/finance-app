@@ -16,6 +16,7 @@ import { RecurringFormDialog } from "@/features/recurring/RecurringFormDialog";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
+import { monthLeft } from "@/lib/month-left";
 import { ripple } from "@/lib/ripple";
 import { currentMonth, isYearMonth, monthLabel, monthShort } from "@/lib/months";
 import { useApi } from "@/lib/use-api";
@@ -81,6 +82,32 @@ function SectionHead({ title, aside }) {
       <span className="label text-muted">{title}</span>
       {aside}
     </div>
+  );
+}
+
+/** Subtotal of a group of lines (skipped ones out), with how many are paid. */
+function GroupTotal({ items, paid, tone }) {
+  const active = items.filter((i) => i.status !== "SKIPPED");
+  const total = active.reduce((t, i) => t + i.amountCents, 0);
+  const done = active.filter((i) => i.status === "PAID").length;
+  return (
+    <span className="flex items-baseline gap-3 tabular-nums">
+      {paid && active.length > 0 && (
+        <span className="text-[12px] text-muted">
+          {done} de {active.length} {done === 1 ? "paga" : "pagas"}
+        </span>
+      )}
+      <span className={cn("num text-[13.5px] font-[650]", tone === "paid" ? "text-paid" : "text-ink")}>{formatBRL(total)}</span>
+    </span>
+  );
+}
+
+/** "+ nova …" at the end of a group. */
+function AddLine({ onClick, children }) {
+  return (
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] text-muted transition-colors hover:bg-sunk hover:text-ink md:pl-[52px]">
+      <Plus className="size-3.5" aria-hidden /> {children}
+    </button>
   );
 }
 
@@ -197,6 +224,9 @@ export function MonthPage() {
   const items = data?.month === month ? data.items : [];
   const salaries = items.filter((i) => i.kind === "SALARY");
   const bills = items.filter((i) => i.kind === "EXPENSE");
+  const fixedBills = bills.filter((i) => i.source === "RECURRING");
+  const cardBills = bills.filter((i) => i.source === "CARD_INVOICE" || i.source === "LOAN");
+  const oneOffBills = bills.filter((i) => i.source !== "RECURRING" && i.source !== "CARD_INVOICE" && i.source !== "LOAN");
   // Extras and loans received: money in that is not part of "salary − bills".
   const extras = items.filter((i) => i.kind === "EXTRA_INCOME" || i.kind === "LOAN_RECEIVED");
   const s = data?.summary;
@@ -213,11 +243,10 @@ export function MonthPage() {
 
   // This month's sobra = everyday accounts today + salary still to come − bills still to pay.
   // Reserve, investments and benefit money stay out. Past/future months keep "in − bills".
-  const availableCents = (accounts.data ?? []).filter((a) => a.isActive && a.group === "available").reduce((t, a) => t + a.currentBalanceCents, 0);
-  const carryCents = (data?.carryOver ?? []).filter((i) => i.kind === "EXPENSE" && i.status === "PENDING").reduce((t, i) => t + i.amountCents, 0);
-  const toPayCents = s ? s.expenses.remainingCents + carryCents : 0;
   const byAccount = timing === "current" && hasAccounts;
-  const leftCents = s ? (byAccount ? availableCents + toReceiveCents - toPayCents : s.balanceCents) : 0;
+  const live = s ? monthLeft({ accounts: accounts.data ?? [], summary: s, carryOver: data?.carryOver ?? [] }) : null;
+  const { availableCents = 0, toPayCents = 0 } = live ?? {};
+  const leftCents = s ? (byAccount ? live.leftCents : s.balanceCents) : 0;
   // This month the numbers are already on screen above: no explanation line.
   const leftHint = byAccount ? null : leftCents < 0 ? "este mês sai mais do que entra" : "o que entra cobre o que sai";
 
@@ -441,29 +470,33 @@ export function MonthPage() {
               <span />
             </div>
 
-            <SectionHead title="A pagar" aside={<span className="text-[12px] text-muted tabular-nums">{s.expenses.paidCount} de {s.expenses.count} pagas</span>} />
-            <ul className="divide-y divide-rule stagger">{bills.map((item) => row(item))}</ul>
-            <button
-              type="button"
-              onClick={() => openRule("EXPENSE")}
-              className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] text-muted transition-colors hover:bg-sunk hover:text-ink md:pl-[52px]"
-            >
-              <Plus className="size-3.5" aria-hidden /> nova conta fixa
-            </button>
+            {/* Money out, in three groups: fixed bills, cards and loans, one-off spending */}
+            <SectionHead title="Contas fixas" aside={<GroupTotal items={fixedBills} paid />} />
+            <ul className="divide-y divide-rule stagger">{fixedBills.map((item) => row(item))}</ul>
+            <AddLine onClick={() => openRule("EXPENSE")}>nova conta fixa</AddLine>
 
+            {cardBills.length > 0 && (
+              <>
+                <SectionHead title="Cartões e empréstimos" aside={<GroupTotal items={cardBills} paid />} />
+                <ul className="divide-y divide-rule stagger">{cardBills.map((item) => row(item))}</ul>
+              </>
+            )}
+
+            <SectionHead title="Saídas avulsas" aside={oneOffBills.length > 0 && <GroupTotal items={oneOffBills} />} />
+            {oneOffBills.length > 0 && <ul className="divide-y divide-rule stagger">{oneOffBills.map((item) => row(item))}</ul>}
+            <AddLine onClick={() => setQuick("expense")}>{oneOffBills.length ? "nova saída" : "nenhuma saída avulsa · registrar saída"}</AddLine>
+
+            {/* Money in: salary, then one-off income */}
             {salaries.length > 0 && (
               <>
-                <SectionHead title="A receber" />
+                <SectionHead title="Salário" aside={<GroupTotal items={salaries} tone="paid" />} />
                 <ul className="divide-y divide-rule">{salaries.map((item) => row(item))}</ul>
               </>
             )}
 
-            {extras.length > 0 && (
-              <>
-                <SectionHead title="Outras entradas" aside={<span className="text-[12px] text-muted">extras e empréstimos</span>} />
-                <ul className="divide-y divide-rule">{extras.map((item) => row(item))}</ul>
-              </>
-            )}
+            <SectionHead title="Entradas avulsas" aside={extras.length > 0 && <GroupTotal items={extras} tone="paid" />} />
+            {extras.length > 0 && <ul className="divide-y divide-rule">{extras.map((item) => row(item))}</ul>}
+            <AddLine onClick={() => setQuick("income")}>{extras.length ? "nova entrada" : "nenhuma entrada avulsa · registrar entrada"}</AddLine>
 
             {/* Totals, accounting style. This month: from the accounts; other months: in − bills. */}
             {byAccount ? (
