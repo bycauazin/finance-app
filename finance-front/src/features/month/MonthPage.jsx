@@ -76,10 +76,19 @@ function MonthStat({ label, cents, tone, hint, hintTone }) {
 /** Bills left open in earlier months shown before "ver todas". */
 const CARRY_PREVIEW = 3;
 
-function SectionHead({ title, aside }) {
+/** Newest first: by the line's date, then by when it was registered. */
+function newestFirst(list) {
+  const day = (i) => i.dueDate ?? i.paidAt ?? "";
+  return [...list].sort((a, b) => day(b).localeCompare(day(a)) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+}
+
+function SectionHead({ title, note, aside }) {
   return (
     <div className="flex items-center justify-between gap-3 section-head px-4 py-1.5 md:pl-[52px]">
-      <span className="label text-muted">{title}</span>
+      <span className="flex items-baseline gap-2">
+        <span className="label text-muted">{title}</span>
+        {note && <span className="text-[11.5px] text-faint">{note}</span>}
+      </span>
       {aside}
     </div>
   );
@@ -226,9 +235,10 @@ export function MonthPage() {
   const bills = items.filter((i) => i.kind === "EXPENSE");
   const fixedBills = bills.filter((i) => i.source === "RECURRING");
   const cardBills = bills.filter((i) => i.source === "CARD_INVOICE" || i.source === "LOAN");
-  const oneOffBills = bills.filter((i) => i.source !== "RECURRING" && i.source !== "CARD_INVOICE" && i.source !== "LOAN");
+  // One-off lines newest first, so the last one registered is on top (to pick up from the bank history).
+  const oneOffBills = newestFirst(bills.filter((i) => i.source !== "RECURRING" && i.source !== "CARD_INVOICE" && i.source !== "LOAN"));
   // Extras and loans received: money in that is not part of "salary − bills".
-  const extras = items.filter((i) => i.kind === "EXTRA_INCOME" || i.kind === "LOAN_RECEIVED");
+  const extras = newestFirst(items.filter((i) => i.kind === "EXTRA_INCOME" || i.kind === "LOAN_RECEIVED"));
   const s = data?.summary;
   const hasAccounts = (accounts.data?.length ?? 0) > 0;
   const primary = accounts.data?.find((a) => a.isPrimary);
@@ -460,11 +470,11 @@ export function MonthPage() {
             )}
           >
             {/* Column headers (desktop) */}
-            <div className="hidden grid-cols-[28px_22px_1fr_70px_150px_120px_32px] gap-x-3 px-4 py-2 md:grid">
+            <div className="hidden grid-cols-[28px_22px_1fr_96px_150px_120px_32px] gap-x-3 px-4 py-2 md:grid">
               <span className="label text-right">#</span>
               <span className="label">Ok</span>
               <span className="label">Conta</span>
-              <span className="label">Venc.</span>
+              <span className="label">Data</span>
               <span className="label pr-2 text-right">Valor</span>
               <span className="label">Situação</span>
               <span />
@@ -482,7 +492,7 @@ export function MonthPage() {
               </>
             )}
 
-            <SectionHead title="Saídas avulsas" aside={oneOffBills.length > 0 && <GroupTotal items={oneOffBills} />} />
+            <SectionHead title="Saídas avulsas" note={oneOffBills.length > 1 ? "mais recente primeiro" : undefined} aside={oneOffBills.length > 0 && <GroupTotal items={oneOffBills} />} />
             {oneOffBills.length > 0 && <ul className="divide-y divide-rule stagger">{oneOffBills.map((item) => row(item))}</ul>}
             <AddLine onClick={() => setQuick("expense")}>{oneOffBills.length ? "nova saída" : "nenhuma saída avulsa · registrar saída"}</AddLine>
 
@@ -494,7 +504,7 @@ export function MonthPage() {
               </>
             )}
 
-            <SectionHead title="Entradas avulsas" aside={extras.length > 0 && <GroupTotal items={extras} tone="paid" />} />
+            <SectionHead title="Entradas avulsas" note={extras.length > 1 ? "mais recente primeiro" : undefined} aside={extras.length > 0 && <GroupTotal items={extras} tone="paid" />} />
             {extras.length > 0 && <ul className="divide-y divide-rule">{extras.map((item) => row(item))}</ul>}
             <AddLine onClick={() => setQuick("income")}>{extras.length ? "nova entrada" : "nenhuma entrada avulsa · registrar entrada"}</AddLine>
 

@@ -1,8 +1,10 @@
 import { AlertTriangle, Settings2 } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
 import { today } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
+import { HelpButton, HelpPanel } from "./ReportBlocks";
 
 /**
  * "Agora": the month still running. How much can still be spent is the same
@@ -12,6 +14,7 @@ import { formatBRL } from "@/lib/money";
  * @param {{ live: ReturnType<import("@/lib/month-left").monthLeft>, income: number, budget: { savingsPct: number }, toPayCount: number }} props
  */
 export function NowCard({ live, income, budget, toPayCount }) {
+  const [help, setHelp] = useState(false);
   const t = today();
   const [y, m, d] = t.split("-").map(Number);
   const daysInMonth = new Date(y, m, 0).getDate();
@@ -40,10 +43,18 @@ export function NowCard({ live, income, budget, toPayCount }) {
           </div>
         ) : (
           <>
-            <p className="mt-2 text-[15px] font-[600]">Ainda pode gastar este mês</p>
+            <p className="mt-2 -mb-1 flex items-center gap-0.5 text-[15px] font-[600]">
+              Ainda pode gastar este mês
+              <HelpButton open={help} onClick={() => setHelp((v) => !v)} about="Ainda pode gastar" />
+            </p>
+            {help && (
+              <HelpPanel className="my-2">
+                O que está nas contas hoje, mais o salário que ainda vai cair, menos as contas que faltam pagar. É a mesma sobra do Início.
+              </HelpPanel>
+            )}
             <p className="display text-[38px] text-paid md:text-[44px]">{formatBRL(leftCents)}</p>
             <p className="text-[13.5px] text-muted">
-              ≈ <span className="num font-[600] text-ink">{formatBRL(Math.floor(leftCents / daysLeft))}</span> por dia até o fim do mês · é a mesma sobra do Início
+              ≈ <span className="num font-[600] text-ink">{formatBRL(Math.floor(leftCents / daysLeft))}</span> por dia até o fim do mês
             </p>
           </>
         )}

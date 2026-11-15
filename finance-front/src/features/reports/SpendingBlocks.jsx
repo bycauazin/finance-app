@@ -39,7 +39,7 @@ export function UncategorizedNotice({ lines, month, isCurrent }) {
 export function RepeatedSpending({ rows }) {
   const [open, setOpen] = useState(null);
   return (
-    <Section title="O que mais se repete" hint="Compras no Pix, débito ou dinheiro feitas mais de uma vez no mês. Toque para ver cada uma.">
+    <Section title="O que mais se repete" help="Compras no Pix, débito ou dinheiro feitas mais de uma vez no mês, por categoria. Toque numa linha para ver cada compra.">
       {rows.length ? (
         <LimitedList items={rows}>
           {(r) => {
@@ -126,7 +126,7 @@ export function CardInvoices({ cards, lines }) {
   return (
     <Section
       title="Faturas dos cartões"
-      hint="Do que cada fatura é feita. Toque no cartão para ver as compras."
+      help="Do que cada fatura é feita: parcelas de compras, assinaturas e avulsos. “Avulsos” são gastos de uma vez só no cartão que não foram lançados como compra no app; lançando a compra, ela sai daqui e vai para a categoria certa. Toque no cartão para ver as compras."
       action={<span className="num text-[18px] font-[700]">{formatBRL(total)}</span>}
     >
       {/* All invoices together (with a single card the tile below already says it) */}
@@ -183,11 +183,6 @@ export function CardInvoices({ cards, lines }) {
           );
         })}
       </ul>
-      {cards.some((c) => c.lumpCents > 0) && (
-        <p className="border-t border-rule px-4 py-2.5 text-[12.5px] text-muted md:px-5">
-          “Avulsos” são os gastos de uma vez só que você jogou no cartão sem lançar a compra no app. Lançando a compra (com a categoria), ela sai daqui e entra na categoria certa.
-        </p>
-      )}
     </Section>
   );
 }

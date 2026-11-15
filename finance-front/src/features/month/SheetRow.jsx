@@ -24,6 +24,19 @@ function pendingStatus(item, timing) {
 
 const TONE = { faint: "text-faint", late: "text-late", warn: "text-warn" };
 
+/**
+ * The line's date in words, so each group reads right: bills "vence", salary
+ * "cai", one-off spending "gasto" (the day of the purchase), one-off income "entrou".
+ */
+function dateLabel(item) {
+  if (!item.dueDate) return null;
+  const day = Number(item.dueDate.slice(8));
+  if (item.kind === "SALARY") return `cai dia ${day}`;
+  if (item.kind !== "EXPENSE") return `entrou dia ${day}`;
+  if (["RECURRING", "CARD_INVOICE", "LOAN"].includes(item.source)) return `vence dia ${day}`;
+  return `gasto dia ${day}`;
+}
+
 /** Where a line comes from, in words (short for phones, long for desktop). */
 function describeOrigin(item) {
   if (item.source === "CARD_INVOICE") {
@@ -138,7 +151,8 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
   const card = item.source === "CARD_INVOICE";
   const loan = item.source === "LOAN";
   const origin = describeOrigin(item);
-  const sub = [monthTag, item.dueDate && `dia ${Number(item.dueDate.slice(8))}`, origin.short].filter(Boolean).join(" · ");
+  const when = dateLabel(item);
+  const sub = [monthTag, when, origin.short].filter(Boolean).join(" · ");
 
   return (
     <li className="group/row">
@@ -146,7 +160,7 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
         className={cn(
           "relative grid items-center gap-x-3 px-3 py-2.5 sm:px-4",
           "before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:origin-center before:scale-y-0 before:rounded-r-full before:bg-accent before:transition-transform before:duration-300 group-hover/row:before:scale-y-100",
-          "grid-cols-[22px_1fr_auto_28px] md:grid-cols-[28px_22px_1fr_70px_150px_120px_32px]",
+          "grid-cols-[22px_1fr_auto_28px] md:grid-cols-[28px_22px_1fr_96px_150px_120px_32px]",
           "bg-[linear-gradient(var(--highlight-soft),var(--highlight-soft))] bg-[length:0%_100%] bg-no-repeat transition-[background-size] duration-500 ease-out-soft",
           !skipped && "hover:bg-[length:100%_100%]",
           (editing || choosing) && "bg-[length:100%_100%]",
@@ -191,8 +205,8 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
           </div>
         </div>
 
-        {/* due day (desktop) */}
-        <span className="hidden text-[13px] text-muted tabular-nums md:block">{item.dueDate ? `dia ${item.dueDate.slice(8)}` : "—"}</span>
+        {/* date (desktop): vence / cai / gasto / entrou */}
+        <span className="hidden text-[13px] text-muted tabular-nums md:block">{when ?? "—"}</span>
 
         {/* amount — click to edit */}
         <div className="flex flex-col items-end gap-0.5 md:items-end">

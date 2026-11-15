@@ -92,7 +92,6 @@ export function ReportsPage() {
     const invoices = cardInvoices(items);
     return (
       <>
-        <OutMetrics summary={summary} />
         <UncategorizedNotice lines={lines} month={month} isCurrent={isCurrent} />
         <WhereItGoes rows={rowsByCategory} change={change} total={lines.reduce((t, l) => t + l.amountCents, 0)} />
         {invoices.length > 0 && <CardInvoices cards={invoices} lines={lines} />}
@@ -108,6 +107,8 @@ export function ReportsPage() {
             paidFrom > 0 && { key: "accounts", h: 95 + paidFrom * 48, node: <ByAccount items={items} accounts={accounts.data ?? []} /> },
           ]}
         />
+        {/* The month's bills by group: useful, but a summary — it goes last. */}
+        <OutMetrics summary={summary} />
       </>
     );
   };
@@ -272,10 +273,15 @@ function OutMetrics({ summary }) {
     <Metrics
       label="Contas do mês por grupo"
       items={[
-        { label: "Contas do mês", value: formatBRL(e.plannedCents), hint: `${e.paidCount} de ${e.count} pagas` },
-        { label: "Contas fixas", value: formatBRL(src.recurring), hint: share(src.recurring) },
-        { label: "Cartões e empréstimos", value: formatBRL(src.cards + src.loans), hint: share(src.cards + src.loans) },
-        { label: "Saídas avulsas", value: formatBRL(src.oneOff), hint: share(src.oneOff) },
+        { label: "Contas do mês", value: formatBRL(e.plannedCents), hint: `${e.paidCount} de ${e.count} pagas`, help: "Tudo o que sai no mês: contas fixas, faturas dos cartões, empréstimos e saídas avulsas." },
+        { label: "Contas fixas", value: formatBRL(src.recurring), hint: share(src.recurring), help: "Contas que se repetem todo mês, como aluguel, internet e faculdade." },
+        {
+          label: "Cartões e empréstimos",
+          value: formatBRL(src.cards + src.loans),
+          hint: share(src.cards + src.loans),
+          help: "O valor das faturas dos cartões que vencem neste mês, mais as parcelas de empréstimos do mês.",
+        },
+        { label: "Saídas avulsas", value: formatBRL(src.oneOff), hint: share(src.oneOff), help: "Gastos de uma vez só pagos no Pix, débito ou dinheiro. O que foi no cartão entra na fatura." },
       ]}
     />
   );

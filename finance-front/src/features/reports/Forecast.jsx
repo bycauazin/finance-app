@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
 import { monthLabel, monthShort } from "@/lib/months";
 import { SERIES, SERIES_VARS } from "./insights";
+import { HelpButton, HelpPanel } from "./ReportBlocks";
 
 /**
  * "Previsão dos próximos meses": one line per month — what comes in, what
@@ -16,6 +17,7 @@ import { SERIES, SERIES_VARS } from "./insights";
  */
 export function ForecastList({ rows, now }) {
   const [open, setOpen] = useState(null);
+  const [help, setHelp] = useState(false);
   const incomeOf = (s) => s.incomeCents ?? s.salary.plannedCents;
   const scale = Math.max(...rows.map((r) => Math.max(r.summary.expenses.plannedCents, incomeOf(r.summary))), 1);
   const share = (cents) => `${Math.min(100, (cents / scale) * 100)}%`;
@@ -25,10 +27,16 @@ export function ForecastList({ rows, now }) {
   return (
     <section className={cn("sheet overflow-hidden", SERIES_VARS)}>
       <div className="px-4 pt-4 md:px-5 md:pt-5">
-        <h2 className="text-[16px] font-[650] tracking-[-0.01em]">Previsão dos próximos meses</h2>
-        <p className="mt-1 text-[13px] text-muted">
-          O que já está marcado para cada mês: salário e contas fixas, faturas e empréstimos. Gastos do dia a dia que ainda vão acontecer não entram. Toque no mês para ver o detalhe.
-        </p>
+        <h2 className="flex items-center gap-1 text-[16px] font-[650] tracking-[-0.01em]">
+          Previsão dos próximos meses
+          <HelpButton open={help} onClick={() => setHelp((v) => !v)} about="Previsão dos próximos meses" />
+        </h2>
+        {help && (
+          <HelpPanel className="mt-2">
+            O que já está marcado para cada mês: salário, contas fixas, faturas e empréstimos. Gastos do dia a dia que ainda vão acontecer não entram. Toque no mês para ver de onde
+            vêm as contas.
+          </HelpPanel>
+        )}
         <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-muted" aria-label="Legenda">
           <li className="flex items-center gap-1.5">
             <span className="h-2.5 w-4 rounded-[3px] bg-ink/25" aria-hidden />

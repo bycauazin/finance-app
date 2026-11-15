@@ -53,6 +53,8 @@ class MonthService {
       categoryId: item.categoryId ?? null,
       isOverridden: item.isOverridden,
       notes: item.notes,
+      // When the line was registered: breaks ties between one-off lines of the same day.
+      createdAt: item.createdAt ? item.createdAt.toISOString() : null,
     };
   }
 

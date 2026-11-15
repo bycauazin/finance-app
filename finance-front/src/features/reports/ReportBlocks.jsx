@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, ChevronDown, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronDown, CircleHelp, Minus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ItemChip } from "@/components/ui/ItemIcon";
@@ -14,17 +14,44 @@ const pct = (v) => `${Math.round(v * 100)}%`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 
-export function Section({ title, hint, action, children, className }) {
+export function Section({ title, hint, help, action, children, className }) {
+  const [showHelp, setShowHelp] = useState(false);
   return (
     <section className={cn("sheet overflow-hidden", className)}>
       <div className="flex items-center justify-between gap-3 px-4 pt-4 md:px-5 md:pt-5">
-        <h2 className="text-[16px] font-[650] tracking-[-0.01em]">{title}</h2>
+        <h2 className="flex items-center gap-1 text-[16px] font-[650] tracking-[-0.01em]">
+          {title}
+          {help && <HelpButton open={showHelp} onClick={() => setShowHelp((v) => !v)} about={title} />}
+        </h2>
         {action}
       </div>
+      {help && showHelp && <HelpPanel className="mx-4 mt-2 md:mx-5">{help}</HelpPanel>}
       {hint && <p className="mt-1 px-4 text-[13px] leading-snug text-muted md:px-5">{hint}</p>}
       <div className="mt-3.5">{children}</div>
     </section>
   );
+}
+
+/**
+ * "?" beside a title. The explanation stays closed so the screen stays short
+ * (mobile first); one tap opens it, another closes it.
+ */
+export function HelpButton({ open, onClick, about }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      aria-label={open ? `Fechar explicação de ${about}` : `O que é ${about}?`}
+      className={cn("grid size-7 shrink-0 place-items-center rounded-full transition-colors hover:bg-sunk", open ? "text-accent" : "text-faint hover:text-accent")}
+    >
+      <CircleHelp className="size-[17px]" aria-hidden />
+    </button>
+  );
+}
+
+export function HelpPanel({ children, className }) {
+  return <p className={cn("rounded-[8px] bg-sunk px-3 py-2 text-[13px] leading-snug font-[450] tracking-normal text-ink-2 animate-[fade-up_160ms_ease-out]", className)}>{children}</p>;
 }
 
 /**
@@ -64,17 +91,28 @@ export function LimitedList({ items, limit = LIST_LIMIT, grid = false, plain = f
   );
 }
 
+function MetricTile({ m }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="bg-paper px-4 py-3 md:px-5">
+      <dt className="-my-1 flex items-center gap-0.5 text-[13px] text-muted">
+        {m.label}
+        {m.help && <HelpButton open={open} onClick={() => setOpen((v) => !v)} about={m.label} />}
+      </dt>
+      <dd className={cn("num mt-1 text-[20px] font-[650] leading-tight md:text-[22px]", TONE[m.tone])}>{m.value}</dd>
+      {m.hint && <dd className={cn("text-[13px]", m.hintTone ? TONE[m.hintTone] : "text-muted")}>{m.hint}</dd>}
+      {m.help && open && <HelpPanel className="mt-2 text-[12.5px]">{m.help}</HelpPanel>}
+    </div>
+  );
+}
+
 /** A row of numbers: 2 per line on the phone, 4 on larger screens. */
 export function Metrics({ items, label }) {
   return (
     <section className="sheet overflow-hidden" aria-label={label}>
       <dl className="grid grid-cols-2 gap-px bg-rule sm:grid-cols-4">
         {items.map((m) => (
-          <div key={m.label} className="bg-paper px-4 py-3 md:px-5">
-            <dt className="text-[13px] text-muted">{m.label}</dt>
-            <dd className={cn("num mt-1 text-[20px] font-[650] leading-tight md:text-[22px]", TONE[m.tone])}>{m.value}</dd>
-            {m.hint && <dd className={cn("text-[13px]", m.hintTone ? TONE[m.hintTone] : "text-muted")}>{m.hint}</dd>}
-          </div>
+          <MetricTile key={m.label} m={m} />
         ))}
       </dl>
     </section>
@@ -124,7 +162,11 @@ export function WhereItGoes({ rows, change, total }) {
   const [open, setOpen] = useState(null);
   const max = Math.max(...rows.map((r) => r.cents), 1);
   return (
-    <Section title="Para onde foi o dinheiro" hint={`${formatBRL(total)} no mês, por categoria. Toque numa categoria para ver o que tem dentro.`}>
+    <Section
+      title="Para onde foi o dinheiro"
+      hint={`${formatBRL(total)} no mês`}
+      help="Tudo o que saiu no mês, separado por categoria. Toque numa categoria para ver as compras e contas que estão dentro dela."
+    >
       {rows.length ? (
         <ul className="-mb-px border-t border-rule md:grid md:grid-cols-2 md:items-start">
           {rows.map((r) => {
@@ -162,8 +204,7 @@ export function WhereItGoes({ rows, change, total }) {
                   <div className="border-t border-dashed border-rule bg-sunk/50 px-4 pt-2 pb-1 animate-[fade-up_160ms_ease-out] md:px-5">
                     {r.key === CARD_LUMP.key && (
                       <p className="pb-1 text-[12.5px] leading-snug text-muted">
-                        Gastos de uma vez só que foram para o cartão sem a compra lançada no app (o valor da fatura menos as parcelas e assinaturas cadastradas). Lançando a
-                        compra no cartão, ela vai para a sua categoria.
+                        Gastos de uma vez só no cartão que não foram lançados como compra no app. Lançando a compra, ela vai para a categoria certa.
                       </p>
                     )}
                     {r.children.length > 0 && (
@@ -238,7 +279,8 @@ export function TopSpending({ items, categories = [], n = 5 }) {
   return (
     <Section
       title="Maiores gastos, um a um"
-      hint={`Cada compra, parcela ou conta sozinha (faturas abertas em compras). Os ${top.length} maiores são ${pct(top.reduce((t, l) => t + l.amountCents, 0) / (total || 1))} do mês.`}
+      hint={`Os ${top.length} maiores são ${pct(top.reduce((t, l) => t + l.amountCents, 0) / (total || 1))} do mês`}
+      help="Cada compra, parcela ou conta aparece sozinha. A fatura do cartão é aberta nas compras que tem dentro."
     >
       <ul className="divide-y divide-rule border-t border-rule">
         {top.map((l, i) => (
@@ -323,7 +365,7 @@ export function DailySpending({ items, month, isCurrent }) {
   const labelPos = (day) => (day <= 3 ? "left-0" : day >= days.length - 2 ? "right-0" : "left-1/2 -translate-x-1/2");
 
   return (
-    <Section title="Dia a dia" hint="Quanto você gastou em cada dia no Pix, débito ou dinheiro. Compras no cartão e contas fixas não entram aqui.">
+    <Section title="Dia a dia" help="Quanto você gastou em cada dia no Pix, débito ou dinheiro. Compras no cartão e contas fixas não entram aqui.">
       <dl className="grid grid-cols-3 gap-px border-y border-rule bg-rule text-[12.5px]">
         <div className="bg-paper px-4 py-2.5 md:px-5">
           <dt className="text-muted">{isCurrent ? "Até hoje" : "No mês"}</dt>
@@ -398,7 +440,7 @@ export function DailySpending({ items, month, isCurrent }) {
 
       {top > scale && (
         <p className="border-t border-rule px-4 py-2.5 text-[13px] text-muted md:px-5">
-          A barra do dia {busiest + 1} foi cortada para caber; inteira, ela deixaria os outros dias achatados.
+          Barra do dia {busiest + 1} cortada para caber.
         </p>
       )}
     </Section>
@@ -498,13 +540,17 @@ const COMMITMENT_SORTS = [
 /** Card installments and loans still running, in the order chosen; a few at a time. */
 export function Commitments({ cards, loans, from }) {
   const [mode, setMode] = useState("big");
+  const [help, setHelp] = useState(false);
   const rows = sortCommitments(commitmentsEnding(cards, loans, from), mode);
   if (!rows.length) return null;
   const monthly = rows.reduce((t, r) => t + r.monthlyCents, 0);
   return (
     <section className="sheet overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-4 md:px-5 md:pt-5">
-        <h2 className="text-[16px] font-[650] tracking-[-0.01em]">Parcelas que ainda correm</h2>
+        <h2 className="flex items-center gap-1 text-[16px] font-[650] tracking-[-0.01em]">
+          Parcelas que ainda correm
+          <HelpButton open={help} onClick={() => setHelp((v) => !v)} about="Parcelas que ainda correm" />
+        </h2>
         <div role="tablist" aria-label="Ordenar por" className="flex rounded-[9px] bg-sunk p-0.5 text-[12.5px]">
           {COMMITMENT_SORTS.map(([key, label]) => (
             <button
@@ -520,9 +566,13 @@ export function Commitments({ cards, loans, from }) {
           ))}
         </div>
       </div>
+      {help && (
+        <HelpPanel className="mx-4 mt-2 md:mx-5">
+          Compras parceladas no cartão e empréstimos que ainda têm parcelas para pagar. O valor à direita é o que falta pagar até acabar.
+        </HelpPanel>
+      )}
       <p className="mt-1 px-4 text-[13px] leading-snug text-muted md:px-5">
-        {plural(rows.length, "compromisso", "compromissos")} · {formatBRL(monthly)} por mês hoje · {formatBRL(rows.reduce((t, r) => t + r.leftCents, 0))} no total. O valor à
-        direita é o que falta pagar.
+        {plural(rows.length, "compromisso", "compromissos")} · {formatBRL(monthly)} por mês hoje
       </p>
       <div className="mt-3.5">
         <LimitedList key={mode} items={rows} limit={6} grid>
