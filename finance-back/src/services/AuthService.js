@@ -17,6 +17,7 @@ import {
   SIGNUP_WINDOW_MINUTES,
 } from "../shared/constants.js";
 import { todayIn, yearMonthOf } from "../utils/dateUtils.js";
+import { keepAlive } from "../utils/keepAlive.js";
 import AuditService from "./AuditService.js";
 import logger from "./logger.js";
 import MailService from "./mail/MailService.js";
@@ -263,9 +264,10 @@ class AuthService {
    * is only logged; the person can ask again ("reenviar", "esqueci a senha").
    */
   sendInBackground(to, message) {
-    MailService.send({ to, ...message }).catch((error) => {
+    const sending = MailService.send({ to, ...message }).catch((error) => {
       logger.error("E-mail not sent", { subject: message.subject, error });
     });
+    keepAlive(sending);
   }
 }
 

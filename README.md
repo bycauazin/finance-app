@@ -60,6 +60,38 @@ npm run dev                 # http://localhost:5173
 
 Abra http://localhost:5173 e entre com o usuário criado.
 
+## Publicar (Vercel + Neon)
+
+Site e API ficam num só projeto da Vercel, no mesmo endereço:
+
+- `finance-front` é compilado e servido como site;
+- `api/index.js` roda o mesmo Express do `finance-back` como função (`/api/*`);
+- o banco é um PostgreSQL no [Neon](https://neon.tech).
+
+A configuração está em `vercel.json`. Em produção, as variáveis ficam no painel da Vercel
+(**Settings → Environment Variables**), nunca em arquivo:
+
+| Variável | Valor |
+|---|---|
+| `DATABASE_URL` | endereço **pooled** do Neon (o host tem `-pooler`) |
+| `AUTH_SECRET` | um segredo **novo**, diferente do de desenvolvimento |
+| `APP_ORIGIN` | o endereço do site, ex.: `https://finance-bycauazin.vercel.app` |
+| `MAIL_PROVIDER`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` | iguais aos do `.env` |
+| `SIGNUP_ENABLED` | `"false"` para fechar o cadastro público |
+
+`NODE_ENV` e `TRUST_PROXY` são definidos pelo próprio `api/index.js`.
+
+As tabelas são criadas (e atualizadas a cada migração nova) do seu computador, apontando
+para o Neon com o endereço **direto** (sem `-pooler`):
+
+```powershell
+cd finance-back
+$env:DATABASE_URL="postgresql://...neon.tech/neondb?sslmode=require"; npm run db:deploy
+Remove-Item Env:DATABASE_URL
+```
+
+Função e banco na mesma região (`gru1` = São Paulo, em `vercel.json`) deixam cada resposta rápida.
+
 ## Testes
 
 ```bash

@@ -1,0 +1,9 @@
+{
+  "name": "finance-app",
+  "private": true,
+  "description": "Deploy wrapper for Vercel: finance-front is the site, api/index.js runs finance-back. Each app keeps its own package.json.",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  }
+}
