@@ -14,6 +14,15 @@ export const SESSION_MAX_LIFETIME_DAYS = 90;
 /** "Last access" of a session is updated at most this often (one write per hour). */
 export const SESSION_TOUCH_MINUTES = 60;
 
+/**
+ * The demonstration account (fictional data, reset each time an admin opens
+ * it). `.invalid` is a reserved domain: no e-mail can ever reach it, and the
+ * account has a random password nobody knows, so it is only reachable from
+ * an admin's menu.
+ */
+export const DEMO_EMAIL = "demo@finance.invalid";
+export const DEMO_NAME = "Júlia Andrade";
+
 /** Requests per client IP per minute across the whole API. */
 export const API_RATE_LIMIT_PER_MINUTE = 120;
 

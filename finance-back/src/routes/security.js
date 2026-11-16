@@ -1,7 +1,7 @@
 import { Router } from "express";
 import SecurityController from "../controllers/SecurityController.js";
 import forms from "../forms/index.js";
-import { requireAuth } from "../middlewares/auth.js";
+import { blockDemo, requireAdmin, requireAuth } from "../middlewares/auth.js";
 
 const router = Router();
 const { routes } = SecurityController;
@@ -11,12 +11,15 @@ router.delete(routes.sessions, requireAuth, SecurityController.revokeOtherSessio
 router.delete(routes.session, requireAuth, forms.security.SessionById.validate, SecurityController.revokeSession());
 
 router.get(routes.twoFactor, requireAuth, SecurityController.twoFactorStatus());
-router.post(routes.twoFactorSetup, requireAuth, forms.security.CurrentPassword.validate, SecurityController.startTwoFactor());
-router.post(routes.twoFactorEnable, requireAuth, forms.security.Code.validate, SecurityController.enableTwoFactor());
-router.post(routes.twoFactorDisable, requireAuth, forms.security.PasswordAndCode.validate, SecurityController.disableTwoFactor());
-router.post(routes.recoveryCodes, requireAuth, forms.security.PasswordAndCode.validate, SecurityController.regenerateRecoveryCodes());
+router.post(routes.twoFactorSetup, requireAuth, blockDemo, forms.security.CurrentPassword.validate, SecurityController.startTwoFactor());
+router.post(routes.twoFactorEnable, requireAuth, blockDemo, forms.security.Code.validate, SecurityController.enableTwoFactor());
+router.post(routes.twoFactorDisable, requireAuth, blockDemo, forms.security.PasswordAndCode.validate, SecurityController.disableTwoFactor());
+router.post(routes.recoveryCodes, requireAuth, blockDemo, forms.security.PasswordAndCode.validate, SecurityController.regenerateRecoveryCodes());
 
 router.get(routes.exportData, requireAuth, SecurityController.exportData());
-router.delete(routes.account, requireAuth, forms.security.DeleteAccount.validate, SecurityController.deleteAccount());
+
+// Admin only: opens the demonstration account (rebuilt with fictional data) on this device.
+router.post(routes.demo, requireAuth, requireAdmin, SecurityController.openDemo());
+router.delete(routes.account, requireAuth, blockDemo, forms.security.DeleteAccount.validate, SecurityController.deleteAccount());
 
 export default router;

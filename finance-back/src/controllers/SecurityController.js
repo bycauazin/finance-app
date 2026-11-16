@@ -15,6 +15,7 @@ class SecurityController extends BaseController {
       recoveryCodes: "/me/two-factor/recovery-codes",
       exportData: "/me/export",
       account: "/me",
+      demo: "/me/demo",
     };
   }
 
@@ -71,6 +72,15 @@ class SecurityController extends BaseController {
   exportData() {
     return async (req, res) => {
       this.ok(res, await AccountSecurityService.exportData(this.userId(req)));
+    };
+  }
+
+  /** The admin's session on this device ends; the demo account's starts (returning needs the password). */
+  openDemo() {
+    return async (req, res) => {
+      const { token, expiresAt, user } = await AccountSecurityService.openDemo(req.auth.sessionId, { ipAddress: req.ip ?? null, userAgent: req.get("user-agent") ?? null });
+      res.cookie(SESSION_COOKIE, token, { ...sessionCookieOptions, expires: expiresAt });
+      this.ok(res, { user });
     };
   }
 

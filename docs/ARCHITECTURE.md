@@ -128,6 +128,7 @@ Resposta da API: `{ meta: { success: true, ...meta }, data }` em sucesso e `{ me
 - Logs de erro não incluem corpo de requisição (senhas, valores).
 - Cadastro público com confirmação por e-mail (desligável com `SIGNUP_ENABLED=false`). As respostas de cadastro e "esqueci a senha" são iguais exista o e-mail ou não, e os e-mails saem em segundo plano para o tempo de resposta não revelar nada.
 - Troca de senha encerra todas as outras sessões; redefinição por e-mail encerra todas.
+- **Conta de demonstração**: só administradores veem "Conta de demonstração" no menu do perfil. Ela recria do zero, pelos mesmos serviços do app, uma pessoa fictícia (`demo@finance.invalid`) com alguns meses de histórico e troca a sessão do aparelho para ela. A sessão do admin naquele aparelho termina, e voltar pede a senha (e o código, se houver 2FA). A conta não entra por senha, não recebe e-mail e não troca senha, e-mail ou 2FA nem se exclui.
 - **LGPD**: "Baixar meus dados" exporta tudo o que é do usuário em JSON (sem segredos). "Excluir conta" apaga o usuário e, em cascata, todas as tabelas dele.
 
 ## Modelo contábil (vale para todas as fases)

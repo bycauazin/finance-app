@@ -474,3 +474,54 @@ input::-ms-reveal,
 input::-ms-clear {
   display: none;
 }
+
+/* Landing: blocks rise in as they scroll into view (see useReveal). */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 600ms var(--ease-out-soft),
+    transform 600ms var(--ease-out-soft);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Landing: chart bars grow once their block is visible. */
+[data-reveal] .grow-x,
+[data-reveal] .grow-y {
+  transition: transform 900ms var(--ease-out-soft);
+  transition-delay: var(--grow-delay, 200ms);
+}
+[data-reveal] .grow-x {
+  transform: scaleX(0);
+  transform-origin: left;
+}
+[data-reveal] .grow-y {
+  transform: scaleY(0);
+  transform-origin: bottom;
+}
+[data-reveal].is-visible .grow-x,
+[data-reveal].is-visible .grow-y {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] .grow-x,
+  [data-reveal] .grow-y {
+    transform: none;
+  }
+}
+
+/* Landing: the phone in the hero floats gently. */
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}

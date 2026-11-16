@@ -1,8 +1,12 @@
-import { CircleHelp, LogOut, Settings } from "lucide-react";
+import { CircleHelp, LogOut, Presentation, Settings } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
+import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
 import { Menu } from "@/components/ui/Menu";
+import { useToast } from "@/components/ui/Toast";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { usePrivacy } from "@/lib/privacy";
 import { useTheme } from "@/lib/theme";
@@ -11,16 +15,112 @@ import { NAV_ITEMS } from "./navigation";
 import { PrivacyToggle } from "./PrivacyToggle";
 import { ThemeToggle } from "./ThemeToggle";
 
+/** E-mail of the admin who opened the demo on this device, to fill the login when going back. */
+const DEMO_RETURN_KEY = "finance-demo-return";
+
+function rememberReturn(email) {
+  try {
+    sessionStorage.setItem(DEMO_RETURN_KEY, email);
+  } catch {
+    /* private mode: the login just starts empty */
+  }
+}
+
+function returnEmail() {
+  try {
+    return sessionStorage.getItem(DEMO_RETURN_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** Leaving the demo: sign out of it and sign back in with the password. */
+function useLeaveDemo() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  return async () => {
+    await logout();
+    navigate("/login", { replace: true, state: { email: returnEmail(), notice: "Você saiu da conta de demonstração. Entre com sua senha para voltar à sua conta." } });
+  };
+}
+
+/** Admin only: rebuilds the fictional account and switches this device to it. */
+function OpenDemoDialog({ onClose }) {
+  const { user, setUser } = useAuth();
+  const toast = useToast();
+  const [loading, setLoading] = useState(false);
+
+  async function open() {
+    setLoading(true);
+    try {
+      rememberReturn(user.email);
+      const res = await api("/me/demo", { method: "POST" });
+      setUser(res.data.user);
+      // Full reload: nothing from the real account stays in memory.
+      window.location.assign("/mes");
+    } catch (error) {
+      toast.error(error.message);
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={loading ? () => {} : onClose}
+      title="Abrir a conta de demonstração"
+      size="sm"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={loading}>
+            Cancelar
+          </Button>
+          <Button onClick={open} loading={loading}>
+            <Presentation className="size-4" aria-hidden /> Abrir demonstração
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3 text-sm text-ink-2">
+        <p>Uma conta com dados fictícios e alguns meses de histórico, para mostrar o Finance sem expor os seus números. Ela é recriada do zero a cada vez.</p>
+        <p className="rounded-[8px] bg-warn-soft px-3 py-2 text-warn">
+          Você sai da sua conta neste aparelho. Para voltar, toque em “Voltar para minha conta” e entre com a sua senha. Assim, quem estiver com o celular não chega aos seus dados.
+        </p>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Shown on every screen of the demo account. */
+function DemoBanner() {
+  const leave = useLeaveDemo();
+  return (
+    <div className="border-b border-warn/30 bg-warn-soft text-warn">
+      <div className="mx-auto flex max-w-[1080px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 text-[13px] sm:px-6">
+        <span className="flex items-center gap-2 font-[560]">
+          <Presentation className="size-4 shrink-0" aria-hidden /> Conta de demonstração · dados fictícios
+        </span>
+        <button type="button" onClick={leave} className="font-[620] underline underline-offset-2 hover:no-underline">
+          Voltar para minha conta
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function UserMenu() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const leaveDemo = useLeaveDemo();
+  const [demoDialog, setDemoDialog] = useState(false);
   const initials = user?.name?.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
-  return (
-    <Menu
-      items={[
-        { label: "Como usar", icon: CircleHelp, onSelect: () => navigate("/ajuda") },
-        { label: "Configurações", icon: Settings, onSelect: () => navigate("/configuracoes") },
-        {
+  const items = [
+    { label: "Como usar", icon: CircleHelp, onSelect: () => navigate("/ajuda") },
+    { label: "Configurações", icon: Settings, onSelect: () => navigate("/configuracoes") },
+    ...(user?.role === "ADMIN" && !user?.demo ? [{ label: "Conta de demonstração", icon: Presentation, onSelect: () => setDemoDialog(true) }] : []),
+    user?.demo
+      ? { label: "Voltar para minha conta", icon: LogOut, danger: true, onSelect: leaveDemo }
+      : {
           label: "Sair",
           icon: LogOut,
           danger: true,
@@ -29,14 +129,26 @@ function UserMenu() {
             navigate("/login", { replace: true });
           },
         },
-      ]}
+  ];
+  return (
+    <>
+      {demoDialog && <OpenDemoDialog onClose={() => setDemoDialog(false)} />}
+      <UserMenuButton items={items} initials={initials} name={user?.name} />
+    </>
+  );
+}
+
+function UserMenuButton({ items, initials, name }) {
+  return (
+    <Menu
+      items={items}
       trigger={(props) => (
         <button
           type="button"
           onClick={props.toggle}
           aria-expanded={props["aria-expanded"]}
           aria-haspopup="menu"
-          aria-label={`Conta de ${user?.name}`}
+          aria-label={`Conta de ${name}`}
           className="group flex items-center gap-1.5 rounded-full py-0.5 pr-0.5 pl-0.5 active:scale-95"
         >
           <span className="grid size-9 place-items-center rounded-full bg-accent text-[13px] font-[650] text-accent-ink transition-transform group-hover:scale-105">{initials}</span>
@@ -117,8 +229,10 @@ export function AppLayout() {
   const { pathname } = useLocation();
   // Month tabs (/mes/2026-12) slide on their own; only a new section replays the cascade.
   const section = pathname.split("/").slice(0, pathname.startsWith("/configuracoes") ? 3 : 2).join("/");
+  const { user } = useAuth();
   return (
     <div className="min-h-dvh">
+      {user?.demo && <DemoBanner />}
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-paper">
         Pular para o conteúdo
       </a>

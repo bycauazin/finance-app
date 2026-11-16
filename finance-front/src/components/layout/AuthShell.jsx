@@ -48,7 +48,7 @@ export function AuthShell({ eyebrow, title, children }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.15fr_1fr]">
       <section className="relative hidden flex-col justify-between overflow-hidden border-r border-rule p-12 lg:flex">
-        <Link to="/login" aria-label="Finance — entrar">
+        <Link to="/" aria-label="Finance — início">
           <Brand />
         </Link>
         <div className="flex flex-col gap-10">
@@ -62,7 +62,7 @@ export function AuthShell({ eyebrow, title, children }) {
 
       <section className="flex flex-col px-5 py-6 sm:px-10">
         <div className="flex items-center justify-between">
-          <Link to="/login" aria-label="Finance — entrar" className="lg:invisible">
+          <Link to="/" aria-label="Finance — início" className="lg:invisible">
             <Brand />
           </Link>
           <ThemeToggle />

@@ -10,6 +10,8 @@ import { NotFoundPage } from "@/pages/NotFoundPage";
 const page = (loader, exportName) => async () => ({ Component: (await loader())[exportName] });
 
 const router = createBrowserRouter([
+  // Public presentation: always shown at "/", signed in or not (no personal data on it).
+  { path: "/", lazy: page(() => import("@/pages/LandingPage"), "LandingPage") },
   // Signed-out screens.
   { path: "/login", lazy: page(() => import("@/pages/LoginPage"), "LoginPage") },
   { path: "/criar-conta", lazy: page(() => import("@/pages/SignupPage"), "SignupPage") },
@@ -25,7 +27,6 @@ const router = createBrowserRouter([
         element: <AppLayout />,
         HydrateFallback: () => <Spinner className="p-10" />,
         children: [
-          { index: true, element: <Navigate to="/mes" replace /> },
           { path: "mes", lazy: page(() => import("@/features/month/MonthPage"), "MonthPage") },
           { path: "mes/:month", lazy: page(() => import("@/features/month/MonthPage"), "MonthPage") },
           { path: "dinheiro", lazy: page(() => import("@/features/accounts/AccountsPage"), "AccountsPage") },

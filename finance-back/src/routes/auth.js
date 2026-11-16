@@ -1,7 +1,7 @@
 import { Router } from "express";
 import AuthController from "../controllers/AuthController.js";
 import forms from "../forms/index.js";
-import { requireAuth } from "../middlewares/auth.js";
+import { blockDemo, requireAuth } from "../middlewares/auth.js";
 
 const router = Router();
 const { routes } = AuthController;
@@ -21,7 +21,7 @@ router.post(routes.confirmEmailChange, forms.auth.TokenOnly.validate, AuthContro
 // Signed in.
 router.get(routes.me, requireAuth, AuthController.me());
 router.patch(routes.profile, requireAuth, forms.auth.UpdateProfile.validate, AuthController.updateProfile());
-router.put(routes.password, requireAuth, forms.auth.ChangePassword.validate, AuthController.changePassword());
-router.put(routes.email, requireAuth, forms.auth.ChangeEmail.validate, AuthController.changeEmail());
+router.put(routes.password, requireAuth, blockDemo, forms.auth.ChangePassword.validate, AuthController.changePassword());
+router.put(routes.email, requireAuth, blockDemo, forms.auth.ChangeEmail.validate, AuthController.changeEmail());
 
 export default router;

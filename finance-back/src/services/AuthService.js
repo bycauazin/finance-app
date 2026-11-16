@@ -5,6 +5,7 @@ import UserDao from "../daos/UserDao.js";
 import { withTransaction } from "../database/transaction.js";
 import { AppError, ConflictError, ForbiddenError, isUniqueViolation, RateLimitError, ValidationError } from "../shared/errors.js";
 import {
+  DEMO_EMAIL,
   EMAIL_ACTION_MAX_PER_ADDRESS,
   EMAIL_ACTION_MAX_PER_IP,
   EMAIL_ACTION_WINDOW_MINUTES,
@@ -44,6 +45,8 @@ class AuthService {
       role: user.role,
       onboardingCompletedAt: user.onboardingCompletedAt,
       twoFactorEnabled: Boolean(user.twoFactorEnabledAt),
+      /** The demonstration account (fictional data, opened from an admin's menu). */
+      demo: user.email === DEMO_EMAIL,
       /** Month the user started using the app: reports start here (no history before it). */
       startMonth: user.createdAt ? yearMonthOf(todayIn(undefined, user.createdAt)) : null,
       /** Budget goals (% of income) and emergency reserve goal (months). */
@@ -94,7 +97,8 @@ class AuthService {
     const ipAddress = meta.ipAddress ?? null;
     await this.assertNotRateLimited(email, ipAddress);
 
-    const user = await UserDao.findByEmail(email);
+    // The demonstration account never signs in with a password (only from an admin's menu).
+    const user = email === DEMO_EMAIL ? null : await UserDao.findByEmail(email);
     const { valid, needsRehash } = user
       ? await PasswordService.check(user.passwordHash, password)
       : { ...(await PasswordService.check(await PasswordService.dummyHash(), password)), valid: false };
@@ -162,6 +166,7 @@ class AuthService {
     await RateLimitService.hit(`register:${email}`, EMAIL_ACTION_MAX_PER_ADDRESS, EMAIL_ACTION_WINDOW_MINUTES, `Muitos pedidos seguidos. Aguarde ${EMAIL_ACTION_WINDOW_MINUTES} minutos e tente novamente.`);
 
     const existing = await UserDao.findByEmail(email);
+    if (email === DEMO_EMAIL) return { email };
     if (existing) {
       await PasswordService.hash(password); // same time as a real sign-up
       this.sendInBackground(email, mails.accountExists({ name: existing.name }));
@@ -203,7 +208,7 @@ class AuthService {
   /** "Esqueci minha senha": e-mails a reset link if the account exists. Same answer either way. */
   async forgotPassword(email, { ipAddress = null } = {}) {
     await this.limitEmailAction("reset", email, ipAddress);
-    const user = await UserDao.findByEmail(email);
+    const user = email === DEMO_EMAIL ? null : await UserDao.findByEmail(email);
     if (!user) return;
     const token = await AuthTokenService.issue(user.id, "PASSWORD_RESET", PASSWORD_RESET_TTL_MINUTES);
     this.sendInBackground(email, mails.resetPassword({ name: user.name, token }));

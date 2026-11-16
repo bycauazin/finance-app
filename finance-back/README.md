@@ -44,7 +44,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | Prefixo | Recurso |
 | --- | --- |
 | `/api/v1/auth`, `/api/v1/me` | login (com verificação em duas etapas), logout, sessão, criar conta, confirmar e-mail, esqueci a senha, trocar e-mail, perfil, senha |
-| `/api/v1/me/sessions`, `/api/v1/me/two-factor`, `/api/v1/me/export`, `DELETE /api/v1/me` | segurança: aparelhos conectados, verificação em duas etapas e códigos de recuperação, baixar meus dados, excluir conta |
+| `/api/v1/me/sessions`, `/api/v1/me/two-factor`, `/api/v1/me/export`, `DELETE /api/v1/me` | segurança: aparelhos conectados, verificação em duas etapas e códigos de recuperação, baixar meus dados, excluir conta; `POST /me/demo` (admin) abre a conta de demonstração |
 | `/api/v1/accounts`, `/api/v1/account-entries` | Meu dinheiro: contas e caixinhas, conta principal, saldos, transferências, ajuste de saldo, crédito do benefício (Caju), histórico |
 | `/api/v1/categories` | categorias |
 | `/api/v1/recurring` | contas fixas e salário |

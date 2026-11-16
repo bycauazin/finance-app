@@ -130,7 +130,7 @@ export function LoginPage() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
+  } = useForm({ resolver: zodResolver(schema), defaultValues: { email: location.state?.email ?? "", password: "" } });
 
   if (status === "authenticated") return <Navigate to={location.state?.from ?? "/mes"} replace />;
 
