@@ -105,7 +105,9 @@ describe("byAccount / punctuality", () => {
       ["Nubank", 1200, 2],
       ["Sem conta", 200, 1],
     ]);
-    expect(punctuality(items)).toEqual({ total: 3, onTime: 1, late: 1, unpaid: 1 });
+    expect(punctuality(items)).toEqual({ total: 3, onTime: 1, late: 1, unpaid: 1, notDue: 0 });
+    // While the month runs, a bill not due yet is not "em aberto".
+    expect(punctuality(items, "2026-11-16")).toEqual({ total: 3, onTime: 1, late: 1, unpaid: 0, notDue: 1 });
   });
 });
 

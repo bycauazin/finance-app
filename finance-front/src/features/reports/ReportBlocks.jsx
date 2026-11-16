@@ -492,18 +492,23 @@ export function DailySpending({ items, month, isCurrent, cards }) {
   );
 }
 
-/** Bills paid on time, late, and left open — for a closed month. */
+/**
+ * Bills paid on time, late, and left open — for a closed month. While the month
+ * still runs (the ?previa view), bills not due yet get their own cell instead
+ * of counting as open.
+ */
 export function Punctuality({ items }) {
-  const p = punctuality(items);
+  const p = punctuality(items, today());
   if (!p.total) return null;
   const cells = [
     { label: "Pagas no prazo", value: p.onTime, tone: "paid" },
     { label: "Pagas com atraso", value: p.late, tone: p.late ? "warn" : undefined },
-    { label: "Ficaram em aberto", value: p.unpaid, tone: p.unpaid ? "late" : undefined },
-  ];
+    { label: p.notDue ? "Atrasadas" : "Ficaram em aberto", value: p.unpaid, tone: p.unpaid ? "late" : undefined },
+    p.notDue > 0 && { label: "Ainda vão vencer", value: p.notDue },
+  ].filter(Boolean);
   return (
     <Section title="Pontualidade" hint={`${p.total} contas com vencimento no mês`}>
-      <dl className="grid grid-cols-3 gap-px border-t border-rule bg-rule">
+      <dl className={cn("grid gap-px border-t border-rule bg-rule", cells.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
         {cells.map((c) => (
           <div key={c.label} className="bg-paper px-4 py-3 md:px-5">
             <dt className="text-[12.5px] text-muted">{c.label}</dt>

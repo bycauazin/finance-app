@@ -209,11 +209,17 @@ export function byAccount(items, accounts = []) {
 }
 
 /** Bills paid by the due date, paid late and left unpaid. */
-export function punctuality(items) {
+/**
+ * Bills of the month by how they were paid. `unpaid` = open bills already past
+ * their due date (by `todayIso`); `notDue` = open bills that are not due yet,
+ * which only happens while the month is still running.
+ */
+export function punctuality(items, todayIso = "9999-12-31") {
   const bills = expensesOf(items).filter((i) => i.dueDate);
   const paid = bills.filter((i) => i.status === "PAID");
   const late = paid.filter((i) => i.paidAt && i.paidAt > i.dueDate);
-  return { total: bills.length, onTime: paid.length - late.length, late: late.length, unpaid: bills.length - paid.length };
+  const notDue = bills.filter((i) => i.status !== "PAID" && i.dueDate >= todayIso).length;
+  return { total: bills.length, onTime: paid.length - late.length, late: late.length, unpaid: bills.length - paid.length - notDue, notDue };
 }
 
 /**
