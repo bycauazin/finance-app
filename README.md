@@ -81,14 +81,23 @@ A configuração está em `vercel.json`. Em produção, as variáveis ficam no p
 
 `NODE_ENV` e `TRUST_PROXY` são definidos pelo próprio `api/index.js`.
 
-As tabelas são criadas (e atualizadas a cada migração nova) do seu computador, apontando
-para o Neon com o endereço **direto** (sem `-pooler`):
+As tabelas são criadas (e atualizadas a cada migração nova) do seu computador. Guarde o endereço
+**direto** do Neon (sem `-pooler`) num arquivo próprio, `finance-back/.env.production` (o Git ignora),
+com uma linha só:
+
+```
+DATABASE_URL="postgresql://...neon.tech/neondb?sslmode=require&channel_binding=require"
+```
+
+e rode:
 
 ```powershell
 cd finance-back
-$env:DATABASE_URL="postgresql://...neon.tech/neondb?sslmode=require"; npm run db:deploy
-Remove-Item Env:DATABASE_URL
+npm run db:deploy:prod
 ```
+
+Ele lê só esse arquivo, então o `.env` (banco local) nunca aponta para produção. Toda migração nova
+vai primeiro para o Neon e só depois o código vai para o `main`.
 
 Para levar os dados do banco local para o Neon (uma vez, com o Neon já com as tabelas e vazio):
 
