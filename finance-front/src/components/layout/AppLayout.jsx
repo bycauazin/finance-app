@@ -1,4 +1,4 @@
-import { CircleHelp, LogOut, Presentation, Settings } from "lucide-react";
+import { CircleHelp, Globe, LogOut, Presentation, Settings } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
@@ -117,6 +117,7 @@ function UserMenu() {
   const items = [
     { label: "Como usar", icon: CircleHelp, onSelect: () => navigate("/ajuda") },
     { label: "Configurações", icon: Settings, onSelect: () => navigate("/configuracoes") },
+    { label: "Página de apresentação", icon: Globe, onSelect: () => navigate("/") },
     ...(user?.role === "ADMIN" && !user?.demo ? [{ label: "Conta de demonstração", icon: Presentation, onSelect: () => setDemoDialog(true) }] : []),
     user?.demo
       ? { label: "Voltar para minha conta", icon: LogOut, danger: true, onSelect: leaveDemo }

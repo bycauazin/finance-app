@@ -1,4 +1,4 @@
-import { AlertCircle, CircleCheck, MailCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, CircleCheck, MailCheck } from "lucide-react";
 import { Link } from "react-router";
 import { Brand } from "@/components/layout/Brand";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
@@ -69,6 +69,10 @@ export function AuthShell({ eyebrow, title, children }) {
         </div>
 
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12 animate-[fade-up_420ms_cubic-bezier(.2,.8,.2,1)]">
+          <Link to="/" className="group mb-8 inline-flex w-fit items-center gap-1.5 text-[13.5px] font-[540] text-muted transition-colors hover:text-accent">
+            <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" aria-hidden />
+            Voltar para o início
+          </Link>
           {eyebrow && <p className="label mb-3">{eyebrow}</p>}
           <h2 className="display text-[28px]">{title}</h2>
           {children}

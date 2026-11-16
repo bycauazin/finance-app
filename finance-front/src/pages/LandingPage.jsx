@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, Check, CreditCard, Download, EyeOff, KeyRound, Landmark, Monitor, PiggyBank, Send, ShieldCheck, Smartphone, TrendingUp, Utensils, Wallet } from "lucide-react";
+import { ArrowDown, ArrowLeftRight, ArrowRight, ChartColumn, Check, CreditCard, Download, EyeOff, HandCoins, KeyRound, Monitor, PiggyBank, Repeat, Send, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
@@ -160,84 +160,6 @@ function ChartScreen() {
   );
 }
 
-function AccountsScreen() {
-  const accounts = [
-    [Landmark, "Nubank", "2.847,30", "#8a05be"],
-    [Landmark, "Itaú", "1.215,00", "#ec7000"],
-    [PiggyBank, "Reserva de emergência", "6.300,00", "#4f9d7e"],
-    [TrendingUp, "Tesouro Selic", "3.512,40", "#5b8fd1"],
-  ];
-  return (
-    <div className="sheet flex flex-col gap-4 p-5">
-      <div>
-        <p className="label">Seu dinheiro hoje</p>
-        <p className="display text-[28px]">R$ 13.874,70</p>
-      </div>
-      <ul className="flex flex-col gap-2">
-        {accounts.map(([Icon, name, value, color]) => (
-          <li key={name} className="flex items-center gap-3 rounded-[10px] bg-sunk/60 px-3 py-2.5">
-            <span className="grid size-8 place-items-center rounded-[8px] text-white" style={{ background: color }}>
-              <Icon className="size-4" aria-hidden />
-            </span>
-            <span className="flex-1 text-[13.5px]">{name}</span>
-            <span className="num text-[13.5px]">{value}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="flex items-center gap-3 rounded-[10px] border border-dashed border-rule-strong px-3 py-2.5">
-        <span className="grid size-8 place-items-center rounded-[8px] bg-[#f25c54] text-white">
-          <Utensils className="size-4" aria-hidden />
-        </span>
-        <span className="flex-1 text-[13.5px]">
-          Caju <span className="ml-1 rounded-full bg-sunk px-1.5 py-0.5 text-[10.5px] font-[600] text-muted">benefício</span>
-        </span>
-        <span className="num text-[13.5px]">412,60</span>
-      </div>
-    </div>
-  );
-}
-
-function CardScreen() {
-  const lines = [
-    ["Celular novo", "3/10", "240,00"],
-    ["Tênis de corrida", "2/3", "150,00"],
-    ["Netflix", "assinatura", "44,90"],
-    ["iFood", "à vista", "72,90"],
-  ];
-  return (
-    <div className="sheet flex flex-col gap-4 p-5">
-      <div className="flex items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-[10px] bg-[#8a05be] text-white">
-          <CreditCard className="size-5" aria-hidden />
-        </span>
-        <div className="flex-1">
-          <p className="text-[14px] font-[620]">Fatura de dezembro</p>
-          <p className="label">fecha dia 3 · vence dia 10</p>
-        </div>
-        <p className="display text-[20px]">507,80</p>
-      </div>
-      <ul className="divide-y divide-rule">
-        {lines.map(([name, tag, value]) => (
-          <li key={name} className="flex items-center gap-3 py-2 text-[13px]">
-            <span className="flex-1">{name}</span>
-            <span className="rounded-full bg-sunk px-2 py-0.5 text-[11px] text-muted">{tag}</span>
-            <span className="num w-16 text-right">{value}</span>
-          </li>
-        ))}
-      </ul>
-      <div>
-        <div className="mb-1.5 flex justify-between text-[11.5px] text-muted">
-          <span>Limite usado</span>
-          <span className="num">R$ 1.893,80 de 5.000,00</span>
-        </div>
-        <span className="block h-2 overflow-hidden rounded-full bg-sunk">
-          <span className="grow-x block h-full w-[38%] rounded-full bg-[#8a05be]" style={{ "--grow-delay": "350ms" }} />
-        </span>
-      </div>
-    </div>
-  );
-}
-
 function ChatScreen() {
   const bubble = "max-w-[85%] rounded-[16px] px-3.5 py-2 text-[13.5px] leading-snug";
   return (
@@ -299,6 +221,15 @@ function Feature({ id, eyebrow, title, text, points, visual, flip = false }) {
   );
 }
 
+const CONTROLS = [
+  [ArrowLeftRight, "Entradas e saídas", "Salário, contas e gastos numa lista que você marca como pago.", "#2563d9"],
+  [Repeat, "Contas fixas", "Aluguel, internet e assinaturas entram sozinhas todo mês.", "#c77d4f"],
+  [ChartColumn, "Gráficos", "Para onde foi o dinheiro e quanto do salário sobrou.", "#e0843c"],
+  [CreditCard, "Cartões e parcelas", "Cada parcela na fatura certa, com o limite à vista.", "#8a05be"],
+  [PiggyBank, "Reserva e investimentos", "Contas, caixinhas e a meta da reserva de emergência.", "#4f9d7e"],
+  [HandCoins, "Empréstimos e dívidas", "Quanto falta pagar e quando cada parcela vence.", "#d16570"],
+];
+
 const SECURITY = [
   [ShieldCheck, "Verificação em duas etapas", "Além da senha, um código do app autenticador do seu celular."],
   [KeyRound, "Senhas bem guardadas", "Argon2id com sal e um segredo do servidor: nem quem roubasse o banco leria."],
@@ -358,7 +289,7 @@ export function LandingPage() {
               </p>
               <div data-reveal className="mt-8 flex flex-wrap items-center gap-3" style={{ "--reveal-delay": "240ms" }}>
                 <AccessButton size="lg" />
-                <a href="#recursos" className="inline-flex h-12 items-center gap-2 rounded-md px-4 text-[15px] font-[560] text-ink-2 transition-colors hover:bg-sunk hover:text-ink">
+                <a href="#graficos" className="inline-flex h-12 items-center gap-2 rounded-md px-4 text-[15px] font-[560] text-ink-2 transition-colors hover:bg-sunk hover:text-ink">
                   Ver como funciona <ArrowDown className="size-4" aria-hidden />
                 </a>
               </div>
@@ -386,64 +317,39 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Pillars */}
-        <section className="border-y border-rule bg-paper">
-          <div className="mx-auto grid max-w-[1080px] gap-px px-4 sm:px-6 md:grid-cols-3">
-            {[
-              ["Entradas e saídas", "Salário, contas fixas, compras e extras numa lista que você marca como pago."],
-              ["Gráficos que respondem", "Para onde foi o dinheiro, quanto do salário sobrou e o que se repete."],
-              ["Tudo num lugar", "Contas, reserva, investimentos, cartões, parcelas e empréstimos."],
-            ].map(([title, text], i) => (
-              <div key={title} data-reveal className="py-8 md:px-6 md:first:pl-0" style={{ "--reveal-delay": `${i * 90}ms` }}>
-                <p className="num mb-2 text-[13px] text-accent">0{i + 1}</p>
-                <p className="text-[16px] font-[620]">{title}</p>
-                <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{text}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
         <Feature
-          id="recursos"
-          eyebrow="Registrar"
-          title="Lançar um gasto leva segundos."
-          text="O mês vira uma lista: o que já foi pago fica marcado, o que falta aparece com a data. Salário e contas fixas entram sozinhos todo mês."
-          points={["Botões de Saída, Entrada e Guardar sempre à mão", "Contas fixas e salário se repetem sozinhos", "Avisa o que está atrasado e o que vence logo"]}
-          visual={
-            <div className="sheet p-5">
-              <MonthScreen />
-            </div>
-          }
-        />
-
-        <Feature
+          id="graficos"
           eyebrow="Entender"
           title="Gráficos que mostram para onde foi o dinheiro."
           text="Cada mês fechado vira um relatório: categorias que mais pesaram, quanto do salário foi embora, o que se repete e se as contas foram pagas em dia."
           points={["Gastos por categoria e subcategoria", "Comparação mês a mês", "Pontualidade das contas"]}
           visual={<ChartScreen />}
-          flip
         />
 
-        <Feature
-          eyebrow="Controlar"
-          title="Todo o seu dinheiro, num lugar só."
-          text="Contas, reserva de emergência e investimentos somam o seu patrimônio. O vale-refeição fica separado, porque só serve para comida."
-          points={["Saldo de cada conta, sempre atualizado", "Meta da reserva de emergência", "Transferências entre contas"]}
-          visual={<AccountsScreen />}
-        />
-
-        <Feature
-          eyebrow="Cartões"
-          title="Parcelas sem susto na fatura."
-          text="Cada compra parcelada cai na fatura certa, com a parcela da vez. Assinaturas entram sozinhas, e você vê o limite usado antes de passar o cartão."
-          points={["Fatura do mês com o que tem dentro", "Parcelas futuras já previstas", "Adiantar parcelas quando quiser"]}
-          visual={<CardScreen />}
-          flip
-        />
+        {/* What you control: short on purpose — the details are in the app (and in the demo). */}
+        <section id="recursos" className="border-y border-rule bg-paper">
+          <div className="mx-auto max-w-[1080px] px-4 py-14 sm:px-6 md:py-20">
+            <div data-reveal className="max-w-xl">
+              <p className="label mb-3 text-accent">Recursos</p>
+              <h2 className="display text-[28px] leading-[1.12] sm:text-[34px]">Tudo sob controle, num lugar só.</h2>
+              <p className="mt-3 text-[15.5px] leading-relaxed text-ink-2">Do salário à última parcela do cartão: você vê o que já foi, o que falta e quanto sobra.</p>
+            </div>
+            <div className="mt-8 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
+              {CONTROLS.map(([Icon, title, text, color], i) => (
+                <div key={title} data-reveal className="rounded-[14px] border border-rule bg-bg p-4 sm:p-5" style={{ "--reveal-delay": `${(i % 3) * 70}ms` }}>
+                  <span className="mb-3 grid size-9 place-items-center rounded-[10px] text-white" style={{ background: color }}>
+                    <Icon className="size-[18px]" aria-hidden />
+                  </span>
+                  <p className="text-[14.5px] font-[620] sm:text-[15px]">{title}</p>
+                  <p className="mt-1 text-[12.5px] leading-snug text-muted sm:text-[13.5px]">{text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
 
         {/* Telegram */}
-        <section id="telegram" className="border-y border-rule bg-paper">
+        <section id="telegram" className="border-b border-rule">
           <div className="mx-auto grid max-w-[1080px] items-center gap-12 px-4 py-16 sm:px-6 md:grid-cols-2 md:py-24">
             <div data-reveal>
               <p className="label mb-3 text-accent">Telegram</p>
