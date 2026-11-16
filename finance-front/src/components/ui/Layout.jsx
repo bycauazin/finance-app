@@ -1,15 +1,26 @@
+import { useState } from "react";
 import { cn } from "@/lib/cn";
+import { HelpButton, HelpPanel } from "./Help";
 
-/** Page title: small caption + discreet title + optional actions. */
+/**
+ * Page title + optional actions. The explanation (`description`) stays behind
+ * a "?" beside the title, so pages open with no subtitle text.
+ */
 export function PageHeader({ eyebrow, title, description, actions }) {
+  const [showHelp, setShowHelp] = useState(false);
   return (
-    <header className="flex flex-col gap-4 pb-1 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        {eyebrow && <p className="label mb-0.5">{eyebrow}</p>}
-        <h1 className="text-[22px] font-[640] tracking-[-0.02em] md:text-[26px]">{title}</h1>
-        {description && <p className="mt-1 max-w-xl text-[14px] text-muted">{description}</p>}
+    <header className="flex flex-col gap-3 pb-1">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          {eyebrow && <p className="label mb-0.5">{eyebrow}</p>}
+          <h1 className="flex items-center gap-1.5 text-[22px] font-[640] tracking-[-0.02em] md:text-[26px]">
+            {title}
+            {description && <HelpButton open={showHelp} onClick={() => setShowHelp((v) => !v)} about={title} />}
+          </h1>
+        </div>
+        {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      {description && showHelp && <HelpPanel className="max-w-xl">{description}</HelpPanel>}
     </header>
   );
 }

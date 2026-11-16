@@ -16,7 +16,7 @@ export const GROUPS = {
   available: { label: "Disponível", hint: "Dinheiro do dia a dia — é daqui que as contas saem." },
   reserve: { label: "Reserva de emergência", hint: "Só para imprevistos. Precisa poder sacar na hora." },
   invested: { label: "Investido", hint: "Médio e longo prazo, sem mexer." },
-  benefit: { label: "Benefícios", hint: "Caju, VR… só servem para comida. Fora do patrimônio." },
+  benefit: { label: "Benefícios", hint: "Caju, VR… O saldo só serve para comida, por isso não entra no patrimônio. Gastar ou receber nele conta no mês como qualquer conta." },
 };
 
 export const ACCOUNT_ICONS = ["landmark", "piggy-bank", "shield-check", "trending-up", "cooking-pot", "banknote", "smartphone", "wallet", "coins", "building-2", "credit-card", "briefcase"];

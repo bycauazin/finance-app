@@ -2,6 +2,7 @@ import { ArrowLeftRight, History, MoreHorizontal, Pencil, Plus, Power, Scale, St
 import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
+import { HelpButton, HelpPanel } from "@/components/ui/Help";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { PageHeader } from "@/components/ui/Layout";
 import { Menu } from "@/components/ui/Menu";
@@ -64,6 +65,44 @@ function AccountRow({ account, manage, onEdit, onPrimary, onToggle, onDelete, on
         )}
       />
     </li>
+  );
+}
+
+/** A group title in the accounts list; what the group is for opens with the "?". */
+function GroupHead({ group }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="section-head px-4 py-1">
+      <div className="flex items-center gap-1">
+        <span className="label text-muted">{GROUPS[group].label}</span>
+        <HelpButton open={open} onClick={() => setOpen((v) => !v)} about={GROUPS[group].label} />
+      </div>
+      {open && <HelpPanel className="mb-1.5">{GROUPS[group].hint}</HelpPanel>}
+    </div>
+  );
+}
+
+/** Benefit accounts (Caju, VR…) under the net worth: name and balance; the why opens with the "?". */
+function BenefitAccounts({ accounts }) {
+  const [open, setOpen] = useState(false);
+  if (accounts.length === 0) return null;
+  return (
+    <div className="mt-5 border-t border-dashed border-rule pt-3">
+      <p className="flex items-center gap-1 text-[13px] text-muted">
+        <span className="size-2 rounded-full" style={{ background: "#c77d4f" }} aria-hidden />
+        <span className="ml-1">Benefício</span>
+        <HelpButton open={open} onClick={() => setOpen((v) => !v)} about="benefício" />
+      </p>
+      {open && <HelpPanel className="mt-1 mb-2">{GROUPS.benefit.hint}</HelpPanel>}
+      <ul className="flex flex-wrap gap-x-8 gap-y-2">
+        {accounts.map((a) => (
+          <li key={a.id}>
+            <span className="block text-[13px] text-ink-2">{a.name}</span>
+            <RollingMoney cents={a.currentBalanceCents} className={cn("num block text-[20px]", a.currentBalanceCents < 0 && "text-late")} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -165,8 +204,7 @@ export function AccountsPage({ manage = false }) {
         />
       ) : (
         <PageHeader
-          eyebrow="Meu dinheiro"
-          title="Quanto você tem"
+          title="Seu dinheiro hoje"
           description="Um saldo para o dia a dia, separado da reserva e dos investimentos. Mover dinheiro entre eles não conta como gasto."
           actions={
             <Button variant="secondary" onClick={() => setMove({ type: "transfer", account: null })} disabled={(accounts?.filter((a) => a.isActive).length ?? 0) < 2}>
@@ -265,11 +303,7 @@ export function AccountsPage({ manage = false }) {
                 </div>
               ))}
             </div>
-            {groupTotal.benefit !== 0 && (
-              <p className="mt-5 border-t border-dashed border-rule pt-3 text-[13px] text-muted">
-                + <span className="num text-ink">{formatBRL(groupTotal.benefit)}</span> em benefícios (Caju, VR…) — só para comida, fora do patrimônio.
-              </p>
-            )}
+            <BenefitAccounts accounts={accounts.filter((a) => a.group === "benefit" && a.isActive)} />
           </section>}
 
           {/* Accounts by group */}
@@ -292,10 +326,7 @@ export function AccountsPage({ manage = false }) {
               if (list.length === 0) return null;
               return (
                 <div key={g}>
-                  <div className="flex items-baseline justify-between section-head px-4 py-1.5">
-                    <span className="label text-muted">{GROUPS[g].label}</span>
-                    <span className="hidden text-[11px] text-faint sm:inline">{GROUPS[g].hint}</span>
-                  </div>
+                  <GroupHead group={g} />
                   <ul className="divide-y divide-rule">
                     {list.map((account) => (
                       <AccountRow

@@ -1,5 +1,7 @@
 import { ArrowDownToLine, History, MoreHorizontal, PiggyBank, Plus, RefreshCw } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { HelpButton, HelpPanel } from "@/components/ui/Help";
 import { ItemChip } from "@/components/ui/ItemIcon";
 import { Menu } from "@/components/ui/Menu";
 import { RollingMoney } from "@/features/month/SheetBits";
@@ -7,6 +9,23 @@ import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
 import { coverageText, goalPercent } from "@/lib/score";
 import { accountTypeLabel } from "./account-types";
+
+/** Block title with its explanation behind a "?", like the rest of the app. */
+function BlockTitle({ title, aside, help }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <p className="flex items-center gap-1 text-[15px] font-[600]">
+          {title}
+          <HelpButton open={open} onClick={() => setOpen((v) => !v)} about={title} />
+        </p>
+        {aside}
+      </div>
+      {open && <HelpPanel className="mt-1.5 mb-1">{help}</HelpPanel>}
+    </>
+  );
+}
 
 function SavingsRow({ account, onSave, onUpdate, onEntries }) {
   return (
@@ -82,10 +101,15 @@ export function SavingsTab({ accounts, meta, monthlyBillsCents, reserveGoalMonth
 
       <section className="sheet overflow-hidden">
         <div className="px-4 py-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="text-[15px] font-[600]">Reserva de emergência</p>
-            <p className="text-[12.5px] text-muted">meta: {reserveGoalMonths} meses de contas fixas</p>
-          </div>
+          <BlockTitle
+            title="Reserva de emergência"
+            aside={<p className="text-[12.5px] text-muted">meta: {reserveGoalMonths} meses</p>}
+            help={
+              monthlyBillsCents > 0
+                ? `Dinheiro só para imprevistos. A meta é ${reserveGoalMonths} meses de contas fixas: ${formatBRL(monthlyBillsCents)} × ${reserveGoalMonths} = ${formatBRL(goalCents)}. Dá para mudar os meses em Metas.`
+                : `Dinheiro só para imprevistos. A meta é ${reserveGoalMonths} meses de contas fixas. Dá para mudar os meses em Metas.`
+            }
+          />
           {monthlyBillsCents > 0 ? (
             <>
               <div className="mt-2.5 h-[7px] overflow-hidden rounded-full bg-sunk">
@@ -108,9 +132,6 @@ export function SavingsTab({ accounts, meta, monthlyBillsCents, reserveGoalMonth
                   )}
                 </span>
               </p>
-              <p className="mt-0.5 text-[12.5px] text-muted">
-                meta de <span className="num text-ink">{formatBRL(goalCents)}</span> = contas fixas de <span className="num">{formatBRL(monthlyBillsCents)}</span> × {reserveGoalMonths} meses
-              </p>
             </>
           ) : (
             <p className="mt-1 text-[12.5px] text-muted">Cadastre suas contas fixas para ver a meta.</p>
@@ -125,8 +146,10 @@ export function SavingsTab({ accounts, meta, monthlyBillsCents, reserveGoalMonth
 
       <section className="sheet overflow-hidden">
         <div className="px-4 py-3">
-          <p className="text-[15px] font-[600]">Investimentos</p>
-          <p className="text-[12.5px] text-muted">Quando render, use “Atualizar valor” com o saldo de hoje.</p>
+          <BlockTitle
+            title="Investimentos"
+            help="Não precisa lançar cada centavo que rende. Quando quiser ver o valor certo (uma vez por mês, por exemplo), abra o app do banco e use ⋯ → Atualizar valor com o saldo de hoje. O rendimento não conta como entrada do mês."
+          />
         </div>
         {invested.length > 0 ? (
           <div className="border-t border-rule">{list(invested)}</div>
