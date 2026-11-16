@@ -73,8 +73,45 @@ function MonthStat({ label, cents, tone, hint, hintTone }) {
   );
 }
 
-/** Bills left open in earlier months shown before "ver todas". */
-const CARRY_PREVIEW = 3;
+/** Bills to pay shown in Resumo before "ver todas". */
+const TO_PAY_PREVIEW = 5;
+
+/**
+ * Início in three parts, so the page is not one long scroll:
+ * Resumo = balances, register buttons, the month in numbers and what is left
+ * to pay; Saídas = the full sheet of bills (fixed, cards and loans, one-off);
+ * Entradas = salary and one-off income.
+ */
+const PARTS = [
+  { key: "summary", label: "Resumo", hash: "resumo" },
+  { key: "out", label: "Saídas", hash: "saidas" },
+  { key: "in", label: "Entradas", hash: "entradas" },
+];
+
+function PartTabs({ part, onChange, counts }) {
+  return (
+    <div role="tablist" aria-label="Partes do Início" className="grid grid-cols-3 gap-1 rounded-[12px] bg-sunk p-1">
+      {PARTS.map((p) => (
+        <button
+          key={p.key}
+          type="button"
+          role="tab"
+          aria-selected={part === p.key}
+          onClick={() => onChange(p.key)}
+          className={cn(
+            "flex items-center justify-center gap-1.5 rounded-[9px] px-2 py-2 text-[13.5px] transition-colors sm:text-[14px]",
+            part === p.key ? "bg-paper font-[600] text-ink shadow-sm" : "text-muted hover:text-ink",
+          )}
+        >
+          {p.label}
+          {counts[p.key] != null && (
+            <span className={cn("rounded-full px-1.5 text-[11.5px] tabular-nums", part === p.key ? "bg-sunk text-muted" : "bg-paper/60 text-faint")}>{counts[p.key]}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** Newest first: by the line's date, then by when it was registered. */
 function newestFirst(list) {
@@ -154,10 +191,16 @@ export function MonthPage() {
   const [toDelete, setToDelete] = useState(null);
   const [purchaseForm, setPurchaseForm] = useState({ open: false, cardId: null });
   const [loanOpen, setLoanOpen] = useState(false);
-  const [showAllCarry, setShowAllCarry] = useState(false);
+  const [showAllToPay, setShowAllToPay] = useState(false);
   const [quick, setQuick] = useState(null); // "expense" | "income" | "invest"
   const [debtOpen, setDebtOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  // #saidas / #entradas open a part directly; Resumo is the default.
+  const [part, setPart] = useState(() => PARTS.find((p) => `#${p.hash}` === window.location.hash)?.key ?? "summary");
+  const choosePart = (key) => {
+    setPart(key);
+    window.history.replaceState(null, "", `#${PARTS.find((p) => p.key === key).hash}`);
+  };
   const debts = useApi("/debts");
 
   // Slide direction when changing months (set when navigating).
@@ -240,6 +283,10 @@ export function MonthPage() {
   // Extras and loans received: money in that is not part of "salary − bills".
   const extras = newestFirst(items.filter((i) => i.kind === "EXTRA_INCOME" || i.kind === "LOAN_RECEIVED"));
   const s = data?.summary;
+  const toPay = [
+    ...(data?.carryOver ?? []),
+    ...[...bills.filter((i) => i.status === "PENDING")].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999")),
+  ];
   const hasAccounts = (accounts.data?.length ?? 0) > 0;
   const primary = accounts.data?.find((a) => a.isPrimary);
 
@@ -287,59 +334,7 @@ export function MonthPage() {
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
-      {/* Hero: the month and the money in the account today */}
-      <section className="sheet px-5 py-5 md:px-7 md:py-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="flex flex-wrap items-center gap-x-2 text-[20px] font-[650] tracking-[-0.02em] capitalize md:text-[24px]" key={month}>
-              <span className="inline-block animate-[fade-up_380ms_cubic-bezier(.2,.8,.2,1)]">
-                {monthName} <span className="font-[400] text-muted">{year}</span>
-              </span>
-              {timing === "future" && <span className="rounded-full bg-accent-soft px-2 py-px text-[11.5px] font-[560] tracking-normal text-accent normal-case">previsão</span>}
-              {timing === "past" && <span className="rounded-full bg-sunk px-2 py-px text-[11.5px] font-[560] tracking-normal text-muted normal-case">histórico</span>}
-            </h1>
-            {timing && timing !== "current" && (
-              <button type="button" onClick={() => go(currentMonth())} className="mt-0.5 text-[13px] text-accent hover:underline">
-                ← voltar para {monthShort(currentMonth())}
-              </button>
-            )}
-          </div>
-        </div>
-        {heroAccount ? (
-          <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
-            <Link to="/dinheiro" className="group block" title="Ver Meu dinheiro">
-              <span className="label block">Saldo no {heroAccount.name}</span>
-              <RollingMoney
-                cents={heroAccount.currentBalanceCents}
-                className={cn("display block text-[38px] leading-[1.05] group-hover:underline md:text-[48px]", heroAccount.currentBalanceCents < 0 && "text-late")}
-              />
-            </Link>
-            {otherAccounts.filter((a) => a.id !== heroAccount.id && a.currentBalanceCents !== 0).length > 0 && (
-              <ul className="flex flex-wrap gap-x-6 gap-y-2 pb-1">
-                {otherAccounts
-                  .filter((a) => a.id !== heroAccount.id && a.currentBalanceCents !== 0)
-                  .map((a) => (
-                    <li key={a.id}>
-                      <Link to="/dinheiro" className="group block">
-                        <span className="label block">{a.name}</span>
-                        <RollingMoney cents={a.currentBalanceCents} className={cn("display block text-[18px] group-hover:underline md:text-[20px]", a.currentBalanceCents < 0 && "text-late")} />
-                      </Link>
-                    </li>
-                  ))}
-              </ul>
-            )}
-          </div>
-        ) : (
-          hasAccounts === false &&
-          accounts.data && (
-            <Link to="/configuracoes/contas" className="mt-4 inline-block text-[14px] text-accent hover:underline">
-              Cadastre sua conta para ver o saldo →
-            </Link>
-          )
-        )}
-      </section>
-
-      {/* Everyday shortcuts */}
+      {/* Everyday shortcuts: on top of every part, so registering is always one tap away */}
       <div className="grid grid-cols-4 divide-x divide-rule overflow-hidden rounded-[14px] border border-rule bg-paper">
         <ActionCell icon={ArrowUpRight} tone="text-accent" nudge="up-right" onClick={() => setQuick("expense")}>
           Saída
@@ -376,176 +371,271 @@ export function MonthPage() {
         />
       </div>
 
-      {/* Month: what came in, what went out, what is left to pay */}
-      {s && data?.month === month ? (
-        <section aria-label="Resumo do mês" className="sheet overflow-hidden">
-          <div className="divide-y divide-rule md:grid md:grid-cols-3 md:divide-x md:divide-y-0">
-            <MonthStat label="Entrou" cents={inCents} tone="text-paid" hint={toReceiveCents > 0 ? `+${formatBRL(toReceiveCents)} a receber` : null} />
-            <MonthStat label="Saiu" cents={s.expenses.paidCents} />
-            <MonthStat
-              label="A pagar"
-              cents={s.expenses.remainingCents}
-              hint={pendingCount === 0 ? "tudo pago" : s.overdueCount > 0 ? `${s.overdueCount} atrasada${s.overdueCount > 1 ? "s" : ""}` : `${pendingCount} ${pendingCount === 1 ? "conta" : "contas"}`}
-              hintTone={s.overdueCount > 0 ? "font-[600] text-late" : undefined}
-            />
-          </div>
-          <div className={cn("flex items-center gap-3 border-t px-4 py-3 md:px-5", leftCents < 0 ? "border-late/25 bg-late-soft" : "border-paid/20 bg-paid-soft")}>
-            {leftCents < 0 ? <AlertTriangle className="size-5 shrink-0 text-late" aria-hidden /> : <CircleCheck className="size-5 shrink-0 text-paid" aria-hidden />}
-            <div className="min-w-0 flex-1">
-              <p className={cn("text-[14.5px] font-[620]", leftCents < 0 ? "text-late" : "text-paid")}>{leftCents < 0 ? "Mês no vermelho" : "Mês no azul"}</p>
-              {leftHint && <p className="text-[12px] text-muted">{leftHint}</p>}
+      <PartTabs part={part} onChange={choosePart} counts={{ out: bills.length, in: salaries.length + extras.length }} />
+
+      {part === "summary" && (
+        <>
+          {/* Hero: the month and the money in the account today */}
+          <section className="sheet px-5 py-5 md:px-7 md:py-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="flex flex-wrap items-center gap-x-2 text-[20px] font-[650] tracking-[-0.02em] capitalize md:text-[24px]" key={month}>
+                  <span className="inline-block animate-[fade-up_380ms_cubic-bezier(.2,.8,.2,1)]">
+                    {monthName} <span className="font-[400] text-muted">{year}</span>
+                  </span>
+                  {timing === "future" && <span className="rounded-full bg-accent-soft px-2 py-px text-[11.5px] font-[560] tracking-normal text-accent normal-case">previsão</span>}
+                  {timing === "past" && <span className="rounded-full bg-sunk px-2 py-px text-[11.5px] font-[560] tracking-normal text-muted normal-case">histórico</span>}
+                </h1>
+                {timing && timing !== "current" && (
+                  <button type="button" onClick={() => go(currentMonth())} className="mt-0.5 text-[13px] text-accent hover:underline">
+                    ← voltar para {monthShort(currentMonth())}
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="text-right">
-              <p className="text-[12px] text-muted">{leftCents < 0 ? "falta" : "sobra"}</p>
-              <RollingMoney cents={Math.abs(leftCents)} className={cn("display block text-[20px] md:text-[24px]", leftCents < 0 ? "text-late" : "text-paid")} />
-            </div>
-          </div>
-        </section>
-      ) : (
-        !error && <Skeleton className="h-[150px] rounded-[14px] md:h-[124px]" />
-      )}
-
-      {debts.meta?.totals?.owedCents > 0 && (
-        <Link to="/dinheiro#dividas" className="sheet flex items-center gap-3 px-4 py-3 transition-colors hover:bg-sunk">
-          <HandHeart className="size-5 shrink-0 text-muted" aria-hidden />
-          <span className="min-w-0 flex-1 text-[14px]">
-            Você deve <span className="num font-[600]">{formatBRL(debts.meta.totals.owedCents)}</span> para {debts.meta.totals.people} {debts.meta.totals.people === 1 ? "pessoa" : "pessoas"}
-          </span>
-          <ChevronRight className="size-4 text-muted" aria-hidden />
-        </Link>
-      )}
-
-      {month === currentMonth() && data?.month === month && (
-        <FirstSteps
-          accounts={accounts.data}
-          rules={rules.data}
-          cards={cards.data}
-          items={data.items}
-          onAddSalary={() => openRule("SALARY")}
-          onAddBill={() => openRule("EXPENSE")}
-          onAddLoan={() => setLoanOpen(true)}
-        />
-      )}
-
-      {/* Bills left open in earlier months */}
-      {data?.carryOver?.length > 0 && (
-        <section className="sheet overflow-hidden border-late/30">
-          <div className="flex items-center gap-2 bg-late-soft px-4 py-2.5 text-[14px] text-late">
-            <AlertTriangle className="size-4 shrink-0" aria-hidden />
-            {data.carryOver.length === 1 ? "Ficou 1 conta em aberto de um mês anterior" : `Ficaram ${data.carryOver.length} contas em aberto de meses anteriores`}
-          </div>
-          <ul className="divide-y divide-rule">
-            {(showAllCarry ? data.carryOver : data.carryOver.slice(0, CARRY_PREVIEW)).map((item, i) => (
-              <SheetRow key={item.id} item={item} index={i + 1} timing="past" busy={busyId === item.id} fresh={freshId === item.id} monthTag={monthShort(item.month)} {...rowHandlers} />
-            ))}
-          </ul>
-          {data.carryOver.length > CARRY_PREVIEW && (
-            <button type="button" onClick={() => setShowAllCarry((v) => !v)} className="w-full border-t border-rule px-4 py-2.5 text-[13px] font-[540] text-late transition-colors hover:bg-late-soft">
-              {showAllCarry ? "Mostrar menos" : `Ver todas as ${data.carryOver.length}`}
-            </button>
-          )}
-        </section>
-      )}
-
-      {/* The sheet */}
-      <div>
-        <MonthTabs month={month} onChange={go} />
-
-        {error ? (
-          <ErrorState error={error} onRetry={reload} className="mt-4" />
-        ) : !data || data.month !== month ? (
-          <div className="sheet flex flex-col gap-3 rounded-tl-none p-5">
-            <Skeleton className="h-24" />
-            {[0, 1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-10" />
-            ))}
-          </div>
-        ) : (
-          <div
-            key={month}
-            className={cn(
-              "sheet overflow-hidden rounded-tl-none",
-              direction === "right" && "animate-[slide-from-right_360ms_cubic-bezier(.2,.8,.2,1)]",
-              direction === "left" && "animate-[slide-from-left_360ms_cubic-bezier(.2,.8,.2,1)]",
-            )}
-          >
-            {/* Column headers (desktop) */}
-            <div className="hidden grid-cols-[28px_22px_1fr_96px_150px_120px_32px] gap-x-3 px-4 py-2 md:grid">
-              <span className="label text-right">#</span>
-              <span className="label">Ok</span>
-              <span className="label">Conta</span>
-              <span className="label">Data</span>
-              <span className="label pr-2 text-right">Valor</span>
-              <span className="label">Situação</span>
-              <span />
-            </div>
-
-            {/* Money out, in three groups: fixed bills, cards and loans, one-off spending */}
-            <SectionHead title="Contas fixas" aside={<GroupTotal items={fixedBills} paid />} />
-            <ul className="divide-y divide-rule stagger">{fixedBills.map((item) => row(item))}</ul>
-            <AddLine onClick={() => openRule("EXPENSE")}>nova conta fixa</AddLine>
-
-            {cardBills.length > 0 && (
-              <>
-                <SectionHead title="Cartões e empréstimos" aside={<GroupTotal items={cardBills} paid />} />
-                <ul className="divide-y divide-rule stagger">{cardBills.map((item) => row(item))}</ul>
-              </>
-            )}
-
-            <SectionHead title="Saídas avulsas" note={oneOffBills.length > 1 ? "mais recente primeiro" : undefined} aside={oneOffBills.length > 0 && <GroupTotal items={oneOffBills} />} />
-            {oneOffBills.length > 0 && <ul className="divide-y divide-rule stagger">{oneOffBills.map((item) => row(item))}</ul>}
-            <AddLine onClick={() => setQuick("expense")}>{oneOffBills.length ? "nova saída" : "nenhuma saída avulsa · registrar saída"}</AddLine>
-
-            {/* Money in: salary, then one-off income */}
-            {salaries.length > 0 && (
-              <>
-                <SectionHead title="Salário" aside={<GroupTotal items={salaries} tone="paid" />} />
-                <ul className="divide-y divide-rule">{salaries.map((item) => row(item))}</ul>
-              </>
-            )}
-
-            <SectionHead title="Entradas avulsas" note={extras.length > 1 ? "mais recente primeiro" : undefined} aside={extras.length > 0 && <GroupTotal items={extras} tone="paid" />} />
-            {extras.length > 0 && <ul className="divide-y divide-rule">{extras.map((item) => row(item))}</ul>}
-            <AddLine onClick={() => setQuick("income")}>{extras.length ? "nova entrada" : "nenhuma entrada avulsa · registrar entrada"}</AddLine>
-
-            {/* Totals, accounting style. This month: from the accounts; other months: in − bills. */}
-            {byAccount ? (
-              <div className="border-t border-rule-strong bg-sunk py-3">
-                <TotalLine label="Na conta hoje" cents={availableCents} />
-                {toReceiveCents > 0 && <TotalLine label="+ A receber" cents={toReceiveCents} tone="paid" />}
-                <TotalLine label="− A pagar" cents={toPayCents} />
-                <TotalLine label={leftCents < 0 ? "Falta no mês" : "Sobra no mês"} cents={leftCents} strong tone={leftCents < 0 ? "late" : "paid"} />
-                <p className="px-4 pt-1 text-[12px] text-muted md:pl-[52px]">Reserva, investimentos e Caju ficam de fora.</p>
+            {heroAccount ? (
+              <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
+                <Link to="/dinheiro" className="group block" title="Ver Meu dinheiro">
+                  <span className="label block">Saldo no {heroAccount.name}</span>
+                  <RollingMoney
+                    cents={heroAccount.currentBalanceCents}
+                    className={cn("display block text-[38px] leading-[1.05] group-hover:underline md:text-[48px]", heroAccount.currentBalanceCents < 0 && "text-late")}
+                  />
+                </Link>
+                {otherAccounts.filter((a) => a.id !== heroAccount.id && a.currentBalanceCents !== 0).length > 0 && (
+                  <ul className="flex flex-wrap gap-x-6 gap-y-2 pb-1">
+                    {otherAccounts
+                      .filter((a) => a.id !== heroAccount.id && a.currentBalanceCents !== 0)
+                      .map((a) => (
+                        <li key={a.id}>
+                          <Link to="/dinheiro" className="group block">
+                            <span className="label block">{a.name}</span>
+                            <RollingMoney cents={a.currentBalanceCents} className={cn("display block text-[18px] group-hover:underline md:text-[20px]", a.currentBalanceCents < 0 && "text-late")} />
+                          </Link>
+                        </li>
+                      ))}
+                  </ul>
+                )}
               </div>
             ) : (
-              <div className="border-t border-rule-strong bg-sunk py-3">
-                <TotalLine label="Salário" cents={s.salary.plannedCents} />
-                {s.extras.receivedCents > 0 && <TotalLine label="+ Extras recebidos" cents={s.extras.receivedCents} tone="paid" />}
-                {s.loansReceived?.receivedCents > 0 && <TotalLine label="+ Empréstimos recebidos" cents={s.loansReceived.receivedCents} tone="paid" />}
-                <TotalLine label="− Contas do mês" cents={s.expenses.plannedCents} />
-                <TotalLine label={s.balanceCents < 0 ? "Falta no mês" : "Sobra no mês"} cents={s.balanceCents} strong tone={s.balanceCents < 0 ? "late" : "paid"} />
-                {s.resultCents !== s.balanceCents && (
-                  <p className="px-4 pt-1 text-[12px] text-muted md:pl-[52px]">
-                    Só salário − contas: {s.resultCents < 0 ? "falta" : "sobra"} {formatBRL(Math.abs(s.resultCents))}
-                  </p>
+              hasAccounts === false &&
+              accounts.data && (
+                <Link to="/configuracoes/contas" className="mt-4 inline-block text-[14px] text-accent hover:underline">
+                  Cadastre sua conta para ver o saldo →
+                </Link>
+              )
+            )}
+          </section>
+
+          {/* Month: what came in, what went out, what is left to pay */}
+          {s && data?.month === month ? (
+            <section aria-label="Resumo do mês" className="sheet overflow-hidden">
+              <div className="divide-y divide-rule md:grid md:grid-cols-3 md:divide-x md:divide-y-0">
+                <MonthStat label="Entrou" cents={inCents} tone="text-paid" hint={toReceiveCents > 0 ? `+${formatBRL(toReceiveCents)} a receber` : null} />
+                <MonthStat label="Saiu" cents={s.expenses.paidCents} />
+                <MonthStat
+                  label="A pagar"
+                  cents={s.expenses.remainingCents}
+                  hint={pendingCount === 0 ? "tudo pago" : s.overdueCount > 0 ? `${s.overdueCount} atrasada${s.overdueCount > 1 ? "s" : ""}` : `${pendingCount} ${pendingCount === 1 ? "conta" : "contas"}`}
+                  hintTone={s.overdueCount > 0 ? "font-[600] text-late" : undefined}
+                />
+              </div>
+              <div className={cn("flex items-center gap-3 border-t px-4 py-3 md:px-5", leftCents < 0 ? "border-late/25 bg-late-soft" : "border-paid/20 bg-paid-soft")}>
+                {leftCents < 0 ? <AlertTriangle className="size-5 shrink-0 text-late" aria-hidden /> : <CircleCheck className="size-5 shrink-0 text-paid" aria-hidden />}
+                <div className="min-w-0 flex-1">
+                  <p className={cn("text-[14.5px] font-[620]", leftCents < 0 ? "text-late" : "text-paid")}>{leftCents < 0 ? "Mês no vermelho" : "Mês no azul"}</p>
+                  {leftHint && <p className="text-[12px] text-muted">{leftHint}</p>}
+                </div>
+                <div className="text-right">
+                  <p className="text-[12px] text-muted">{leftCents < 0 ? "falta" : "sobra"}</p>
+                  <RollingMoney cents={Math.abs(leftCents)} className={cn("display block text-[20px] md:text-[24px]", leftCents < 0 ? "text-late" : "text-paid")} />
+                </div>
+              </div>
+            </section>
+          ) : (
+            !error && <Skeleton className="h-[150px] rounded-[14px] md:h-[124px]" />
+          )}
+
+          {debts.meta?.totals?.owedCents > 0 && (
+            <Link to="/dinheiro#dividas" className="sheet flex items-center gap-3 px-4 py-3 transition-colors hover:bg-sunk">
+              <HandHeart className="size-5 shrink-0 text-muted" aria-hidden />
+              <span className="min-w-0 flex-1 text-[14px]">
+                Você deve <span className="num font-[600]">{formatBRL(debts.meta.totals.owedCents)}</span> para {debts.meta.totals.people} {debts.meta.totals.people === 1 ? "pessoa" : "pessoas"}
+              </span>
+              <ChevronRight className="size-4 text-muted" aria-hidden />
+            </Link>
+          )}
+
+          {month === currentMonth() && data?.month === month && (
+            <FirstSteps
+              accounts={accounts.data}
+              rules={rules.data}
+              cards={cards.data}
+              items={data.items}
+              onAddSalary={() => openRule("SALARY")}
+              onAddBill={() => openRule("EXPENSE")}
+              onAddLoan={() => setLoanOpen(true)}
+            />
+          )}
+
+          {/* What is left to pay: earlier months first, then this month */}
+          {data?.month === month && (
+            <section className={cn("sheet overflow-hidden", data.carryOver.length > 0 && "border-late/30")}>
+              <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2.5 md:px-5">
+                <h2 className="text-[16px] font-[650] tracking-[-0.01em]">Para pagar</h2>
+                {toPay.length > 0 && (
+                  <span className="text-[13px] text-muted">
+                    {toPay.length} {toPay.length === 1 ? "conta" : "contas"} · <span className="num font-[600] text-ink">{formatBRL(toPay.reduce((t, i) => t + i.amountCents, 0))}</span>
+                  </span>
+                )}
+              </div>
+              {data.carryOver.length > 0 && (
+                <p className="flex items-center gap-2 bg-late-soft px-4 py-2 text-[13px] text-late md:px-5">
+                  <AlertTriangle className="size-4 shrink-0" aria-hidden />
+                  {data.carryOver.length === 1 ? "1 ficou de um mês anterior" : `${data.carryOver.length} ficaram de meses anteriores`}
+                </p>
+              )}
+              {toPay.length ? (
+                <ul className="divide-y divide-rule border-t border-rule">
+                  {(showAllToPay ? toPay : toPay.slice(0, TO_PAY_PREVIEW)).map((item, i) => (
+                    <SheetRow
+                      key={item.id}
+                      item={item}
+                      index={i + 1}
+                      timing={item.month < currentMonth() ? "past" : timing}
+                      busy={busyId === item.id}
+                      fresh={freshId === item.id}
+                      monthTag={item.month !== month ? monthShort(item.month) : undefined}
+                      {...rowHandlers}
+                    />
+                  ))}
+                </ul>
+              ) : (
+                <p className="flex items-center gap-2 border-t border-rule px-4 py-3 text-[14px] text-paid md:px-5">
+                  <CircleCheck className="size-4" aria-hidden /> Tudo pago neste mês.
+                </p>
+              )}
+              {toPay.length > TO_PAY_PREVIEW && (
+                <button type="button" onClick={() => setShowAllToPay((v) => !v)} className="w-full border-t border-rule px-4 py-2.5 text-[13px] font-[540] text-accent transition-colors hover:bg-sunk">
+                  {showAllToPay ? "Mostrar menos" : `Ver todas (${toPay.length})`}
+                </button>
+              )}
+            </section>
+          )}
+
+          {!hasAccounts && accounts.data && user?.onboardingCompletedAt && (
+            <Link to="/configuracoes/contas" className="sheet flex items-start gap-3 px-4 py-3 text-sm transition-colors hover:border-accent">
+              <Wallet className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+              <span>
+                <span className="font-[600]">Cadastre sua conta principal</span>
+                <span className="block text-muted">Assim, cada linha marcada como paga já atualiza o seu saldo.</span>
+              </span>
+            </Link>
+          )}
+        </>
+      )}
+
+      {part !== "summary" && (
+        <>
+          {/* The sheet */}
+          <div>
+            <MonthTabs month={month} onChange={go} />
+
+            {error ? (
+              <ErrorState error={error} onRetry={reload} className="mt-4" />
+            ) : !data || data.month !== month ? (
+              <div className="sheet flex flex-col gap-3 rounded-tl-none p-5">
+                <Skeleton className="h-24" />
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <Skeleton key={i} className="h-10" />
+                ))}
+              </div>
+            ) : (
+              <div
+                key={month}
+                className={cn(
+                  "sheet overflow-hidden rounded-tl-none",
+                  direction === "right" && "animate-[slide-from-right_360ms_cubic-bezier(.2,.8,.2,1)]",
+                  direction === "left" && "animate-[slide-from-left_360ms_cubic-bezier(.2,.8,.2,1)]",
+                )}
+              >
+                {/* Column headers (desktop) */}
+                <div className="hidden grid-cols-[28px_22px_1fr_96px_150px_120px_32px] gap-x-3 px-4 py-2 md:grid">
+                  <span className="label text-right">#</span>
+                  <span className="label">Ok</span>
+                  <span className="label">{part === "out" ? "Saída" : "Entrada"}</span>
+                  <span className="label">Data</span>
+                  <span className="label pr-2 text-right">Valor</span>
+                  <span className="label">Situação</span>
+                  <span />
+                </div>
+
+                <div key={part} className="animate-[fade-up_200ms_ease-out]">
+                  {part === "out" && (
+                    <>
+                      {/* Everything that goes out: fixed bills, cards and loans, one-off spending */}
+                      <SectionHead title="Contas fixas" aside={<GroupTotal items={fixedBills} paid />} />
+                      <ul className="divide-y divide-rule stagger">{fixedBills.map((item) => row(item))}</ul>
+                      <AddLine onClick={() => openRule("EXPENSE")}>nova conta fixa</AddLine>
+
+                      {cardBills.length > 0 && (
+                        <>
+                          <SectionHead title="Cartões e empréstimos" aside={<GroupTotal items={cardBills} paid />} />
+                          <ul className="divide-y divide-rule stagger">{cardBills.map((item) => row(item))}</ul>
+                        </>
+                      )}
+
+                      <SectionHead title="Saídas avulsas" note={oneOffBills.length > 1 ? "mais recente primeiro" : undefined} aside={oneOffBills.length > 0 && <GroupTotal items={oneOffBills} />} />
+                      <AddLine onClick={() => setQuick("expense")}>{oneOffBills.length ? "nova saída" : "nenhuma saída avulsa · registrar saída"}</AddLine>
+                      {oneOffBills.length > 0 && <ul className="divide-y divide-rule border-t border-rule stagger">{oneOffBills.map((item) => row(item))}</ul>}
+                    </>
+                  )}
+
+                  {part === "in" && (
+                    <>
+                      {salaries.length > 0 && (
+                        <>
+                          <SectionHead title="Salário" aside={<GroupTotal items={salaries} tone="paid" />} />
+                          <ul className="divide-y divide-rule">{salaries.map((item) => row(item))}</ul>
+                        </>
+                      )}
+                      <SectionHead title="Entradas avulsas" note={extras.length > 1 ? "mais recente primeiro" : undefined} aside={extras.length > 0 && <GroupTotal items={extras} tone="paid" />} />
+                      <AddLine onClick={() => setQuick("income")}>{extras.length ? "nova entrada" : "nenhuma entrada avulsa · registrar entrada"}</AddLine>
+                      {extras.length > 0 && <ul className="divide-y divide-rule border-t border-rule">{extras.map((item) => row(item))}</ul>}
+                    </>
+                  )}
+                </div>
+
+                {/* Totals, accounting style. This month: from the accounts; other months: in − bills. */}
+                {byAccount ? (
+                  <div className="border-t border-rule-strong bg-sunk py-3">
+                    <TotalLine label="Na conta hoje" cents={availableCents} />
+                    {toReceiveCents > 0 && <TotalLine label="+ A receber" cents={toReceiveCents} tone="paid" />}
+                    <TotalLine label="− A pagar" cents={toPayCents} />
+                    <TotalLine label={leftCents < 0 ? "Falta no mês" : "Sobra no mês"} cents={leftCents} strong tone={leftCents < 0 ? "late" : "paid"} />
+                    <p className="px-4 pt-1 text-[12px] text-muted md:pl-[52px]">Reserva, investimentos e Caju ficam de fora.</p>
+                  </div>
+                ) : (
+                  <div className="border-t border-rule-strong bg-sunk py-3">
+                    <TotalLine label="Salário" cents={s.salary.plannedCents} />
+                    {s.extras.receivedCents > 0 && <TotalLine label="+ Extras recebidos" cents={s.extras.receivedCents} tone="paid" />}
+                    {s.loansReceived?.receivedCents > 0 && <TotalLine label="+ Empréstimos recebidos" cents={s.loansReceived.receivedCents} tone="paid" />}
+                    <TotalLine label="− Contas do mês" cents={s.expenses.plannedCents} />
+                    <TotalLine label={s.balanceCents < 0 ? "Falta no mês" : "Sobra no mês"} cents={s.balanceCents} strong tone={s.balanceCents < 0 ? "late" : "paid"} />
+                    {s.resultCents !== s.balanceCents && (
+                      <p className="px-4 pt-1 text-[12px] text-muted md:pl-[52px]">
+                        Só salário − contas: {s.resultCents < 0 ? "falta" : "sobra"} {formatBRL(Math.abs(s.resultCents))}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
             )}
           </div>
-        )}
-      </div>
 
-      {!hasAccounts && accounts.data && user?.onboardingCompletedAt && (
-        <Link to="/configuracoes/contas" className="sheet flex items-start gap-3 px-4 py-3 text-sm transition-colors hover:border-accent">
-          <Wallet className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-          <span>
-            <span className="font-[600]">Cadastre sua conta principal</span>
-            <span className="block text-muted">Assim, cada linha marcada como paga já atualiza o seu saldo.</span>
-          </span>
-        </Link>
+          <p className="text-center text-[12px] text-faint">Dica: clique em qualquer valor para editar, como numa planilha.</p>
+        </>
       )}
-
-      <p className="text-center text-[12px] text-faint">Dica: clique em qualquer valor para editar, como numa planilha.</p>
 
       <ItemFormDialog open={itemForm.open} kind={itemForm.kind} item={itemForm.item} month={month} onClose={() => setItemForm((f) => ({ ...f, open: false }))} onSaved={refresh} />
       <RecurringFormDialog
@@ -576,7 +666,14 @@ export function MonthPage() {
           ))}
         </dl>
       </Dialog>
-      <QuickEntryDialog open={quick === "expense" || quick === "income"} mode={quick === "income" ? "income" : "expense"} accounts={accounts.data} cards={cards.data} onClose={() => setQuick(null)} onSaved={refresh} />
+      <QuickEntryDialog
+        open={quick === "expense" || quick === "income"}
+        mode={quick === "income" ? "income" : "expense"}
+        accounts={accounts.data}
+        cards={cards.data}
+        onClose={() => setQuick(null)}
+        onSaved={refresh}
+      />
       <TransferDialog open={quick === "invest"} accounts={accounts.data} onClose={() => setQuick(null)} onSaved={refresh} />
       <PaidDateDialog key={dateItem?.id ?? "none"} open={Boolean(dateItem)} item={dateItem} onClose={() => setDateItem(null)} onSaved={refresh} />
       <PayDialog open={Boolean(payItem)} item={payItem} accounts={accounts.data} onClose={() => setPayItem(null)} onSaved={refresh} />
