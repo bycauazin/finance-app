@@ -61,6 +61,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `npm run db:migrate` | cria/aplica migrations e regenera o Prisma Client |
 | `npm run db:deploy` | aplica migrations pendentes (banco do `.env`) |
 | `npm run db:deploy:prod` | aplica migrations pendentes no banco de produção, lendo **só** `.env.production` (ignorado pelo Git) |
+| `npm run db:status:prod` | só leitura: mostra migração com falha (e o erro) e o que existe no banco de produção |
 | `npm run user:create` | cria um usuário já confirmado (senha digitada, nunca no repositório) |
 | `npm run mail:test -- email@exemplo.com` | manda um e-mail de teste com a configuração do `.env` |
 | `npm run user:disable-2fa -- email@exemplo.com` | emergência: desliga a verificação em duas etapas de uma conta (celular e códigos perdidos) |

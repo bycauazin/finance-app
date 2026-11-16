@@ -16,6 +16,7 @@
     "db:migrate": "prisma migrate dev && prisma generate",
     "db:deploy": "prisma migrate deploy && prisma generate",
     "db:deploy:prod": "node --env-file=.env.production node_modules/prisma/build/index.js migrate deploy",
+    "db:status:prod": "node --env-file=.env.production scripts/migration-status.js",
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
     "db:copy": "node --env-file-if-exists=.env scripts/copy-data.js",
