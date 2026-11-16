@@ -1,5 +1,5 @@
 import { ArrowDownRight, ArrowUpRight, ChevronDown, CircleHelp, Minus } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ItemChip } from "@/components/ui/ItemIcon";
 import { cn } from "@/lib/cn";
@@ -278,8 +278,7 @@ export function TopSpending({ items, categories = [], n = 5 }) {
   return (
     <Section
       title="Maiores saídas do mês"
-      hint="O valor que saiu neste mês: de parcela, só a parcela do mês"
-      help="Cada valor que saiu neste mês, do maior para o menor: uma compra, uma parcela ou uma conta. Parcela conta só pelo valor deste mês (iPhone 9/12 = a 9ª parcela), não pelo preço total. A fatura do cartão aparece aberta nas compras que tem dentro."
+      help="Do maior para o menor. Parcela conta só o valor do mês, não o preço total."
     >
       <ul className="divide-y divide-rule border-t border-rule">
         {top.map((l, i) => (
@@ -660,24 +659,51 @@ export function Commitments({ cards, loans, from }) {
 }
 
 /**
- * Two columns that end at about the same height: each block goes to the
- * shorter column, using an estimate of its height (`h`, in px). On phones the
- * blocks stay in their original order, one under the other.
+ * Most even split of blocks of `heights` (px) into two columns. Few blocks
+ * (≤ 10): try every split. The first block always starts the left column and
+ * each column keeps the original order. Returns a bit mask: bit i = column of block i.
+ */
+function bestSplit(heights) {
+  let best = { diff: Infinity, mask: 0 };
+  for (let mask = 0; mask < 1 << heights.length; mask += 2) {
+    const h = [0, 0];
+    heights.forEach((x, i) => (h[(mask >> i) & 1] += x + 16));
+    const diff = Math.abs(h[0] - h[1]);
+    if (diff < best.diff) best = { diff, mask };
+  }
+  return best.mask;
+}
+
+/**
+ * Two columns that end on the same line, like one square.
+ * 1. First paint uses the height estimates (`h`) to split the blocks.
+ * 2. Before the screen shows it, the real heights are measured and the
+ *    split is redone with them (so the gap left is as small as possible).
+ * 3. The last card of each column stretches to close what is left, so both
+ *    columns end together even after a "Ver todos" opens a list.
+ * On phones the blocks stay in their order, one under the other.
  * @param {{ blocks: { key: string, node: React.ReactNode, h: number }[] }} props
  */
 export function Balanced({ blocks }) {
   const shown = blocks.filter((b) => b && b.node);
-  // Few blocks (≤ 10): try every split, keep the most even one; the first
-  // block always starts the left column and each column keeps the order.
-  let best = { diff: Infinity, mask: 0 };
-  for (let mask = 0; mask < 1 << shown.length; mask += 2) {
-    const h = [0, 0];
-    shown.forEach((b, i) => (h[(mask >> i) & 1] += b.h + 16));
-    const diff = Math.abs(h[0] - h[1]);
-    if (diff < best.diff) best = { diff, mask };
-  }
+  const sig = shown.map((b) => `${b.key}:${b.h}`).join("|");
+  const [measured, setMeasured] = useState(null);
+  const refs = useRef(new Map());
+  const ready = measured?.sig === sig;
+  const mask = ready ? measured.mask : bestSplit(shown.map((b) => b.h));
+
+  // When the blocks change: measure their natural height (nothing is
+  // stretched yet) and split again, before the screen paints.
+  useLayoutEffect(() => {
+    if (ready) return;
+    const keys = sig.split("|").map((s) => s.slice(0, s.lastIndexOf(":")));
+    const heights = keys.map((k) => refs.current.get(k)?.offsetHeight ?? 0);
+    if (heights.some((h) => h === 0)) return; // two-column grid hidden (phone)
+    setMeasured({ sig, mask: bestSplit(heights) });
+  }, [ready, sig]);
+
   const cols = [[], []];
-  shown.forEach((b, i) => cols[(best.mask >> i) & 1].push(b));
+  shown.forEach((b, i) => cols[(mask >> i) & 1].push(b));
   return (
     <>
       <div className="report-in flex flex-col gap-4 md:hidden">
@@ -685,11 +711,17 @@ export function Balanced({ blocks }) {
           <div key={b.key}>{b.node}</div>
         ))}
       </div>
-      <div className="hidden items-start gap-4 md:grid md:grid-cols-2">
+      <div className={cn("hidden gap-4 md:grid md:grid-cols-2", ready ? "items-stretch" : "items-start")}>
         {cols.map((col, i) => (
           <div key={i} className="report-in flex flex-col gap-4">
-            {col.map((b) => (
-              <div key={b.key}>{b.node}</div>
+            {col.map((b, j) => (
+              <div
+                key={b.key}
+                ref={(el) => (el ? refs.current.set(b.key, el) : refs.current.delete(b.key))}
+                className={cn(ready && j === col.length - 1 && "flex flex-1 flex-col [&>*]:flex-1")}
+              >
+                {b.node}
+              </div>
             ))}
           </div>
         ))}
