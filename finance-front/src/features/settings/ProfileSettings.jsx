@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
+import { Field, Input, PasswordInput } from "@/components/ui/Field";
 import { Card, CardHeader } from "@/components/ui/Layout";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
@@ -106,7 +106,7 @@ function EmailCard() {
           {(a11y) => <Input {...a11y} type="email" autoComplete="email" {...register("newEmail")} />}
         </Field>
         <Field label="Senha atual" error={errors.currentPassword?.message}>
-          {(a11y) => <Input {...a11y} type="password" autoComplete="current-password" {...register("currentPassword")} />}
+          {(a11y) => <PasswordInput {...a11y} autoComplete="current-password" {...register("currentPassword")} />}
         </Field>
         <div className="sm:col-span-2">
           <Button type="submit" loading={isSubmitting}>
@@ -144,13 +144,13 @@ function PasswordCard() {
       <CardHeader title="Senha" description="Ao trocar a senha, todos os outros dispositivos são desconectados." />
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-5 p-5 sm:grid-cols-3">
         <Field label="Senha atual" error={errors.currentPassword?.message}>
-          {(a11y) => <Input {...a11y} type="password" autoComplete="current-password" {...register("currentPassword")} />}
+          {(a11y) => <PasswordInput {...a11y} autoComplete="current-password" {...register("currentPassword")} />}
         </Field>
         <Field label="Nova senha" error={errors.newPassword?.message} hint="Mínimo de 10 caracteres.">
-          {(a11y) => <Input {...a11y} type="password" autoComplete="new-password" {...register("newPassword")} />}
+          {(a11y) => <PasswordInput {...a11y} autoComplete="new-password" {...register("newPassword")} />}
         </Field>
         <Field label="Confirmar nova senha" error={errors.confirmPassword?.message}>
-          {(a11y) => <Input {...a11y} type="password" autoComplete="new-password" {...register("confirmPassword")} />}
+          {(a11y) => <PasswordInput {...a11y} autoComplete="new-password" {...register("confirmPassword")} />}
         </Field>
         <div className="sm:col-span-3">
           <Button type="submit" loading={isSubmitting}>

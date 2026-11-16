@@ -6,7 +6,7 @@ import { Link, useNavigate } from "react-router";
 import { z } from "zod";
 import { AuthFooter, AuthNotice, AuthShell, authLink } from "@/components/layout/AuthShell";
 import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
+import { Field, Input, PasswordInput } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { handleFormError } from "@/lib/form-errors";
@@ -114,10 +114,10 @@ export function ResetPasswordPage() {
         <>
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 flex flex-col gap-5">
             <Field label="Nova senha" error={errors.password?.message} hint="Mínimo de 10 caracteres.">
-              {(a11y) => <Input {...a11y} type="password" autoComplete="new-password" autoFocus {...register("password")} />}
+              {(a11y) => <PasswordInput {...a11y} autoComplete="new-password" autoFocus {...register("password")} />}
             </Field>
             <Field label="Confirmar nova senha" error={errors.confirmPassword?.message}>
-              {(a11y) => <Input {...a11y} type="password" autoComplete="new-password" {...register("confirmPassword")} />}
+              {(a11y) => <PasswordInput {...a11y} autoComplete="new-password" {...register("confirmPassword")} />}
             </Field>
             <Button type="submit" size="lg" loading={isSubmitting} className="group mt-2 justify-between">
               Salvar nova senha

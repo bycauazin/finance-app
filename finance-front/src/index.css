@@ -468,3 +468,9 @@ dialog[open] form > *:nth-child(n + 6) { animation-delay: 200ms; }
   from { transform: scale(0.6); opacity: 0.45; }
   to { transform: scale(1.8); opacity: 0; }
 }
+
+/* Edge draws its own eye on password fields; PasswordInput already has one. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}

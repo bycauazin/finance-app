@@ -7,7 +7,7 @@ import { z } from "zod";
 import { useAuth } from "@/auth/AuthProvider";
 import { AuthFooter, AuthNotice, AuthShell, authLink } from "@/components/layout/AuthShell";
 import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
+import { Field, Input, PasswordInput } from "@/components/ui/Field";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
@@ -94,7 +94,7 @@ export function LoginPage() {
         </Field>
         <div className="flex flex-col gap-1.5">
           <Field label="Senha" error={errors.password?.message}>
-            {(a11y) => <Input {...a11y} type="password" autoComplete="current-password" {...register("password")} />}
+            {(a11y) => <PasswordInput {...a11y} autoComplete="current-password" {...register("password")} />}
           </Field>
           <Link to="/esqueci-senha" className="self-end text-[13px] font-[540] text-accent hover:underline">
             Esqueci minha senha

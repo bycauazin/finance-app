@@ -1,4 +1,5 @@
-import { useId } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { useId, useState } from "react";
 import { cn } from "@/lib/cn";
 
 export const controlClass = cn(
@@ -39,6 +40,27 @@ export function Field({ label, error, hint, optional, className, children }) {
 
 export function Input({ className, ...props }) {
   return <input className={cn(controlClass, className)} {...props} />;
+}
+
+/** Password field with an eye button to show or hide what was typed. */
+export function PasswordInput({ className, ...props }) {
+  const [visible, setVisible] = useState(false);
+  const Icon = visible ? EyeOff : Eye;
+  return (
+    <div className="relative">
+      <input {...props} type={visible ? "text" : "password"} className={cn(controlClass, "pr-11", className)} />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? "Esconder senha" : "Mostrar senha"}
+        aria-pressed={visible}
+        title={visible ? "Esconder senha" : "Mostrar senha"}
+        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-sm text-subtle transition-colors hover:text-fg focus-visible:text-accent focus-visible:outline-none"
+      >
+        <Icon className="size-[18px]" aria-hidden />
+      </button>
+    </div>
+  );
 }
 
 export function Select({ className, children, ...props }) {

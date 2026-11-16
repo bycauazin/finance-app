@@ -7,7 +7,7 @@ import { z } from "zod";
 import { useAuth } from "@/auth/AuthProvider";
 import { AuthFooter, AuthNotice, AuthShell, authLink } from "@/components/layout/AuthShell";
 import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
+import { Field, Input, PasswordInput } from "@/components/ui/Field";
 import { Spinner } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
@@ -119,10 +119,10 @@ export function SignupPage() {
               {(a11y) => <Input {...a11y} type="email" autoComplete="email" {...register("email")} />}
             </Field>
             <Field label="Senha" error={errors.password?.message} hint="Mínimo de 10 caracteres.">
-              {(a11y) => <Input {...a11y} type="password" autoComplete="new-password" {...register("password")} />}
+              {(a11y) => <PasswordInput {...a11y} autoComplete="new-password" {...register("password")} />}
             </Field>
             <Field label="Confirmar senha" error={errors.confirmPassword?.message}>
-              {(a11y) => <Input {...a11y} type="password" autoComplete="new-password" {...register("confirmPassword")} />}
+              {(a11y) => <PasswordInput {...a11y} autoComplete="new-password" {...register("confirmPassword")} />}
             </Field>
             <Button type="submit" size="lg" loading={isSubmitting} className="group mt-2 justify-between">
               Criar conta
