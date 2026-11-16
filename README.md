@@ -90,6 +90,18 @@ $env:DATABASE_URL="postgresql://...neon.tech/neondb?sslmode=require"; npm run db
 Remove-Item Env:DATABASE_URL
 ```
 
+Para levar os dados do banco local para o Neon (uma vez, com o Neon já com as tabelas e vazio):
+
+```powershell
+cd finance-back
+$env:TARGET_DATABASE_URL="postgresql://...neon.tech/neondb?sslmode=require"; npm run db:copy
+Remove-Item Env:TARGET_DATABASE_URL
+```
+
+Tudo vai numa transação só (ou copia tudo, ou nada), e no fim ele confere a quantidade de cada tabela.
+Sessões e links de e-mail não são copiados. Como o `AUTH_SECRET` de produção é outro, entre no site
+publicado com "Esqueci minha senha".
+
 Função e banco na mesma região (`gru1` = São Paulo, em `vercel.json`) deixam cada resposta rápida.
 
 ## Testes
