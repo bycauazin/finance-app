@@ -1,3 +1,4 @@
+import nodemailer from "nodemailer";
 import { env } from "../../config/env.js";
 import { AppError } from "../../shared/errors.js";
 import logger from "../logger.js";
@@ -6,6 +7,8 @@ import logger from "../logger.js";
  * Sends e-mails. MAIL_PROVIDER picks how:
  * - "console" (development): prints the e-mail in the API terminal, so links
  *   can be opened without any e-mail service;
+ * - "gmail": sends it from a Gmail account through Google's SMTP server
+ *   (Nodemailer; GMAIL_USER + GMAIL_APP_PASSWORD);
  * - "resend": sends it through the Resend API (RESEND_API_KEY, MAIL_FROM).
  * In tests, messages are kept in `outbox` instead.
  */
@@ -30,6 +33,8 @@ class MailService {
       return;
     }
 
+    if (env.MAIL_PROVIDER === "gmail") return this.sendWithGmail(message);
+
     let response;
     try {
       response = await fetch("https://api.resend.com/emails", {
@@ -44,6 +49,26 @@ class MailService {
     }
     if (!response.ok) {
       logger.error("E-mail provider rejected the message", { status: response.status, subject: message.subject });
+      throw mailFailed();
+    }
+  }
+
+  /** Google's SMTP server over TLS, signed in with the app password. */
+  async sendWithGmail(message) {
+    this._gmail ??= nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: { user: env.GMAIL_USER, pass: env.GMAIL_APP_PASSWORD },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+    });
+    try {
+      await this._gmail.sendMail({ from: env.MAIL_FROM, to: message.to, subject: message.subject, text: message.text, html: message.html });
+    } catch (error) {
+      // Only the code: the error text can echo the address or the server reply.
+      logger.error("Gmail did not send the message", { subject: message.subject, code: error?.code, responseCode: error?.responseCode });
       throw mailFailed();
     }
   }

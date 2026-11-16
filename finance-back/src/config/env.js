@@ -28,11 +28,20 @@ const schema = z
       .enum(["true", "false"])
       .default("true")
       .transform((v) => v === "true"),
-    /** "console" prints e-mails in the terminal (development); "resend" sends them for real. */
-    MAIL_PROVIDER: z.enum(["console", "resend"]).default("console"),
+    /**
+     * "console" prints e-mails in the terminal (development); "gmail" sends
+     * them from a Gmail account (app password); "resend" through resend.com.
+     */
+    MAIL_PROVIDER: z.enum(["console", "gmail", "resend"]).default("console"),
+    /** Gmail address that sends the e-mails, and its 16-letter app password (not the account password). */
+    GMAIL_USER: z.string().optional(),
+    GMAIL_APP_PASSWORD: z
+      .string()
+      .optional()
+      .transform((v) => v?.replace(/\s+/g, "")),
     RESEND_API_KEY: z.string().optional(),
-    /** Sender shown in the e-mails, e.g. "Finance <nao-responda@seudominio.com.br>". */
-    MAIL_FROM: z.string().default("Finance <onboarding@resend.dev>"),
+    /** Sender shown in the e-mails. Default: "Finance <GMAIL_USER>" with Gmail. */
+    MAIL_FROM: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV !== "test" && (!data.AUTH_SECRET || data.AUTH_SECRET.length < 32)) {
@@ -41,6 +50,14 @@ const schema = z
         path: ["AUTH_SECRET"],
         message: `missing or shorter than 32 characters. Generate one with:\n      ${GENERATE_SECRET}\n    and paste it in .env as AUTH_SECRET="..."`,
       });
+    }
+    if (data.MAIL_PROVIDER === "gmail") {
+      if (!data.GMAIL_USER || !z.email().safeParse(data.GMAIL_USER).success) {
+        ctx.addIssue({ code: "custom", path: ["GMAIL_USER"], message: "required when MAIL_PROVIDER=gmail (the Gmail address that sends the e-mails)" });
+      }
+      if (!data.GMAIL_APP_PASSWORD || data.GMAIL_APP_PASSWORD.length !== 16) {
+        ctx.addIssue({ code: "custom", path: ["GMAIL_APP_PASSWORD"], message: "the 16-letter app password from myaccount.google.com/apppasswords (not your Gmail password)" });
+      }
     }
     if (data.MAIL_PROVIDER === "resend" && !data.RESEND_API_KEY) {
       ctx.addIssue({ code: "custom", path: ["RESEND_API_KEY"], message: "required when MAIL_PROVIDER=resend" });
@@ -57,6 +74,7 @@ if (!parsed.success) {
 export const env = Object.freeze({
   ...parsed.data,
   AUTH_SECRET: parsed.data.AUTH_SECRET ?? TEST_AUTH_SECRET,
+  MAIL_FROM: parsed.data.MAIL_FROM || (parsed.data.MAIL_PROVIDER === "gmail" ? `Finance <${parsed.data.GMAIL_USER}>` : "Finance <onboarding@resend.dev>"),
   isProduction: parsed.data.NODE_ENV === "production",
   isTest: parsed.data.NODE_ENV === "test",
 });

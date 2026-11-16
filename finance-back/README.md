@@ -60,6 +60,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `npm run db:migrate` | cria/aplica migrations e regenera o Prisma Client |
 | `npm run db:deploy` | aplica migrations pendentes |
 | `npm run user:create` | cria um usuário já confirmado (senha digitada, nunca no repositório) |
+| `npm run mail:test -- email@exemplo.com` | manda um e-mail de teste com a configuração do `.env` |
 | `npm test` | todos os testes (no Windows, rode a partir de `C:\…` com C maiúsculo) |
 | `npm run test:unit` / `test:integration` | só uma parte |
 
