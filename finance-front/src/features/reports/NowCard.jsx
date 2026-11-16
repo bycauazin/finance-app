@@ -1,4 +1,4 @@
-import { AlertTriangle, Settings2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, Settings2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
@@ -53,9 +53,6 @@ export function NowCard({ live, income, budget, toPayCount }) {
               </HelpPanel>
             )}
             <p className="display text-[38px] text-paid md:text-[44px]">{formatBRL(leftCents)}</p>
-            <p className="text-[13.5px] text-muted">
-              ≈ <span className="num font-[600] text-ink">{formatBRL(Math.floor(leftCents / daysLeft))}</span> por dia até o fim do mês
-            </p>
           </>
         )}
         <div className="mt-4 h-[7px] overflow-hidden rounded-full bg-sunk" title="Quanto do dinheiro do mês já está comprometido com contas">
@@ -70,41 +67,64 @@ export function NowCard({ live, income, budget, toPayCount }) {
       </div>
 
       {/* The sum, spelled out */}
-      <div className="grid border-t border-rule text-[13px] sm:grid-cols-3">
+      <div className="grid border-t border-rule text-[13.5px] sm:grid-cols-3">
         {[
-          { label: "Na conta hoje", cents: availableCents, hint: "contas do dia a dia" },
-          { label: "+ A receber", cents: toReceiveCents, hint: "salário que falta cair", tone: toReceiveCents > 0 && "text-paid" },
-          { label: "− A pagar", cents: toPayCents, hint: `${toPayCount} ${toPayCount === 1 ? "conta em aberto" : "contas em aberto"}` },
+          { label: "Na conta hoje", cents: availableCents },
+          { label: "A receber", cents: toReceiveCents, tone: toReceiveCents > 0 && "text-paid" },
+          { label: "A pagar", note: `${toPayCount} ${toPayCount === 1 ? "conta" : "contas"}`, cents: toPayCents },
         ].map((c) => (
           <div
             key={c.label}
-            className="flex items-center justify-between gap-3 border-b border-rule px-5 py-2.5 last:border-b-0 sm:flex-col sm:items-start sm:justify-start sm:gap-0 sm:border-r sm:border-b-0 sm:py-3 sm:last:border-r-0 md:px-5"
+            className="flex items-center justify-between gap-3 border-b border-rule px-5 py-2.5 last:border-b-0 sm:flex-col sm:items-start sm:justify-start sm:gap-0.5 sm:border-r sm:border-b-0 sm:py-3 sm:last:border-r-0 md:px-5"
           >
-            <div className="sm:contents">
-              <p className="text-muted sm:order-1">{c.label}</p>
-              <p className="text-[12.5px] text-muted sm:order-3">{c.hint}</p>
-            </div>
-            <p className={cn("num shrink-0 text-[16px] font-[600] sm:order-2 sm:mt-0.5", c.tone)}>{formatBRL(c.cents)}</p>
+            <p className="text-muted">
+              {c.label}
+              {c.note && <span className="text-faint"> · {c.note}</span>}
+            </p>
+            <p className={cn("num shrink-0 text-[16px] font-[600]", c.tone)}>{formatBRL(c.cents)}</p>
           </div>
         ))}
       </div>
 
-      {goalCents > 0 && (
-        <p className="border-t border-rule px-5 py-3 text-[13px] md:px-6">
-          <span className="text-muted">
-            Meta de guardar {budget.savingsPct}% do que entra: <span className="num font-[600] text-ink">{formatBRL(goalCents)}</span>.{" "}
-          </span>
-          {leftCents >= goalCents ? (
-            <span className="text-paid">Cabe neste mês — guardando, ainda sobram {formatBRL(leftCents - goalCents)}.</span>
-          ) : (
-            <span className="text-warn">Não cabe neste mês — faltam {formatBRL(goalCents - Math.max(leftCents, 0))}.</span>
-          )}
-        </p>
+      {goalCents > 0 ? (
+        <SavingGoal pct={budget.savingsPct} goalCents={goalCents} leftCents={leftCents} />
+      ) : (
+        <Link to="/configuracoes/metas" className="flex items-center justify-center gap-1.5 border-t border-rule px-4 py-2.5 text-[13px] font-[540] text-accent hover:bg-sunk">
+          <Settings2 className="size-4" aria-hidden /> Definir meta de guardar
+        </Link>
       )}
-
-      <Link to="/configuracoes/metas" className="flex items-center justify-center gap-1.5 border-t border-rule px-4 py-2.5 text-[13px] font-[540] text-accent hover:bg-sunk">
-        <Settings2 className="size-4" aria-hidden /> Ajustar metas
-      </Link>
     </section>
+  );
+}
+
+/** Saving goal: one line (fits or not); the numbers only when opened. */
+function SavingGoal({ pct, goalCents, leftCents }) {
+  const [open, setOpen] = useState(false);
+  const fits = leftCents >= goalCents;
+  return (
+    <div className="border-t border-rule">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-[13.5px] transition-colors hover:bg-sunk md:px-6">
+        <span className="text-muted">Meta de guardar {pct}%</span>
+        <span className="flex items-center gap-1.5">
+          <span className={cn("rounded-full px-2 py-[2px] text-[12px] font-[620]", fits ? "bg-paid-soft text-paid" : "bg-warn-soft text-warn")}>{fits ? "cabe neste mês" : "não cabe neste mês"}</span>
+          <ChevronDown className={cn("size-4 text-muted transition-transform", open && "rotate-180")} aria-hidden />
+        </span>
+      </button>
+      {open && (
+        <div className="space-y-1.5 border-t border-dashed border-rule bg-sunk/50 px-5 py-3 text-[13.5px] animate-[fade-up_160ms_ease-out] md:px-6">
+          <p className="flex justify-between gap-3">
+            <span className="text-muted">Guardar ({pct}% do que entra)</span>
+            <span className="num font-[600]">{formatBRL(goalCents)}</span>
+          </p>
+          <p className="flex justify-between gap-3">
+            <span className="text-muted">{fits ? "Guardando, ainda sobram" : "Falta para caber"}</span>
+            <span className={cn("num font-[600]", fits ? "text-paid" : "text-warn")}>{formatBRL(fits ? leftCents - goalCents : goalCents - Math.max(leftCents, 0))}</span>
+          </p>
+          <Link to="/configuracoes/metas" className="inline-flex items-center gap-1.5 pt-1 text-[13px] font-[540] text-accent hover:underline">
+            <Settings2 className="size-4" aria-hidden /> Ajustar metas
+          </Link>
+        </div>
+      )}
+    </div>
   );
 }

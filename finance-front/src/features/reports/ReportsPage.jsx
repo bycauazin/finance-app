@@ -74,7 +74,7 @@ export function ReportsPage() {
   const prevMonth = detailMonth ? shiftMonth(detailMonth, -1) : null;
   const before = useApi(prevMonth && prevMonth >= start ? `/months/${prevMonth}` : null);
   const prevItems = prevMonth && before.data?.month === prevMonth ? before.data.items : null;
-  const cards = useApi(view === "future" ? "/cards" : null);
+  const cards = useApi("/cards");
   const loans = useApi(view === "future" ? "/loans" : null);
 
   const closedScores = closed.map((r) => scoreOf(r.summary)).filter(Boolean);
@@ -92,23 +92,22 @@ export function ReportsPage() {
     const invoices = cardInvoices(items);
     return (
       <>
+        <OutMetrics summary={summary} />
         <UncategorizedNotice lines={lines} month={month} isCurrent={isCurrent} />
         <WhereItGoes rows={rowsByCategory} change={change} total={lines.reduce((t, l) => t + l.amountCents, 0)} />
         {invoices.length > 0 && <CardInvoices cards={invoices} lines={lines} />}
+        <DailySpending items={items} month={month} isCurrent={isCurrent} cards={cards.data ?? []} />
         {/* Estimated heights (px) so the two columns end together. */}
         <Balanced
           blocks={[
             isCurrent && { key: "upcoming", h: 70 + listH(Math.max(upcoming, 1), 58), node: <Upcoming items={items} carryOver={detail.data.carryOver} /> },
             { key: "top", h: 110 + Math.min(lines.length, 5) * 58, node: <TopSpending items={items} categories={categories} /> },
-            { key: "daily", h: 305, node: <DailySpending items={items} month={month} isCurrent={isCurrent} /> },
             !isCurrent && { key: "punctual", h: 150, node: <Punctuality items={items} /> },
             { key: "repeated", h: 95 + listH(Math.max(repeated.length, 1), 60), node: <RepeatedSpending rows={repeated} /> },
             { key: "subs", h: 95 + listH(Math.max(subs.list.length, 1), 58), node: <Subscriptions subs={subs} /> },
             paidFrom > 0 && { key: "accounts", h: 95 + paidFrom * 48, node: <ByAccount items={items} accounts={accounts.data ?? []} /> },
           ]}
         />
-        {/* The month's bills by group: useful, but a summary — it goes last. */}
-        <OutMetrics summary={summary} />
       </>
     );
   };

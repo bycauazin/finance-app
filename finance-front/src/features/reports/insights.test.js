@@ -113,7 +113,22 @@ describe("dailySpending / upcomingBills", () => {
   it("puts paid one-off spending on its day", () => {
     const days = dailySpending([line({ paidAt: "2026-11-03", amountCents: 100 }), line({ paidAt: "2026-11-03", amountCents: 50 }), line({ source: "RECURRING", paidAt: "2026-11-03" })], "2026-11");
     expect(days).toHaveLength(30);
-    expect(days[2]).toBe(150);
+    expect(days[2]).toEqual({ account: 150, card: 0 });
+  });
+
+  it("adds card purchases paid in one go on the purchase day, not installments", () => {
+    const cards = [
+      {
+        purchases: [
+          { installmentCount: 1, purchaseDate: "2026-11-05", totalCents: 4000 },
+          { installmentCount: 3, purchaseDate: "2026-11-05", totalCents: 9000 },
+          { installmentCount: 1, purchaseDate: "2026-10-30", totalCents: 1000 },
+        ],
+      },
+    ];
+    const days = dailySpending([], "2026-11", cards);
+    expect(days[4]).toEqual({ account: 0, card: 4000 });
+    expect(days.reduce((t, d) => t + d.card, 0)).toBe(4000);
   });
 
   it("lists open bills soonest first, undated last", () => {

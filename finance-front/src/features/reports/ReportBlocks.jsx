@@ -94,7 +94,7 @@ export function LimitedList({ items, limit = LIST_LIMIT, grid = false, plain = f
 function MetricTile({ m }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="bg-paper px-4 py-3 md:px-5">
+    <div className="bg-paper px-3 py-3 md:px-5">
       <dt className="-my-1 flex items-center gap-0.5 text-[13px] text-muted">
         {m.label}
         {m.help && <HelpButton open={open} onClick={() => setOpen((v) => !v)} about={m.label} />}
@@ -274,13 +274,12 @@ export function TopSpending({ items, categories = [], n = 5 }) {
   const singles = lines.filter((l) => l.group?.key !== CARD_LUMP.key);
   const byId = new Map(categories.map((c) => [c.id, c]));
   const top = topLines(singles, n);
-  const total = lines.reduce((t, l) => t + l.amountCents, 0);
   if (!top.length) return null;
   return (
     <Section
-      title="Maiores gastos, um a um"
-      hint={`Os ${top.length} maiores são ${pct(top.reduce((t, l) => t + l.amountCents, 0) / (total || 1))} do mês`}
-      help="Cada compra, parcela ou conta aparece sozinha. A fatura do cartão é aberta nas compras que tem dentro."
+      title="Maiores saídas do mês"
+      hint="O valor que saiu neste mês: de parcela, só a parcela do mês"
+      help="Cada valor que saiu neste mês, do maior para o menor: uma compra, uma parcela ou uma conta. Parcela conta só pelo valor deste mês (iPhone 9/12 = a 9ª parcela), não pelo preço total. A fatura do cartão aparece aberta nas compras que tem dentro."
     >
       <ul className="divide-y divide-rule border-t border-rule">
         {top.map((l, i) => (
@@ -348,101 +347,167 @@ export function Upcoming({ items, carryOver }) {
   );
 }
 
-/** Day-to-day (one-off) spending, one bar per day of the month. */
-export function DailySpending({ items, month, isCurrent }) {
-  const days = dailySpending(items, month);
+/** Round step for chart gridlines: 1, 2 or 5 × a power of ten. */
+function niceStep(x) {
+  if (x <= 0) return 100;
+  const pow = 10 ** Math.floor(Math.log10(x));
+  const n = x / pow;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * pow;
+}
+const shortBRL = (cents) => `R$ ${Math.round(cents / 100).toLocaleString("pt-BR")}`;
+
+/**
+ * Day-to-day spending, one bar per day, full width: what left the accounts
+ * (Pix, débito, dinheiro) and card purchases paid in one go, stacked. Tap a
+ * bar to read that day; the busiest day is shown first.
+ */
+export function DailySpending({ items, month, isCurrent, cards }) {
+  const [picked, setPicked] = useState(null);
+  const days = dailySpending(items, month, cards);
+  const sum = (d) => d.account + d.card;
   const upTo = isCurrent ? Number(today().slice(8, 10)) : days.length;
   const elapsed = days.slice(0, upTo);
-  const total = elapsed.reduce((t, c) => t + c, 0);
-  const busiest = elapsed.reduce((b, c, i) => (c > (elapsed[b] ?? 0) ? i : b), 0);
-  // One very big day would flatten all the others: cut its bar (marked) and scale by the next one.
-  const sorted = [...elapsed].filter((c) => c > 0).sort((a, b) => b - a);
-  const top = sorted[0] ?? 0;
-  const scale = sorted.length >= 3 && top > sorted[1] * 2.5 ? sorted[1] * 1.6 : Math.max(top, 1);
-  const pctOf = (c) => Math.min(100, (c / scale) * 100);
-  const ticks = [1, 5, 10, 15, 20, 25, days.length];
-  const at = (day) => `${((day - 0.5) / days.length) * 100}%`;
-  const labelPos = (day) => (day <= 3 ? "left-0" : day >= days.length - 2 ? "right-0" : "left-1/2 -translate-x-1/2");
+  const total = elapsed.reduce((t, d) => t + sum(d), 0);
+  const cardTotal = elapsed.reduce((t, d) => t + d.card, 0);
+  const busiest = elapsed.reduce((b, d, i) => (sum(d) > sum(elapsed[b]) ? i : b), 0);
+  const sel = picked ?? busiest;
+  const top = Math.max(...elapsed.map(sum), 0);
+  const step = niceStep(top / 4);
+  const scale = Math.max(step * Math.ceil(top / step), 1);
+  const lines = Array.from({ length: Math.round(scale / step) }, (_, i) => (i + 1) * step);
+  const pctOf = (c) => (c / scale) * 100;
+  const last = days.length;
+  const showTick = (day) => day === 1 || day % 5 === 0 || day === last;
+  const selDay = days[sel];
 
   return (
-    <Section title="Dia a dia" help="Quanto você gastou em cada dia no Pix, débito ou dinheiro. Compras no cartão e contas fixas não entram aqui.">
-      <dl className="grid grid-cols-3 gap-px border-y border-rule bg-rule text-[12.5px]">
-        <div className="bg-paper px-4 py-2.5 md:px-5">
-          <dt className="text-muted">{isCurrent ? "Até hoje" : "No mês"}</dt>
-          <dd className="num text-[17px] font-[650]">{formatBRL(total)}</dd>
+    <Section
+      title="Dia a dia"
+      className="[--d1:#4f5bd5] [--d2:#e2682f] dark:[--d1:#8390f2] dark:[--d2:#e57a45]"
+      help="Quanto você gastou em cada dia: Pix, débito, dinheiro e compras à vista no cartão. Parcelas, faturas e contas fixas não entram. Toque numa barra para ver o dia."
+    >
+      <dl className="grid grid-cols-3 gap-px border-y border-rule bg-rule">
+        <div className="bg-paper px-3 py-3 md:px-5">
+          <dt className="text-[12.5px] text-muted md:text-[13px]">{isCurrent ? "Até hoje" : "No mês"}</dt>
+          <dd className="num text-[16px] font-[650] whitespace-nowrap md:text-[20px]">{formatBRL(total)}</dd>
+          {cardTotal > 0 && <dd className="text-[12.5px] text-muted">{formatBRL(cardTotal)} no cartão</dd>}
         </div>
-        <div className="bg-paper px-4 py-2.5 md:px-5">
-          <dt className="text-muted">Dia que mais gastou</dt>
-          <dd className="num text-[17px] font-[650]">
-            {total > 0 ? (
-              <>
-                {busiest + 1}
-                <span className="text-[13px] font-[450] text-muted"> · {formatBRL(elapsed[busiest])}</span>
-              </>
-            ) : (
-              "—"
-            )}
-          </dd>
+        <div className="bg-paper px-3 py-3 md:px-5">
+          <dt className="text-[12.5px] text-muted md:text-[13px]">Dia que mais gastou</dt>
+          <dd className="num text-[16px] font-[650] whitespace-nowrap md:text-[20px]">{total > 0 ? `dia ${busiest + 1}` : "—"}</dd>
+          {total > 0 && <dd className="num text-[12.5px] text-muted">{formatBRL(sum(elapsed[busiest]))}</dd>}
         </div>
-        <div className="bg-paper px-4 py-2.5 md:px-5">
-          <dt className="text-muted">Dias sem gasto</dt>
-          <dd className="num text-[17px] font-[650]">
-            {elapsed.filter((c) => c === 0).length}
+        <div className="bg-paper px-3 py-3 md:px-5">
+          <dt className="text-[12.5px] text-muted md:text-[13px]">Dias sem gasto</dt>
+          <dd className="num text-[16px] font-[650] whitespace-nowrap md:text-[20px]">
+            {elapsed.filter((d) => sum(d) === 0).length}
             <span className="text-[13px] font-[450] text-muted"> de {upTo}</span>
           </dd>
         </div>
       </dl>
 
-      <div className="px-4 pt-7 pb-3 md:px-5">
-        <div className="relative h-[150px]" role="img" aria-label={`Gastos no Pix, débito e dinheiro por dia em ${monthShort(month)}`}>
-          <div className="flex h-full items-end gap-[3px] border-b border-rule-strong">
-            {days.map((c, i) => {
+      <div className="px-4 pt-4 pb-3 md:px-5">
+        {/* The day being read: the busiest one, or the bar tapped */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p className="text-[14px]">
+            <span className="font-[650]">Dia {sel + 1}</span>
+            <span className="num ml-2 font-[650]">{formatBRL(sum(selDay))}</span>
+            {selDay.account > 0 && selDay.card > 0 && (
+              <span className="text-[12.5px] text-muted">
+                {" "}
+                · {formatBRL(selDay.account)} na conta · {formatBRL(selDay.card)} no cartão
+              </span>
+            )}
+          </p>
+          <ul className="flex gap-3 text-[12.5px] text-muted" aria-label="Legenda">
+            <li className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-[3px] bg-[var(--d1)]" aria-hidden />
+              Pix, débito ou dinheiro
+            </li>
+            {cardTotal > 0 && (
+              <li className="flex items-center gap-1.5">
+                <span className="size-2.5 rounded-[3px] bg-[var(--d2)]" aria-hidden />
+                cartão à vista
+              </li>
+            )}
+          </ul>
+        </div>
+
+        <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
+          {/* Value scale */}
+          <div className="relative h-[200px] w-10 text-right text-[10.5px] text-faint tabular-nums md:h-[240px] md:w-12" aria-hidden>
+            {lines.map((v) => (
+              <span key={v} className="absolute right-0 translate-y-1/2 whitespace-nowrap" style={{ bottom: `${pctOf(v)}%` }}>
+                {shortBRL(v)}
+              </span>
+            ))}
+          </div>
+
+          <div className="relative h-[200px] md:h-[240px]" role="img" aria-label={`Gastos por dia em ${monthShort(month)}`}>
+            {lines.map((v) => (
+              <span key={v} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-rule" style={{ bottom: `${pctOf(v)}%` }} aria-hidden />
+            ))}
+            <div className="relative flex h-full items-end gap-[2px] border-b border-rule-strong md:gap-[5px]">
+              {days.map((d, i) => {
+                const future = i >= upTo;
+                const value = sum(d);
+                const dim = picked !== null && i !== sel;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    disabled={future}
+                    onClick={() => setPicked(i === picked ? null : i)}
+                    aria-label={`Dia ${i + 1}: ${formatBRL(value)}`}
+                    aria-pressed={i === sel}
+                    className={cn("flex h-full min-w-0 flex-1 flex-col justify-end rounded-t-[4px] transition-colors", !future && "hover:bg-sunk")}
+                  >
+                    {future ? (
+                      <span className="mb-[1px] block h-[2px] w-full rounded-full bg-rule" />
+                    ) : value === 0 ? (
+                      <span className="block h-[3px] w-full rounded-full bg-rule-strong" />
+                    ) : (
+                      <span
+                        className={cn(
+                          "flex w-full origin-bottom animate-[grow-up_600ms_cubic-bezier(.2,.8,.2,1)_backwards] flex-col overflow-hidden rounded-t-[4px] transition-opacity",
+                          dim && "opacity-45",
+                        )}
+                        style={{ height: `${Math.max(2, pctOf(value))}%`, animationDelay: `${i * 12}ms` }}
+                      >
+                        {d.card > 0 && <span className="bg-[var(--d2)]" style={{ flexGrow: d.card, flexBasis: 0 }} />}
+                        {d.account > 0 && <span className="bg-[var(--d1)]" style={{ flexGrow: d.account, flexBasis: 0 }} />}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Days axis: every day on wide screens, 1/5/10… on the phone; today marked */}
+          <span aria-hidden />
+          <div className="mt-1.5 flex gap-[2px] text-[10.5px] text-muted tabular-nums md:gap-[5px] md:text-[11px]" aria-hidden>
+            {days.map((_, i) => {
               const day = i + 1;
-              const future = i >= upTo;
-              const cut = !future && c > scale;
-              const isTop = !future && c > 0 && i === busiest;
+              const isToday = isCurrent && day === upTo;
               return (
-                <div key={i} className="relative flex h-full flex-1 items-end" title={future ? `Dia ${day}` : `Dia ${day}: ${formatBRL(c)}`}>
-                  {isTop && (
-                    <span className={cn("absolute -top-[22px] z-10 text-[11.5px] font-[650] whitespace-nowrap tabular-nums", labelPos(day))}>{formatBRL(c)}</span>
+                <span
+                  key={day}
+                  className={cn(
+                    "min-w-0 flex-1 text-center whitespace-nowrap",
+                    !showTick(day) && !isToday && i !== sel && "invisible md:visible",
+                    isToday && "font-[700] text-accent",
+                    i === sel && !isToday && "font-[650] text-ink",
                   )}
-                  {future ? (
-                    <span className="mb-[1px] block h-[2px] w-full rounded-full bg-rule" />
-                  ) : c === 0 ? (
-                    <span className="block h-[3px] w-full rounded-full bg-rule-strong" />
-                  ) : (
-                    <span
-                      className={cn("relative block w-full origin-bottom animate-[grow-up_600ms_cubic-bezier(.2,.8,.2,1)_backwards] rounded-t-[4px]", isTop ? "bg-ink" : "bg-ink/55")}
-                      style={{ height: `${Math.max(4, pctOf(c))}%`, animationDelay: `${i * 12}ms` }}
-                    >
-                      {cut && <span className="absolute inset-x-0 top-[14px] h-[3px] -skew-y-12 bg-paper" aria-hidden />}
-                    </span>
-                  )}
-                </div>
+                >
+                  {day}
+                </span>
               );
             })}
           </div>
         </div>
-        {/* Days axis, with today marked */}
-        <div className="relative mt-1.5 h-4 text-[11.5px] text-muted tabular-nums" aria-hidden>
-          {ticks.map((d) => (
-            <span key={d} className={cn("absolute -translate-x-1/2", isCurrent && Math.abs(d - upTo) <= 2 && "hidden")} style={{ left: at(d) }}>
-              {d}
-            </span>
-          ))}
-          {isCurrent && (
-            <span className="absolute -translate-x-1/2 font-[650] text-accent" style={{ left: at(upTo) }}>
-              hoje
-            </span>
-          )}
-        </div>
+        {isCurrent && <p className="mt-1 text-right text-[11.5px] text-accent">dia {upTo} = hoje</p>}
       </div>
-
-      {top > scale && (
-        <p className="border-t border-rule px-4 py-2.5 text-[13px] text-muted md:px-5">
-          Barra do dia {busiest + 1} cortada para caber.
-        </p>
-      )}
     </Section>
   );
 }

@@ -217,17 +217,23 @@ export function punctuality(items) {
 }
 
 /**
- * Day-to-day spending (one-off lines already paid) per day of the month `ym`.
- * @returns {number[]} cents per day, index 0 = day 1
+ * Spending per day of month `ym`: `account` = paid one-off lines (Pix, débito,
+ * dinheiro) on the day they were paid; `card` = card purchases paid in one go
+ * (installmentCount 1) on the day they were made. `cards` from GET /cards.
+ * @returns {{ account: number, card: number }[]}
  */
-export function dailySpending(items, ym) {
+export function dailySpending(items, ym, cards = []) {
   const [y, m] = ym.split("-").map(Number);
-  const days = Array(new Date(y, m, 0).getDate()).fill(0);
+  const days = Array.from({ length: new Date(y, m, 0).getDate() }, () => ({ account: 0, card: 0 }));
   for (const i of expensesOf(items)) {
     if (i.source !== "ONE_OFF" || i.status !== "PAID") continue;
     const date = i.paidAt ?? i.dueDate;
     if (!date || date.slice(0, 7) !== ym) continue;
-    days[Number(date.slice(8, 10)) - 1] += i.amountCents;
+    days[Number(date.slice(8, 10)) - 1].account += i.amountCents;
+  }
+  for (const p of cards.flatMap((c) => c.purchases ?? [])) {
+    if (p.installmentCount !== 1 || p.purchaseDate?.slice(0, 7) !== ym) continue;
+    days[Number(p.purchaseDate.slice(8, 10)) - 1].card += p.totalCents;
   }
   return days;
 }
