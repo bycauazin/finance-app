@@ -128,7 +128,7 @@ class AuthService {
     const existing = await UserDao.findByEmail(email);
     if (existing) {
       await PasswordService.hash(password); // same time as a real sign-up
-      await this.sendQuietly(email, mails.accountExists({ name: existing.name }));
+      this.sendInBackground(email, mails.accountExists({ name: existing.name }));
       return { email };
     }
 
@@ -141,7 +141,7 @@ class AuthService {
       throw error;
     }
     const token = await AuthTokenService.issue(user.id, "EMAIL_VERIFY", EMAIL_VERIFY_TTL_MINUTES);
-    await MailService.send({ to: email, ...mails.verifyEmail({ name: user.name, token }) });
+    this.sendInBackground(email, mails.verifyEmail({ name: user.name, token }));
     return { email };
   }
 
@@ -161,7 +161,7 @@ class AuthService {
     const user = await UserDao.findByEmail(email);
     if (!user || user.emailVerifiedAt) return;
     const token = await AuthTokenService.issue(user.id, "EMAIL_VERIFY", EMAIL_VERIFY_TTL_MINUTES);
-    await this.sendQuietly(email, mails.verifyEmail({ name: user.name, token }));
+    this.sendInBackground(email, mails.verifyEmail({ name: user.name, token }));
   }
 
   /** "Esqueci minha senha": e-mails a reset link if the account exists. Same answer either way. */
@@ -170,7 +170,7 @@ class AuthService {
     const user = await UserDao.findByEmail(email);
     if (!user) return;
     const token = await AuthTokenService.issue(user.id, "PASSWORD_RESET", PASSWORD_RESET_TTL_MINUTES);
-    await this.sendQuietly(email, mails.resetPassword({ name: user.name, token }));
+    this.sendInBackground(email, mails.resetPassword({ name: user.name, token }));
   }
 
   /**
@@ -188,7 +188,7 @@ class AuthService {
       return current;
     });
     await SessionService.invalidateUser(user.id);
-    await this.sendQuietly(user.email, mails.passwordChanged({ name: user.name }));
+    this.sendInBackground(user.email, mails.passwordChanged({ name: user.name }));
   }
 
   async updateProfile(userId, { name, onboardingCompleted, budget }) {
@@ -233,12 +233,12 @@ class AuthService {
 
     const taken = await UserDao.findByEmail(newEmail);
     if (taken) {
-      await this.sendQuietly(newEmail, mails.accountExists({ name: taken.name }));
+      this.sendInBackground(newEmail, mails.accountExists({ name: taken.name }));
     } else {
       const token = await AuthTokenService.issue(userId, "EMAIL_CHANGE", EMAIL_CHANGE_TTL_MINUTES, { newEmail });
-      await MailService.send({ to: newEmail, ...mails.confirmNewEmail({ name: user.name, token }) });
+      this.sendInBackground(newEmail, mails.confirmNewEmail({ name: user.name, token }));
     }
-    await this.sendQuietly(user.email, mails.emailChangeRequested({ name: user.name, newEmail }));
+    this.sendInBackground(user.email, mails.emailChangeRequested({ name: user.name, newEmail }));
     return { pendingEmail: newEmail };
   }
 
@@ -257,15 +257,15 @@ class AuthService {
   }
 
   /**
-   * For e-mails whose failure must not change the answer (it would reveal
-   * whether the account exists): log and move on.
+   * Sends without waiting. Talking to the e-mail server takes about a second,
+   * so waiting would make the answer slower when the account exists, and the
+   * response time alone would tell a stranger who has an account. A failure
+   * is only logged; the person can ask again ("reenviar", "esqueci a senha").
    */
-  async sendQuietly(to, message) {
-    try {
-      await MailService.send({ to, ...message });
-    } catch (error) {
+  sendInBackground(to, message) {
+    MailService.send({ to, ...message }).catch((error) => {
       logger.error("E-mail not sent", { subject: message.subject, error });
-    }
+    });
   }
 }
 

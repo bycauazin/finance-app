@@ -56,7 +56,7 @@ export function ForgotPasswordPage() {
           <AuthNotice tone="mail">
             Se existir uma conta com <strong className="font-[600] break-all">{sentTo}</strong>, enviamos um link para criar uma nova senha. Ele vale por 30 minutos.
           </AuthNotice>
-          <p className="mt-4 text-[13.5px] text-muted">Não chegou? Confira o spam ou peça de novo em alguns minutos.</p>
+          <p className="mt-4 text-[13.5px] text-muted">Não chegou em alguns minutos? Veja se o e-mail foi digitado certo e confira o spam.</p>
         </>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 flex flex-col gap-5">
