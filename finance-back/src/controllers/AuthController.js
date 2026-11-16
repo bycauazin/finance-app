@@ -7,6 +7,7 @@ class AuthController extends BaseController {
     return {
       options: "/auth/options",
       login: "/auth/login",
+      loginTwoFactor: "/auth/login/two-factor",
       logout: "/auth/logout",
       me: "/auth/me",
       register: "/auth/register",
@@ -79,10 +80,22 @@ class AuthController extends BaseController {
 
   login() {
     return async (req, res) => {
-      const { token, expiresAt, user } = await AuthService.login(req.validated.body, this.meta(req));
-      res.cookie(SESSION_COOKIE, token, { ...sessionCookieOptions, expires: expiresAt });
-      this.ok(res, { user });
+      const result = await AuthService.login(req.validated.body, this.meta(req));
+      // Two-step verification on: no cookie yet, the client asks for the code.
+      if (result.twoFactorRequired) return this.ok(res, { twoFactorRequired: true, ticket: result.ticket });
+      this.signIn(res, result);
     };
+  }
+
+  loginTwoFactor() {
+    return async (req, res) => {
+      this.signIn(res, await AuthService.loginTwoFactor(req.validated.body, this.meta(req)));
+    };
+  }
+
+  signIn(res, { token, expiresAt, user }) {
+    res.cookie(SESSION_COOKIE, token, { ...sessionCookieOptions, expires: expiresAt });
+    this.ok(res, { user });
   }
 
   logout() {

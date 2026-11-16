@@ -5,9 +5,23 @@
 
 // ───────────── Auth ─────────────
 
+/** A session unused for this long ends (idle limit). */
 export const SESSION_TTL_DAYS = 30;
 /** Sessions are extended when less than this many days remain (sliding expiration). */
 export const SESSION_RENEW_THRESHOLD_DAYS = 15;
+/** No session lives longer than this, even if used every day: then sign in again. */
+export const SESSION_MAX_LIFETIME_DAYS = 90;
+/** "Last access" of a session is updated at most this often (one write per hour). */
+export const SESSION_TOUCH_MINUTES = 60;
+
+/** Requests per client IP per minute across the whole API. */
+export const API_RATE_LIMIT_PER_MINUTE = 120;
+
+/** Two-step verification. */
+export const TWO_FACTOR_LOGIN_TTL_MINUTES = 10;
+export const TWO_FACTOR_MAX_FAILURES = 5;
+export const TWO_FACTOR_WINDOW_MINUTES = 15;
+export const RECOVERY_CODE_COUNT = 10;
 
 /** Login rate limits (failed attempts within the window). */
 export const LOGIN_WINDOW_MINUTES = 15;

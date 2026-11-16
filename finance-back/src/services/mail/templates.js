@@ -85,6 +85,57 @@ export function emailChangeRequested({ name, newEmail }) {
   };
 }
 
+export function twoFactorEnabled({ name }) {
+  return {
+    subject: "Verificação em duas etapas ativada",
+    ...layout({
+      name,
+      paragraphs: [
+        "A verificação em duas etapas foi ativada na sua conta do Finance. A partir de agora, ao entrar, além da senha será pedido o código do app autenticador.",
+        "Os outros aparelhos conectados foram desconectados.",
+      ],
+      note: "Se não foi você, troque sua senha agora e desative a verificação em Configurações → Segurança.",
+    }),
+  };
+}
+
+export function twoFactorDisabled({ name }) {
+  return {
+    subject: "Verificação em duas etapas desativada",
+    ...layout({
+      name,
+      paragraphs: ["A verificação em duas etapas foi desativada na sua conta do Finance. Agora basta a senha para entrar."],
+      note: "Se não foi você, troque sua senha agora e ative a verificação de novo em Configurações → Segurança.",
+    }),
+  };
+}
+
+/** A recovery code was used to sign in or confirm an action. */
+export function recoveryCodeUsed({ name, left }) {
+  return {
+    subject: "Um código de recuperação foi usado",
+    ...layout({
+      name,
+      paragraphs: [
+        "Um dos seus códigos de recuperação da verificação em duas etapas acabou de ser usado.",
+        left > 0 ? `Restam ${left} código(s). Se estiver acabando, gere novos em Configurações → Segurança.` : "Não restam códigos. Gere novos em Configurações → Segurança.",
+      ],
+      note: "Se não foi você, troque sua senha agora.",
+    }),
+  };
+}
+
+export function accountDeleted({ name }) {
+  return {
+    subject: "Sua conta do Finance foi excluída",
+    ...layout({
+      name,
+      paragraphs: ["Sua conta e todos os dados dela foram excluídos do Finance, como você pediu. Isso não pode ser desfeito."],
+      note: "Se não foi você quem pediu, responda este e-mail.",
+    }),
+  };
+}
+
 /** Sent after a password reset by e-mail. */
 export function passwordChanged({ name }) {
   return {

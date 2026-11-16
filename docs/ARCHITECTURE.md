@@ -116,15 +116,19 @@ Resposta da API: `{ meta: { success: true, ...meta }, data }` em sucesso e `{ me
 
 ## Autenticação e segurança
 
-- **Sessões no banco**, não JWT, porque o logout e a troca de senha precisam revogar sessões na hora. O cookie guarda um token aleatório de 256 bits. O banco guarda só o **SHA-256** do token.
-- Cookie `HttpOnly`, `SameSite=Lax`, `Secure` + prefixo `__Host-` em produção. Validade de 30 dias, renovada automaticamente quando restam menos de 15.
-- Senhas com **Argon2id** (19 MiB, t=2, p=1).
-- **Rate limit no login**: 5 falhas por e-mail ou 30 por IP a cada 15 minutos. A mesma mensagem é usada para "e-mail inexistente" e "senha errada", e o tempo de resposta é equivalente.
+- **Sessões no banco**, não JWT, porque o logout e a troca de senha precisam revogar sessões na hora. O cookie guarda um token aleatório de 256 bits. O banco guarda só o **HMAC-SHA256** do token (chave derivada do `AUTH_SECRET`).
+- Cookie `HttpOnly`, `SameSite=Lax`, `Secure` + prefixo `__Host-` em produção.
+- **Duração da sessão**: termina depois de 30 dias sem uso (renovada quando restam menos de 15) e, mesmo usada todo dia, **no máximo 90 dias depois do login**. O "último acesso" é atualizado no máximo uma vez por hora.
+- **Aparelhos conectados**: o usuário vê onde está logado e encerra um aparelho ou todos os outros (Configurações → Segurança).
+- Senhas com **Argon2id** (19 MiB, t=2, p=1) com sal e um *pepper* derivado do `AUTH_SECRET`.
+- **Verificação em duas etapas** (opcional, TOTP/RFC 6238, a mesma dos apps Google/Microsoft Authenticator). A chave fica cifrada com AES-256-GCM (chave derivada do `AUTH_SECRET`). Cada código vale uma vez (o último passo de 30 s aceito fica gravado). 10 códigos de recuperação, guardados só como HMAC. Depois da senha, o login devolve um *ticket* de 10 minutos; o ticket sobrevive a um código digitado errado, e 5 erros em 15 minutos bloqueiam. Ativar desconecta os outros aparelhos. Desativar, gerar novos códigos e excluir a conta pedem senha + código. Emergência: `npm run user:disable-2fa -- email`.
+- **Rate limits**: login com 5 falhas por e-mail ou 30 por IP a cada 15 minutos (mesma mensagem e tempo para "e-mail inexistente" e "senha errada"); ações que mandam e-mail ou criam conta; e um limite geral de **120 requisições por minuto por IP** em toda a API, contado no banco (vale para todas as instâncias da Vercel).
 - **CSRF**: requisições que alteram dados precisam do header `Origin` igual a `APP_ORIGIN` e de corpo JSON.
 - Helmet (CSP restritiva na API), `Cache-Control: no-store` em todas as respostas da API, limite de 100 kB no corpo.
 - Logs de erro não incluem corpo de requisição (senhas, valores).
-- Sem cadastro público. Usuários são criados com `npm run user:create`, e nenhuma credencial fica no repositório.
-- Troca de senha encerra todas as outras sessões.
+- Cadastro público com confirmação por e-mail (desligável com `SIGNUP_ENABLED=false`). As respostas de cadastro e "esqueci a senha" são iguais exista o e-mail ou não, e os e-mails saem em segundo plano para o tempo de resposta não revelar nada.
+- Troca de senha encerra todas as outras sessões; redefinição por e-mail encerra todas.
+- **LGPD**: "Baixar meus dados" exporta tudo o que é do usuário em JSON (sem segredos). "Excluir conta" apaga o usuário e, em cascata, todas as tabelas dele.
 
 ## Modelo contábil (vale para todas as fases)
 

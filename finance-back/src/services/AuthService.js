@@ -1,5 +1,6 @@
 import { env } from "../config/env.js";
 import LoginAttemptDao from "../daos/LoginAttemptDao.js";
+import RecoveryCodeDao from "../daos/RecoveryCodeDao.js";
 import UserDao from "../daos/UserDao.js";
 import { withTransaction } from "../database/transaction.js";
 import { AppError, ConflictError, ForbiddenError, isUniqueViolation, RateLimitError, ValidationError } from "../shared/errors.js";
@@ -15,6 +16,7 @@ import {
   PASSWORD_RESET_TTL_MINUTES,
   SIGNUP_MAX_PER_IP,
   SIGNUP_WINDOW_MINUTES,
+  TWO_FACTOR_LOGIN_TTL_MINUTES,
 } from "../shared/constants.js";
 import { todayIn, yearMonthOf } from "../utils/dateUtils.js";
 import { keepAlive } from "../utils/keepAlive.js";
@@ -26,9 +28,11 @@ import AuthTokenService from "./security/AuthTokenService.js";
 import PasswordService from "./security/PasswordService.js";
 import RateLimitService from "./security/RateLimitService.js";
 import SessionService from "./security/SessionService.js";
+import TwoFactorService from "./security/TwoFactorService.js";
 import UserService from "./UserService.js";
 
 const invalidCredentials = () => new AppError("INVALID_CREDENTIALS", "E-mail ou senha incorretos.", 401);
+const expiredTicket = () => new AppError("TWO_FACTOR_EXPIRED", "A verificação expirou. Entre de novo com e-mail e senha.", 401);
 
 class AuthService {
   /** Fields safe to send to the client. */
@@ -39,6 +43,7 @@ class AuthService {
       name: user.name,
       role: user.role,
       onboardingCompletedAt: user.onboardingCompletedAt,
+      twoFactorEnabled: Boolean(user.twoFactorEnabledAt),
       /** Month the user started using the app: reports start here (no history before it). */
       startMonth: user.createdAt ? yearMonthOf(todayIn(undefined, user.createdAt)) : null,
       /** Budget goals (% of income) and emergency reserve goal (months). */
@@ -105,8 +110,38 @@ class AuthService {
     if (!user.emailVerifiedAt) {
       throw new AppError("EMAIL_NOT_VERIFIED", "Confirme seu e-mail para entrar. Procure o link que enviamos quando você criou a conta.", 403);
     }
+    // Two-step verification: no session yet, only a short-lived ticket for the code step.
+    if (TwoFactorService.isEnabled(user)) {
+      const ticket = await AuthTokenService.issue(user.id, "TWO_FACTOR_LOGIN", TWO_FACTOR_LOGIN_TTL_MINUTES);
+      return { twoFactorRequired: true, ticket };
+    }
     const session = await SessionService.create(user.id, meta);
     return { ...session, user: this.toPublicUser(user) };
+  }
+
+  /**
+   * Second step of the login when two-step verification is on: the ticket
+   * from the first step plus a code from the app (or a recovery code). A
+   * wrong code keeps the ticket, so the person can type it again.
+   */
+  async loginTwoFactor({ ticket, code }, meta) {
+    const record = await AuthTokenService.peek(ticket, "TWO_FACTOR_LOGIN", expiredTicket);
+    const user = await UserDao.findById(record.userId);
+    if (!user || !TwoFactorService.isEnabled(user)) throw expiredTicket();
+    const method = await TwoFactorService.verify(user, code);
+    try {
+      await AuthTokenService.consume(ticket, "TWO_FACTOR_LOGIN");
+    } catch {
+      throw expiredTicket(); // used by a request at the same time
+    }
+    if (method === "recovery") await this.notifyRecoveryCodeUsed(user);
+    const session = await SessionService.create(user.id, meta);
+    return { ...session, user: this.toPublicUser(user) };
+  }
+
+  async notifyRecoveryCodeUsed(user) {
+    const left = await RecoveryCodeDao.countByUser(user.id);
+    this.sendInBackground(user.email, mails.recoveryCodeUsed({ name: user.name, left }));
   }
 
   logout(sessionId) {

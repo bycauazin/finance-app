@@ -7,11 +7,13 @@ import debts from "./debts.js";
 import loans from "./loans.js";
 import months from "./months.js";
 import recurring from "./recurring.js";
+import security from "./security.js";
 
 /** All /api/v1 routes. Each file only connects auth → Form → Controller. */
 const router = Router();
 
 router.use(auth);
+router.use(security);
 router.use(accounts);
 router.use(categories);
 router.use(recurring);

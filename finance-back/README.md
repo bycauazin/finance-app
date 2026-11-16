@@ -9,7 +9,7 @@ A estrutura segue o padrão em camadas do Desk-API: **routes → forms → contr
 ```
 POST /api/v1/month-items/:id/pay
   │
-  ├─ app.js            noStore → csrfProtection → loadSession
+  ├─ app.js            noStore → apiRateLimit → csrfProtection → loadSession
   ├─ routes/months.js  requireAuth → forms.month.PayItem.validate → MonthController.pay()
   ├─ forms/            valida params/body (Zod) → req.validated
   ├─ controllers/      lê req.validated, chama 1 service, responde { meta: { success: true }, data }
@@ -32,18 +32,19 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `src/services/` | regras de negócio, transações, logger |
 | `src/daos/` | todo acesso ao banco |
 | `src/database/` | Prisma Client e `withTransaction` |
-| `src/middlewares/` | sessão, CSRF, cache, erros |
+| `src/middlewares/` | sessão, limite de requisições, CSRF, cache, erros |
 | `src/utils/` | funções puras (dinheiro, datas, resumo do mês, fatura do cartão) |
 | `src/shared/` | erros e constantes de domínio |
 | `prisma/` | schema e migrations |
-| `scripts/` | `create-user.js` |
+| `scripts/` | criar usuário, e-mail de teste, copiar dados, desligar 2FA |
 | `__tests__/` | unitários e de integração (Vitest + Supertest) |
 
 ## Módulos
 
 | Prefixo | Recurso |
 | --- | --- |
-| `/api/v1/auth`, `/api/v1/me` | login, logout, sessão, criar conta, confirmar e-mail, esqueci a senha, trocar e-mail, perfil, senha |
+| `/api/v1/auth`, `/api/v1/me` | login (com verificação em duas etapas), logout, sessão, criar conta, confirmar e-mail, esqueci a senha, trocar e-mail, perfil, senha |
+| `/api/v1/me/sessions`, `/api/v1/me/two-factor`, `/api/v1/me/export`, `DELETE /api/v1/me` | segurança: aparelhos conectados, verificação em duas etapas e códigos de recuperação, baixar meus dados, excluir conta |
 | `/api/v1/accounts`, `/api/v1/account-entries` | Meu dinheiro: contas e caixinhas, conta principal, saldos, transferências, ajuste de saldo, crédito do benefício (Caju), histórico |
 | `/api/v1/categories` | categorias |
 | `/api/v1/recurring` | contas fixas e salário |
@@ -61,6 +62,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `npm run db:deploy` | aplica migrations pendentes |
 | `npm run user:create` | cria um usuário já confirmado (senha digitada, nunca no repositório) |
 | `npm run mail:test -- email@exemplo.com` | manda um e-mail de teste com a configuração do `.env` |
+| `npm run user:disable-2fa -- email@exemplo.com` | emergência: desliga a verificação em duas etapas de uma conta (celular e códigos perdidos) |
 | `npm test` | todos os testes (no Windows, rode a partir de `C:\…` com C maiúsculo) |
 | `npm run test:unit` / `test:integration` | só uma parte |
 

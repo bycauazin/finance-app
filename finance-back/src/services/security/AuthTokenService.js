@@ -15,7 +15,7 @@ const invalidLink = () => new AppError("INVALID_TOKEN", "Este link é inválido 
 class AuthTokenService {
   /**
    * @param {string} userId
-   * @param {"EMAIL_VERIFY" | "PASSWORD_RESET" | "EMAIL_CHANGE"} purpose
+   * @param {"EMAIL_VERIFY" | "PASSWORD_RESET" | "EMAIL_CHANGE" | "TWO_FACTOR_LOGIN"} purpose
    * @param {number} ttlMinutes
    * @param {{ newEmail?: string | null }} [extra]
    * @returns {Promise<string>} the raw token, to put in the link
@@ -42,6 +42,17 @@ class AuthTokenService {
     // The delete decides who used it when two requests race.
     if ((await AuthTokenDao.deleteById(id, options)) !== 1) throw invalidLink();
     if (record.expiresAt.getTime() <= Date.now()) throw invalidLink();
+    return record;
+  }
+
+  /**
+   * Reads a token without using it up (the two-step login ticket survives a
+   * mistyped code). Throws `error()` for unknown, expired or wrong-purpose tokens.
+   */
+  async peek(token, purpose, error = invalidLink, options = {}) {
+    if (typeof token !== "string" || !TOKEN_PATTERN.test(token)) throw error();
+    const record = await AuthTokenDao.findById(tokenDigest(token), options);
+    if (!record || record.purpose !== purpose || record.expiresAt.getTime() <= Date.now()) throw error();
     return record;
   }
 

@@ -47,6 +47,77 @@ function NotVerified({ email }) {
   );
 }
 
+const codeSchema = z.object({ code: z.string().trim().min(1, "Informe o código.") });
+
+/** Second step when two-step verification is on: the code from the app, or a recovery code. */
+function CodeStep({ ticket, onDone, onExpired, onBack }) {
+  const { loginWithCode } = useAuth();
+  const [useRecovery, setUseRecovery] = useState(false);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm({ resolver: zodResolver(codeSchema), defaultValues: { code: "" } });
+
+  async function onSubmit({ code }) {
+    try {
+      await loginWithCode(ticket, code);
+      onDone();
+    } catch (error) {
+      if (error.code === "TWO_FACTOR_EXPIRED") onExpired(error.message);
+      else setError("code", { message: error.fields?.code ?? error.message });
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 flex flex-col gap-5">
+      <AuthNotice tone="mail">
+        {useRecovery ? "Digite um dos códigos de recuperação que você guardou. Cada um funciona uma vez só." : "Abra o app autenticador no celular e digite o código de 6 dígitos do Finance."}
+      </AuthNotice>
+      <Field label={useRecovery ? "Código de recuperação" : "Código do app"} error={errors.code?.message}>
+        {(a11y) =>
+          useRecovery ? (
+            <Input key="recovery" {...a11y} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="abcde-fghjk" autoFocus {...register("code")} />
+          ) : (
+            <Input
+              key="app"
+              {...a11y}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={7}
+              placeholder="123456"
+              className="text-center font-mono text-lg tracking-[0.3em]"
+              autoFocus
+              {...register("code")}
+            />
+          )
+        }
+      </Field>
+      <Button type="submit" size="lg" loading={isSubmitting} className="group justify-between">
+        Entrar
+        <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
+      </Button>
+      <div className="flex flex-wrap justify-between gap-2 text-[13px]">
+        <button type="button" onClick={onBack} className="font-[540] text-muted hover:text-ink">
+          Voltar
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setUseRecovery((v) => !v);
+            setValue("code", "");
+          }}
+          className="font-[540] text-accent hover:underline"
+        >
+          {useRecovery ? "Usar o código do app" : "Perdi o celular: usar código de recuperação"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function LoginPage() {
   const { status, login, sessionExpired } = useAuth();
   const navigate = useNavigate();
@@ -54,6 +125,7 @@ export function LoginPage() {
   const options = useApi("/auth/options");
   const [formError, setFormError] = useState(null);
   const [unverified, setUnverified] = useState(null);
+  const [ticket, setTicket] = useState(null);
   const {
     register,
     handleSubmit,
@@ -62,16 +134,35 @@ export function LoginPage() {
 
   if (status === "authenticated") return <Navigate to={location.state?.from ?? "/mes"} replace />;
 
+  const goIn = () => navigate(location.state?.from ?? "/mes", { replace: true });
+
   async function onSubmit({ email, password }) {
     setFormError(null);
     setUnverified(null);
     try {
-      await login(email, password);
-      navigate(location.state?.from ?? "/mes", { replace: true });
+      const result = await login(email, password);
+      if (result.twoFactorRequired) setTicket(result.ticket);
+      else goIn();
     } catch (error) {
       if (error.code === "EMAIL_NOT_VERIFIED") setUnverified(email.trim().toLowerCase());
       else setFormError(error.message);
     }
+  }
+
+  if (ticket) {
+    return (
+      <AuthShell eyebrow="verificação em duas etapas" title="Digite o código">
+        <CodeStep
+          ticket={ticket}
+          onDone={goIn}
+          onExpired={(message) => {
+            setTicket(null);
+            setFormError(message);
+          }}
+          onBack={() => setTicket(null)}
+        />
+      </AuthShell>
+    );
   }
 
   const notice = location.state?.notice;

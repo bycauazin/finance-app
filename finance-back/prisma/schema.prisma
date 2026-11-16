@@ -33,6 +33,13 @@ model User {
   /// Set when the user opens the confirmation link (or resets the password by e-mail).
   /// Login is refused while null.
   emailVerifiedAt       DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  /// Two-step verification (authenticator app, TOTP). The secret is stored
+  /// encrypted (AES-256-GCM, key derived from AUTH_SECRET); it is set while
+  /// the user sets it up, and 2FA is on only once `twoFactorEnabledAt` is set.
+  twoFactorSecret       String?   @map("two_factor_secret")
+  twoFactorEnabledAt    DateTime? @map("two_factor_enabled_at") @db.Timestamptz(3)
+  /// Last 30-second step whose code was accepted: each code works only once.
+  twoFactorLastStep     Int?      @map("two_factor_last_step")
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -43,8 +50,9 @@ model User {
   /// Emergency reserve goal, in months of the month's bills.
   reserveGoalMonths Int @default(6) @map("reserve_goal_months")
 
-  sessions     Session[]
-  authTokens   AuthToken[]
+  sessions      Session[]
+  authTokens    AuthToken[]
+  recoveryCodes RecoveryCode[]
   settings     UserSettings?
   accounts     FinancialAccount[]
   categories   Category[]
@@ -84,6 +92,33 @@ enum AuthTokenPurpose {
   EMAIL_VERIFY
   PASSWORD_RESET
   EMAIL_CHANGE
+  /// Password accepted, waiting for the authenticator code (never e-mailed).
+  TWO_FACTOR_LOGIN
+}
+
+/// One-time recovery codes for two-step verification (when the phone is
+/// lost). `id` is the HMAC of the code; the code itself is shown only once.
+model RecoveryCode {
+  id        String   @id
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("recovery_codes")
+}
+
+/// Requests per client per minute, for the API-wide limit. One row per
+/// bucket ("ip:1.2.3.4") and minute; old rows are deleted now and then.
+model RequestCounter {
+  bucket      String
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  count       Int      @default(0)
+
+  @@id([bucket, windowStart])
+  @@index([windowStart])
+  @@map("request_counters")
 }
 
 /// One-time tokens sent by e-mail (confirm account, reset password, confirm a

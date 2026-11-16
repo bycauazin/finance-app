@@ -68,6 +68,19 @@ export const emailSchema = z
 /** Token from an e-mail link (32 random bytes, base64url). */
 export const linkTokenSchema = z.string({ error: "Link inválido." }).regex(/^[A-Za-z0-9_-]{43}$/, { error: "Link inválido." });
 
+/** The password the user types to confirm a sensitive action. */
+export const currentPasswordSchema = z
+  .string({ error: "Informe a senha atual." })
+  .min(1, { error: "Informe a senha atual." })
+  .max(PASSWORD_MAX_LENGTH, { error: "Senha atual incorreta." });
+
+/** 6 digits from the authenticator app, or a recovery code ("abcde-fghjk"). */
+export const secondFactorCodeSchema = z
+  .string({ error: "Informe o código." })
+  .trim()
+  .min(1, { error: "Informe o código." })
+  .max(20, { error: "Código inválido." });
+
 export const newPasswordSchema = z
   .string({ error: "Informe a senha." })
   .min(PASSWORD_MIN_LENGTH, { error: `A senha precisa ter pelo menos ${PASSWORD_MIN_LENGTH} caracteres.` })

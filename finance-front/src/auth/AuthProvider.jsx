@@ -45,12 +45,40 @@ export function AuthProvider({ children }) {
     [],
   );
 
-  const login = useCallback(async (email, password) => {
-    const res = await api("/auth/login", { method: "POST", body: { email, password } });
-    setUser(res.data.user);
+  const signedIn = useCallback((nextUser) => {
+    setUser(nextUser);
     setStatus("authenticated");
     setSessionExpired(false);
-    return res.data.user;
+  }, []);
+
+  /**
+   * First step. With two-step verification on, nobody is signed in yet:
+   * returns `{ twoFactorRequired: true, ticket }` for `loginWithCode`.
+   */
+  const login = useCallback(
+    async (email, password) => {
+      const res = await api("/auth/login", { method: "POST", body: { email, password } });
+      if (res.data.twoFactorRequired) return res.data;
+      signedIn(res.data.user);
+      return { user: res.data.user };
+    },
+    [signedIn],
+  );
+
+  /** Second step: the code from the authenticator app (or a recovery code). */
+  const loginWithCode = useCallback(
+    async (ticket, code) => {
+      const res = await api("/auth/login/two-factor", { method: "POST", body: { ticket, code } });
+      signedIn(res.data.user);
+      return res.data.user;
+    },
+    [signedIn],
+  );
+
+  /** After deleting the account: the session no longer exists. */
+  const forget = useCallback(() => {
+    setUser(null);
+    setStatus("anonymous");
   }, []);
 
   const logout = useCallback(async () => {
@@ -63,8 +91,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, status, sessionExpired, login, logout, setUser }),
-    [user, status, sessionExpired, login, logout],
+    () => ({ user, status, sessionExpired, login, loginWithCode, logout, forget, setUser }),
+    [user, status, sessionExpired, login, loginWithCode, logout, forget],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

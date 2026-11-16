@@ -6,6 +6,7 @@ import { loadSession } from "./middlewares/auth.js";
 import { csrfProtection } from "./middlewares/csrf.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 import { noStore } from "./middlewares/noStore.js";
+import { apiRateLimit } from "./middlewares/rateLimit.js";
 import routes from "./routes/index.js";
 
 /** Builds the Express app without listening (tests drive it with supertest). */
@@ -26,7 +27,7 @@ export function createApp() {
   app.use(cookieParser());
 
   app.get("/api/health", (_req, res) => res.json({ meta: { success: true }, data: { status: "ok" } }));
-  app.use("/api/v1", noStore, csrfProtection, loadSession, routes);
+  app.use("/api/v1", noStore, apiRateLimit, csrfProtection, loadSession, routes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

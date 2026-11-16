@@ -67,8 +67,8 @@ export async function api(path, { method = "GET", body, query, signal } = {}) {
   if (!response.ok) {
     // finance-back error shape: { meta: { success: false }, code, message, fields? }
     const error = new ApiError(response.status, payload ?? undefined);
-    // A 401 on anything but the login call means the session expired.
-    if (response.status === 401 && path !== "/auth/login") {
+    // A 401 on anything but the login calls means the session expired.
+    if (response.status === 401 && !path.startsWith("/auth/login")) {
       unauthorizedListeners.forEach((listener) => listener(error));
     }
     throw error;

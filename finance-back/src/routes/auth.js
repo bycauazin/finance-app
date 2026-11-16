@@ -9,6 +9,7 @@ const { routes } = AuthController;
 // Public: sign in, sign up and the e-mail links.
 router.get(routes.options, AuthController.options());
 router.post(routes.login, forms.auth.Login.validate, AuthController.login());
+router.post(routes.loginTwoFactor, forms.auth.LoginTwoFactor.validate, AuthController.loginTwoFactor());
 router.post(routes.logout, AuthController.logout());
 router.post(routes.register, forms.auth.Register.validate, AuthController.register());
 router.post(routes.verifyEmail, forms.auth.TokenOnly.validate, AuthController.verifyEmail());
