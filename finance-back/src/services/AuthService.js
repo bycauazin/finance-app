@@ -1,12 +1,31 @@
+import { env } from "../config/env.js";
 import LoginAttemptDao from "../daos/LoginAttemptDao.js";
 import UserDao from "../daos/UserDao.js";
 import { withTransaction } from "../database/transaction.js";
-import { AppError, RateLimitError, ValidationError } from "../shared/errors.js";
-import { LOGIN_MAX_FAILURES_PER_EMAIL, LOGIN_MAX_FAILURES_PER_IP, LOGIN_WINDOW_MINUTES } from "../shared/constants.js";
+import { AppError, ConflictError, ForbiddenError, isUniqueViolation, RateLimitError, ValidationError } from "../shared/errors.js";
+import {
+  EMAIL_ACTION_MAX_PER_ADDRESS,
+  EMAIL_ACTION_MAX_PER_IP,
+  EMAIL_ACTION_WINDOW_MINUTES,
+  EMAIL_CHANGE_TTL_MINUTES,
+  EMAIL_VERIFY_TTL_MINUTES,
+  LOGIN_MAX_FAILURES_PER_EMAIL,
+  LOGIN_MAX_FAILURES_PER_IP,
+  LOGIN_WINDOW_MINUTES,
+  PASSWORD_RESET_TTL_MINUTES,
+  SIGNUP_MAX_PER_IP,
+  SIGNUP_WINDOW_MINUTES,
+} from "../shared/constants.js";
 import { todayIn, yearMonthOf } from "../utils/dateUtils.js";
 import AuditService from "./AuditService.js";
+import logger from "./logger.js";
+import MailService from "./mail/MailService.js";
+import * as mails from "./mail/templates.js";
+import AuthTokenService from "./security/AuthTokenService.js";
 import PasswordService from "./security/PasswordService.js";
+import RateLimitService from "./security/RateLimitService.js";
 import SessionService from "./security/SessionService.js";
+import UserService from "./UserService.js";
 
 const invalidCredentials = () => new AppError("INVALID_CREDENTIALS", "E-mail ou senha incorretos.", 401);
 
@@ -31,6 +50,11 @@ class AuthService {
     };
   }
 
+  /** What the login screen needs to know before anyone signs in. */
+  options() {
+    return { signupEnabled: env.SIGNUP_ENABLED };
+  }
+
   /** Throws 429 after too many failures for this e-mail or IP in the window. */
   async assertNotRateLimited(email, ipAddress) {
     const since = new Date(Date.now() - LOGIN_WINDOW_MINUTES * 60_000);
@@ -49,6 +73,13 @@ class AuthService {
     if (Math.random() < 0.05) await LoginAttemptDao.deleteOlderThan(new Date(Date.now() - 86_400_000));
   }
 
+  /** Limits actions that send e-mails: per address and per IP. */
+  async limitEmailAction(action, email, ipAddress) {
+    const message = `Muitos pedidos seguidos. Aguarde ${EMAIL_ACTION_WINDOW_MINUTES} minutos e tente novamente.`;
+    if (ipAddress) await RateLimitService.hit(`${action}-ip:${ipAddress}`, EMAIL_ACTION_MAX_PER_IP, EMAIL_ACTION_WINDOW_MINUTES, message);
+    await RateLimitService.hit(`${action}:${email}`, EMAIL_ACTION_MAX_PER_ADDRESS, EMAIL_ACTION_WINDOW_MINUTES, message);
+  }
+
   /**
    * @param {{ email: string, password: string }} credentials (validated)
    * @param {{ ipAddress?: string | null, userAgent?: string | null }} meta
@@ -58,21 +89,106 @@ class AuthService {
     await this.assertNotRateLimited(email, ipAddress);
 
     const user = await UserDao.findByEmail(email);
-    const valid = user
-      ? await PasswordService.verify(user.passwordHash, password)
-      : (await PasswordService.verify(await PasswordService.dummyHash(), password), false);
+    const { valid, needsRehash } = user
+      ? await PasswordService.check(user.passwordHash, password)
+      : { ...(await PasswordService.check(await PasswordService.dummyHash(), password)), valid: false };
 
     if (!user || !valid) {
       await this.recordAttempt(email, ipAddress, false);
       throw invalidCredentials();
     }
     await this.recordAttempt(email, ipAddress, true);
+    // Password saved before AUTH_SECRET existed: store it again with the pepper.
+    if (needsRehash) await UserDao.updateById(user.id, { passwordHash: await PasswordService.hash(password) });
+    // Only said after the right password, so it reveals nothing to strangers.
+    if (!user.emailVerifiedAt) {
+      throw new AppError("EMAIL_NOT_VERIFIED", "Confirme seu e-mail para entrar. Procure o link que enviamos quando você criou a conta.", 403);
+    }
     const session = await SessionService.create(user.id, meta);
     return { ...session, user: this.toPublicUser(user) };
   }
 
   logout(sessionId) {
     return SessionService.invalidate(sessionId);
+  }
+
+  /**
+   * Public sign-up. The answer is the same whether the e-mail is new or
+   * already registered (no way to find out who has an account): a new address
+   * gets a confirmation link, a known one gets a "you already have an account" note.
+   * @param {{ name: string, email: string, password: string }} input (validated)
+   */
+  async register({ name, email, password }, { ipAddress = null } = {}) {
+    if (!env.SIGNUP_ENABLED) throw new ForbiddenError("O cadastro está fechado no momento.");
+    if (ipAddress) {
+      await RateLimitService.hit(`register-ip:${ipAddress}`, SIGNUP_MAX_PER_IP, SIGNUP_WINDOW_MINUTES, "Muitos cadastros feitos daqui. Tente de novo mais tarde.");
+    }
+    await RateLimitService.hit(`register:${email}`, EMAIL_ACTION_MAX_PER_ADDRESS, EMAIL_ACTION_WINDOW_MINUTES, `Muitos pedidos seguidos. Aguarde ${EMAIL_ACTION_WINDOW_MINUTES} minutos e tente novamente.`);
+
+    const existing = await UserDao.findByEmail(email);
+    if (existing) {
+      await PasswordService.hash(password); // same time as a real sign-up
+      await this.sendQuietly(email, mails.accountExists({ name: existing.name }));
+      return { email };
+    }
+
+    let user;
+    try {
+      user = await UserService.create({ email, name, password, verified: false });
+    } catch (error) {
+      // Two sign-ups for the same address at once: answer like any other.
+      if (error instanceof ConflictError) return { email };
+      throw error;
+    }
+    const token = await AuthTokenService.issue(user.id, "EMAIL_VERIFY", EMAIL_VERIFY_TTL_MINUTES);
+    await MailService.send({ to: email, ...mails.verifyEmail({ name: user.name, token }) });
+    return { email };
+  }
+
+  /** Opens the confirmation link: the account can now sign in. */
+  async verifyEmail(token) {
+    await withTransaction(async (tx) => {
+      const record = await AuthTokenService.consume(token, "EMAIL_VERIFY", { tx });
+      const user = await UserDao.findById(record.userId, { tx });
+      if (!user.emailVerifiedAt) await UserDao.updateById(user.id, { emailVerifiedAt: new Date() }, { tx });
+      await AuditService.record({ userId: user.id, action: "auth.email_verified", entityType: "user", entityId: user.id }, { tx });
+    });
+  }
+
+  /** Sends a new confirmation link. Same answer whatever the e-mail is. */
+  async resendVerification(email, { ipAddress = null } = {}) {
+    await this.limitEmailAction("verify", email, ipAddress);
+    const user = await UserDao.findByEmail(email);
+    if (!user || user.emailVerifiedAt) return;
+    const token = await AuthTokenService.issue(user.id, "EMAIL_VERIFY", EMAIL_VERIFY_TTL_MINUTES);
+    await this.sendQuietly(email, mails.verifyEmail({ name: user.name, token }));
+  }
+
+  /** "Esqueci minha senha": e-mails a reset link if the account exists. Same answer either way. */
+  async forgotPassword(email, { ipAddress = null } = {}) {
+    await this.limitEmailAction("reset", email, ipAddress);
+    const user = await UserDao.findByEmail(email);
+    if (!user) return;
+    const token = await AuthTokenService.issue(user.id, "PASSWORD_RESET", PASSWORD_RESET_TTL_MINUTES);
+    await this.sendQuietly(email, mails.resetPassword({ name: user.name, token }));
+  }
+
+  /**
+   * Sets a new password from the e-mail link. Signs out every device and
+   * cancels other links; the e-mail counts as confirmed (the link proved it).
+   */
+  async resetPassword({ token, password }) {
+    const passwordHash = await PasswordService.hash(password);
+    const user = await withTransaction(async (tx) => {
+      const record = await AuthTokenService.consume(token, "PASSWORD_RESET", { tx });
+      const current = await UserDao.findById(record.userId, { tx });
+      await UserDao.updateById(current.id, { passwordHash, emailVerifiedAt: current.emailVerifiedAt ?? new Date() }, { tx });
+      await AuthTokenService.revokeAll(current.id, "PASSWORD_RESET", { tx });
+      await AuditService.record({ userId: current.id, action: "auth.password_reset", entityType: "user", entityId: current.id }, { tx });
+      return current;
+    });
+    await SessionService.invalidateUser(user.id);
+    await this.sendQuietly(user.email, mails.passwordChanged({ name: user.name }));
   }
 
   async updateProfile(userId, { name, onboardingCompleted, budget }) {
@@ -85,12 +201,16 @@ class AuthService {
     return this.toPublicUser(await UserDao.updateById(userId, data));
   }
 
+  /** Throws a field error when the current password is wrong. */
+  async assertCurrentPassword(user, currentPassword) {
+    const { valid } = await PasswordService.check(user.passwordHash, currentPassword);
+    if (!valid) throw new ValidationError("Senha atual incorreta.", { currentPassword: "Senha atual incorreta." });
+  }
+
   /** Changes the password and signs out every other device. */
   async changePassword({ userId, sessionId, currentPassword, newPassword }) {
     const user = await UserDao.findById(userId);
-    if (!(await PasswordService.verify(user.passwordHash, currentPassword))) {
-      throw new ValidationError("Senha atual incorreta.", { currentPassword: "Senha atual incorreta." });
-    }
+    await this.assertCurrentPassword(user, currentPassword);
     const passwordHash = await PasswordService.hash(newPassword);
     await withTransaction(async (tx) => {
       await UserDao.updateById(userId, { passwordHash }, { tx });
@@ -98,6 +218,54 @@ class AuthService {
     });
     const otherSessionsSignedOut = await SessionService.invalidateUser(userId, sessionId);
     return { otherSessionsSignedOut };
+  }
+
+  /**
+   * Asks to change the login e-mail: needs the current password; a link goes
+   * to the new address (the change only happens when it is opened) and a
+   * warning goes to the current one. Same answer if the new address is taken.
+   */
+  async requestEmailChange({ userId, currentPassword, newEmail }) {
+    const user = await UserDao.findById(userId);
+    await this.assertCurrentPassword(user, currentPassword);
+    if (newEmail === user.email) throw new ValidationError("Este já é o seu e-mail.", { newEmail: "Este já é o seu e-mail." });
+    await RateLimitService.hit(`email-change:${userId}`, EMAIL_ACTION_MAX_PER_ADDRESS, EMAIL_ACTION_WINDOW_MINUTES, `Muitos pedidos seguidos. Aguarde ${EMAIL_ACTION_WINDOW_MINUTES} minutos e tente novamente.`);
+
+    const taken = await UserDao.findByEmail(newEmail);
+    if (taken) {
+      await this.sendQuietly(newEmail, mails.accountExists({ name: taken.name }));
+    } else {
+      const token = await AuthTokenService.issue(userId, "EMAIL_CHANGE", EMAIL_CHANGE_TTL_MINUTES, { newEmail });
+      await MailService.send({ to: newEmail, ...mails.confirmNewEmail({ name: user.name, token }) });
+    }
+    await this.sendQuietly(user.email, mails.emailChangeRequested({ name: user.name, newEmail }));
+    return { pendingEmail: newEmail };
+  }
+
+  /** Opens the link sent to the new address: it becomes the login e-mail. */
+  async confirmEmailChange(token) {
+    try {
+      await withTransaction(async (tx) => {
+        const record = await AuthTokenService.consume(token, "EMAIL_CHANGE", { tx });
+        await UserDao.updateById(record.userId, { email: record.newEmail, emailVerifiedAt: new Date() }, { tx });
+        await AuditService.record({ userId: record.userId, action: "auth.email_changed", entityType: "user", entityId: record.userId }, { tx });
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ConflictError("Esse e-mail passou a ser usado por outra conta. Escolha outro.");
+      throw error;
+    }
+  }
+
+  /**
+   * For e-mails whose failure must not change the answer (it would reveal
+   * whether the account exists): log and move on.
+   */
+  async sendQuietly(to, message) {
+    try {
+      await MailService.send({ to, ...message });
+    } catch (error) {
+      logger.error("E-mail not sent", { subject: message.subject, error });
+    }
   }
 }
 

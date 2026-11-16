@@ -4,15 +4,82 @@ import { BaseController } from "./BaseController.js";
 
 class AuthController extends BaseController {
   get routes() {
-    return { login: "/auth/login", logout: "/auth/logout", me: "/auth/me", profile: "/me", password: "/me/password" };
+    return {
+      options: "/auth/options",
+      login: "/auth/login",
+      logout: "/auth/logout",
+      me: "/auth/me",
+      register: "/auth/register",
+      verifyEmail: "/auth/verify-email",
+      resendVerification: "/auth/resend-verification",
+      forgotPassword: "/auth/forgot-password",
+      resetPassword: "/auth/reset-password",
+      confirmEmailChange: "/auth/confirm-email-change",
+      profile: "/me",
+      password: "/me/password",
+      email: "/me/email",
+    };
+  }
+
+  /** Client IP (real one behind a proxy when TRUST_PROXY=true). */
+  meta(req) {
+    return { ipAddress: req.ip ?? null, userAgent: req.get("user-agent") ?? null };
+  }
+
+  options() {
+    return (_req, res) => this.ok(res, AuthService.options());
+  }
+
+  register() {
+    return async (req, res) => {
+      this.ok(res, await AuthService.register(req.validated.body, this.meta(req)), {}, 202);
+    };
+  }
+
+  verifyEmail() {
+    return async (req, res) => {
+      await AuthService.verifyEmail(req.validated.body.token);
+      this.noContent(res);
+    };
+  }
+
+  resendVerification() {
+    return async (req, res) => {
+      await AuthService.resendVerification(req.validated.body.email, this.meta(req));
+      this.noContent(res);
+    };
+  }
+
+  forgotPassword() {
+    return async (req, res) => {
+      await AuthService.forgotPassword(req.validated.body.email, this.meta(req));
+      this.noContent(res);
+    };
+  }
+
+  resetPassword() {
+    return async (req, res) => {
+      await AuthService.resetPassword(req.validated.body);
+      this.noContent(res);
+    };
+  }
+
+  confirmEmailChange() {
+    return async (req, res) => {
+      await AuthService.confirmEmailChange(req.validated.body.token);
+      this.noContent(res);
+    };
+  }
+
+  changeEmail() {
+    return async (req, res) => {
+      this.ok(res, await AuthService.requestEmailChange({ userId: this.userId(req), ...req.validated.body }));
+    };
   }
 
   login() {
     return async (req, res) => {
-      const { token, expiresAt, user } = await AuthService.login(req.validated.body, {
-        ipAddress: req.ip ?? null,
-        userAgent: req.get("user-agent") ?? null,
-      });
+      const { token, expiresAt, user } = await AuthService.login(req.validated.body, this.meta(req));
       res.cookie(SESSION_COOKIE, token, { ...sessionCookieOptions, expires: expiresAt });
       this.ok(res, { user });
     };

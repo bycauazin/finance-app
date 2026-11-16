@@ -30,6 +30,9 @@ model User {
   passwordHash          String    @map("password_hash")
   role                  UserRole  @default(USER)
   onboardingCompletedAt DateTime? @map("onboarding_completed_at") @db.Timestamptz(3)
+  /// Set when the user opens the confirmation link (or resets the password by e-mail).
+  /// Login is refused while null.
+  emailVerifiedAt       DateTime? @map("email_verified_at") @db.Timestamptz(3)
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -41,6 +44,7 @@ model User {
   reserveGoalMonths Int @default(6) @map("reserve_goal_months")
 
   sessions     Session[]
+  authTokens   AuthToken[]
   settings     UserSettings?
   accounts     FinancialAccount[]
   categories   Category[]
@@ -58,8 +62,8 @@ model User {
   @@map("users")
 }
 
-/// Server-side session. `id` is the SHA-256 (hex) of the random token stored in
-/// the HttpOnly cookie; the raw token is never persisted.
+/// Server-side session. `id` is the HMAC-SHA256 (hex, keyed by AUTH_SECRET) of
+/// the random token stored in the HttpOnly cookie; the raw token is never persisted.
 model Session {
   id         String   @id
   userId     String   @map("user_id") @db.Uuid
@@ -76,7 +80,34 @@ model Session {
   @@map("sessions")
 }
 
-/// Login attempts, used for rate limiting (per e-mail and per IP).
+enum AuthTokenPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+  EMAIL_CHANGE
+}
+
+/// One-time tokens sent by e-mail (confirm account, reset password, confirm a
+/// new e-mail). `id` is the HMAC of the token in the link; the raw token is
+/// never stored. Deleted when used, replaced when a new one is asked for.
+model AuthToken {
+  id        String           @id
+  userId    String           @map("user_id") @db.Uuid
+  purpose   AuthTokenPurpose
+  /// EMAIL_CHANGE only: the address being confirmed.
+  newEmail  String?          @map("new_email")
+  expiresAt DateTime         @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("auth_tokens")
+}
+
+/// Login attempts, used for rate limiting (per e-mail and per IP). Other
+/// limited actions (sign-up, e-mails) use it too, with a prefixed identifier
+/// such as "register-ip:1.2.3.4" and no ip_address.
 model LoginAttempt {
   id         String   @id @default(uuid(7)) @db.Uuid
   identifier String // lower-cased e-mail as typed

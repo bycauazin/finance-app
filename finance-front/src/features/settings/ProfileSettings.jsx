@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { MailCheck, Monitor, Moon, Sun } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useAuth } from "@/auth/AuthProvider";
@@ -13,6 +14,11 @@ import { handleFormError } from "@/lib/form-errors";
 import { useTheme } from "@/lib/theme";
 
 const profileSchema = z.object({ name: z.string().trim().min(1, "Informe seu nome.").max(80) });
+
+const emailSchema = z.object({
+  newEmail: z.string().trim().min(1, "Informe o novo e-mail.").pipe(z.email("E-mail inválido.")),
+  currentPassword: z.string().min(1, "Informe a senha atual."),
+});
 
 const passwordSchema = z
   .object({
@@ -51,12 +57,60 @@ function ProfileCard() {
         <Field label="Nome" error={errors.name?.message}>
           {(a11y) => <Input {...a11y} autoComplete="name" {...register("name")} />}
         </Field>
-        <Field label="E-mail" hint="O e-mail de acesso não pode ser alterado por aqui.">
-          {(a11y) => <Input {...a11y} value={user?.email ?? ""} disabled readOnly />}
-        </Field>
         <div className="sm:col-span-2">
           <Button type="submit" loading={isSubmitting} disabled={!isDirty}>
             Salvar perfil
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+/** Login e-mail: changes only after the link sent to the new address is opened. */
+function EmailCard() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [pending, setPending] = useState(null);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm({ resolver: zodResolver(emailSchema), defaultValues: { newEmail: "", currentPassword: "" } });
+
+  async function onSubmit(values) {
+    try {
+      const res = await api("/me/email", { method: "PUT", body: values });
+      setPending(res.data.pendingEmail);
+      reset();
+    } catch (error) {
+      handleFormError(error, setError, toast);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader title="E-mail" description={`Hoje você entra com ${user?.email ?? ""}.`} />
+      {pending && (
+        <p role="status" className="mx-5 mt-5 flex items-start gap-2 rounded-md bg-accent-soft px-3 py-2.5 text-sm text-accent">
+          <MailCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            Enviamos um link para <strong className="font-[600] break-all">{pending}</strong>. A troca acontece quando você abrir o link (vale por 1 hora).
+          </span>
+        </p>
+      )}
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-5 p-5 sm:grid-cols-2">
+        <Field label="Novo e-mail" error={errors.newEmail?.message}>
+          {(a11y) => <Input {...a11y} type="email" autoComplete="email" {...register("newEmail")} />}
+        </Field>
+        <Field label="Senha atual" error={errors.currentPassword?.message}>
+          {(a11y) => <Input {...a11y} type="password" autoComplete="current-password" {...register("currentPassword")} />}
+        </Field>
+        <div className="sm:col-span-2">
+          <Button type="submit" loading={isSubmitting}>
+            Trocar e-mail
           </Button>
         </div>
       </form>
@@ -145,6 +199,7 @@ export function ProfileSettings() {
   return (
     <div className="flex flex-col gap-6">
       <ProfileCard />
+      <EmailCard />
       <PasswordCard />
       <AppearanceCard />
     </div>

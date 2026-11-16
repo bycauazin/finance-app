@@ -15,6 +15,18 @@ export const LOGIN_MAX_FAILURES_PER_EMAIL = 5;
 export const LOGIN_MAX_FAILURES_PER_IP = 30;
 
 export const PASSWORD_MIN_LENGTH = 10;
+
+/** How long each e-mail link works. */
+export const EMAIL_VERIFY_TTL_MINUTES = 24 * 60;
+export const PASSWORD_RESET_TTL_MINUTES = 30;
+export const EMAIL_CHANGE_TTL_MINUTES = 60;
+
+/** Limits for actions that send e-mails or create accounts (per window). */
+export const EMAIL_ACTION_WINDOW_MINUTES = 15;
+export const EMAIL_ACTION_MAX_PER_ADDRESS = 3;
+export const EMAIL_ACTION_MAX_PER_IP = 20;
+export const SIGNUP_WINDOW_MINUTES = 60;
+export const SIGNUP_MAX_PER_IP = 5;
 export const PASSWORD_MAX_LENGTH = 128;
 
 // ───────────── Accounts ("Meu dinheiro") ─────────────

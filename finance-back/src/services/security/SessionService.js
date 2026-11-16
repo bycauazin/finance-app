@@ -1,6 +1,7 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import SessionDao from "../../daos/SessionDao.js";
 import { SESSION_RENEW_THRESHOLD_DAYS, SESSION_TTL_DAYS } from "../../shared/constants.js";
+import { tokenDigest } from "./secrets.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -15,9 +16,12 @@ class SessionService {
     return randomBytes(32).toString("base64url");
   }
 
-  /** Sessions are stored by token hash, so a database leak does not expose live tokens. */
+  /**
+   * Sessions are stored by an HMAC of the token (keyed by AUTH_SECRET), so a
+   * database leak does not expose live tokens.
+   */
   hashToken(token) {
-    return createHash("sha256").update(token).digest("hex");
+    return tokenDigest(token);
   }
 
   /** @param {string} userId @param {{ userAgent?: string | null, ipAddress?: string | null }} [meta] */

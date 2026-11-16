@@ -9,14 +9,15 @@ import PasswordService from "./security/PasswordService.js";
 class UserService {
   /**
    * Creates a user with settings and default categories, atomically.
-   * There is no public sign-up: used by the `user:create` script.
-   * @param {{ email: string, name: string, password: string, role?: "ADMIN" | "USER" }} input (validated)
+   * `verified: true` (the `user:create` script) can sign in right away;
+   * the public sign-up passes `false` and waits for the e-mail confirmation.
+   * @param {{ email: string, name: string, password: string, role?: "ADMIN" | "USER", verified?: boolean }} input (validated)
    */
-  async create({ email, name, password, role = "USER" }) {
+  async create({ email, name, password, role = "USER", verified = true }) {
     const passwordHash = await PasswordService.hash(password);
     try {
       return await withTransaction(async (tx) => {
-        const user = await UserDao.createWithSettings({ email, name, passwordHash, role }, { tx });
+        const user = await UserDao.createWithSettings({ email, name, passwordHash, role, emailVerifiedAt: verified ? new Date() : null }, { tx });
         await CategoryDao.createTreeForUser(user.id, DEFAULT_CATEGORIES, { tx });
         await AuditService.record({ userId: user.id, action: "user.created", entityType: "user", entityId: user.id }, { tx });
         return { id: user.id, email: user.email, name: user.name, role: user.role };

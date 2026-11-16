@@ -32,12 +32,23 @@ CREATE DATABASE finance_test OWNER finance ENCODING 'UTF8';
 
 ```bash
 cd finance-back
-cp .env.example .env        # preencha DATABASE_URL e TEST_DATABASE_URL
+cp .env.example .env        # preencha DATABASE_URL, TEST_DATABASE_URL e AUTH_SECRET (veja abaixo)
 npm install
 npm run db:deploy           # aplica as migrations
 npm run user:create         # cria o primeiro usuário (admin), de forma interativa
 npm run dev                 # http://localhost:3333
 ```
+
+**AUTH_SECRET** é o segredo do servidor: entra no hash de cada senha e assina os tokens de sessão e
+dos links por e-mail. Gere um seu (um para desenvolvimento, outro para produção) e cole no `.env`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Não troque depois que houver contas: as senhas deixam de funcionar. Em desenvolvimento
+(`MAIL_PROVIDER="console"`), os e-mails de confirmação e de nova senha aparecem no terminal do back,
+com o link para abrir.
 
 ### 3. Interface
 

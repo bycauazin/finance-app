@@ -43,7 +43,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 
 | Prefixo | Recurso |
 | --- | --- |
-| `/api/v1/auth`, `/api/v1/me` | login, logout, sessão, perfil, senha |
+| `/api/v1/auth`, `/api/v1/me` | login, logout, sessão, criar conta, confirmar e-mail, esqueci a senha, trocar e-mail, perfil, senha |
 | `/api/v1/accounts`, `/api/v1/account-entries` | Meu dinheiro: contas e caixinhas, conta principal, saldos, transferências, ajuste de saldo, crédito do benefício (Caju), histórico |
 | `/api/v1/categories` | categorias |
 | `/api/v1/recurring` | contas fixas e salário |
@@ -59,7 +59,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `npm start` | servidor (produção) |
 | `npm run db:migrate` | cria/aplica migrations e regenera o Prisma Client |
 | `npm run db:deploy` | aplica migrations pendentes |
-| `npm run user:create` | cria um usuário (senha digitada, nunca no repositório) |
+| `npm run user:create` | cria um usuário já confirmado (senha digitada, nunca no repositório) |
 | `npm test` | todos os testes (no Windows, rode a partir de `C:\…` com C maiúsculo) |
 | `npm run test:unit` / `test:integration` | só uma parte |
 

@@ -5,3 +5,7 @@ config({ quiet: true });
 process.env.NODE_ENV = "test";
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.APP_ORIGIN = "http://localhost:5173";
+// Tests never read the developer's secret or send real e-mails.
+delete process.env.AUTH_SECRET;
+process.env.MAIL_PROVIDER = "console";
+process.env.SIGNUP_ENABLED = "true";

@@ -2,8 +2,13 @@
  * All forms, grouped by resource. Explicit imports (no filesystem
  * auto-import): routes use forms.account.Create.validate.
  */
+import ChangeEmail from "./auth/ChangeEmail.js";
 import ChangePassword from "./auth/ChangePassword.js";
+import EmailOnly from "./auth/EmailOnly.js";
 import Login from "./auth/Login.js";
+import Register from "./auth/Register.js";
+import ResetPassword from "./auth/ResetPassword.js";
+import TokenOnly from "./auth/TokenOnly.js";
 import UpdateProfile from "./auth/UpdateProfile.js";
 import AccountCreate from "./account/Create.js";
 import AccountList from "./account/List.js";
@@ -40,7 +45,7 @@ import PrepaymentById from "./shared/PrepaymentById.js";
 
 const forms = {
   shared: { ById },
-  auth: { Login, UpdateProfile, ChangePassword },
+  auth: { Login, Register, EmailOnly, TokenOnly, ResetPassword, UpdateProfile, ChangePassword, ChangeEmail },
   account: {
     List: AccountList,
     Create: AccountCreate,

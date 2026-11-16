@@ -10,7 +10,14 @@ import { NotFoundPage } from "@/pages/NotFoundPage";
 const page = (loader, exportName) => async () => ({ Component: (await loader())[exportName] });
 
 const router = createBrowserRouter([
+  // Signed-out screens.
   { path: "/login", lazy: page(() => import("@/pages/LoginPage"), "LoginPage") },
+  { path: "/criar-conta", lazy: page(() => import("@/pages/SignupPage"), "SignupPage") },
+  { path: "/esqueci-senha", lazy: page(() => import("@/pages/PasswordPages"), "ForgotPasswordPage") },
+  { path: "/redefinir-senha", lazy: page(() => import("@/pages/PasswordPages"), "ResetPasswordPage") },
+  // Links from the e-mails (work signed in or not).
+  { path: "/confirmar-email", lazy: page(() => import("@/pages/EmailLinkPages"), "VerifyEmailPage") },
+  { path: "/confirmar-novo-email", lazy: page(() => import("@/pages/EmailLinkPages"), "ConfirmEmailChangePage") },
   {
     element: <RequireAuth />,
     children: [

@@ -65,6 +65,9 @@ export const emailSchema = z
   .toLowerCase()
   .pipe(z.email({ error: "E-mail inválido." }).max(254));
 
+/** Token from an e-mail link (32 random bytes, base64url). */
+export const linkTokenSchema = z.string({ error: "Link inválido." }).regex(/^[A-Za-z0-9_-]{43}$/, { error: "Link inválido." });
+
 export const newPasswordSchema = z
   .string({ error: "Informe a senha." })
   .min(PASSWORD_MIN_LENGTH, { error: `A senha precisa ter pelo menos ${PASSWORD_MIN_LENGTH} caracteres.` })
