@@ -1,0 +1,226 @@
+@import "@fontsource-variable/bricolage-grotesque/index.css";
+
+/* Landing and contact page only (loaded with their chunk). */
+
+/* The highlighted words of a title: a characterful grotesque, bold, in the accent (lime). */
+.accent-word {
+  font-family: "Bricolage Grotesque Variable", var(--font-sans);
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  color: var(--accent);
+}
+
+/* The navy panel (hero, final call): always dark, whatever the theme. */
+.navy-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 32px;
+  background: #14213d;
+  color: #f4ede0;
+}
+.navy-panel .panel-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgb(20 33 61 / 0.96) 0%, rgb(20 33 61 / 0.82) 46%, rgb(20 33 61 / 0.55) 100%),
+    linear-gradient(0deg, rgb(20 33 61 / 0.9), transparent 45%);
+}
+/* Layers: app screen (-3) < navy shade (-2) < neural points (-1, in front so they keep their color) < text. */
+/* The app screen behind the hero, blurred and faded: the "photo" of the background. */
+.navy-panel .panel-photo {
+  position: absolute;
+  z-index: -3;
+  top: -6%;
+  right: -12%;
+  width: 92%;
+  opacity: 0.42;
+  filter: blur(2.5px) saturate(0.9);
+  transform: rotate(-4deg) scale(1.06);
+  /* Own layer: the blur is painted once and reused while the canvas above repaints.
+     The entrance only fades: scaling a blurred element re-blurs it on every frame. */
+  will-change: opacity;
+  contain: paint;
+  pointer-events: none;
+  animation: photo-in 1.4s ease both;
+}
+@keyframes photo-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.42;
+  }
+}
+.navy-panel .panel-net {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+
+/* Hero title lines rise one after the other. */
+.rise-line {
+  display: block;
+  animation: rise-line 900ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes rise-line {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em) rotateX(8deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Mosaic pieces float slowly, out of phase. */
+.float-a {
+  animation: float-y 7s ease-in-out infinite;
+  will-change: transform;
+}
+.float-b {
+  animation: float-y 6s ease-in-out -2s infinite;
+  will-change: transform;
+}
+
+/* Charts: draw the line, fade the area, pop the points, raise the ticks. */
+[data-reveal] .chart-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 1.5s cubic-bezier(0.2, 0.8, 0.2, 1) 200ms;
+}
+[data-reveal].is-visible .chart-draw {
+  stroke-dashoffset: 0;
+}
+[data-reveal] .chart-fade {
+  opacity: 0;
+  transition: opacity 1s ease 600ms;
+}
+[data-reveal].is-visible .chart-fade {
+  opacity: 1;
+}
+[data-reveal] .chart-pop {
+  opacity: 0;
+  transition: opacity 400ms ease var(--pop-delay, 600ms);
+}
+[data-reveal].is-visible .chart-pop {
+  opacity: 1;
+}
+[data-reveal] .chart-tick {
+  opacity: 0;
+  transition: opacity 300ms ease var(--tick-delay, 0ms);
+}
+[data-reveal].is-visible .chart-tick {
+  opacity: 1;
+}
+
+/* Telegram: messages slide in, the "typing" dots bounce. */
+.msg-in {
+  animation: msg-in 380ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+@keyframes msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.typing-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--muted);
+  animation: typing 1s ease-in-out infinite;
+}
+.typing-dot:nth-child(2) {
+  animation-delay: 150ms;
+}
+.typing-dot:nth-child(3) {
+  animation-delay: 300ms;
+}
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.5;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+/* Showcase: the active tab's bar fills while it waits for the next screen. */
+.tab-progress {
+  transform-origin: left;
+  animation: tab-progress var(--dur, 7s) linear forwards;
+}
+.paused .tab-progress {
+  animation-play-state: paused;
+}
+@keyframes tab-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.screen-in {
+  animation: screen-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.screen-in-late {
+  animation: screen-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms backwards;
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Feature list: the number lights up on hover. */
+.feature-row:hover .feature-num {
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .rise-line,
+  .float-a,
+  .float-b,
+  .msg-in,
+  .screen-in,
+  .screen-in-late,
+  .navy-panel .panel-photo {
+    animation: none;
+  }
+  .tab-progress {
+    animation: none;
+    transform: scaleX(1);
+  }
+}
+
+/* Sections below the hero are only laid out and painted when they come near the
+   screen (faster first load). The browser remembers each real size once seen. */
+.lazy-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
+}

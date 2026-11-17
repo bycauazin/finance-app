@@ -12,6 +12,7 @@ const page = (loader, exportName) => async () => ({ Component: (await loader())[
 const router = createBrowserRouter([
   // Public presentation: always shown at "/", signed in or not (no personal data on it).
   { path: "/", lazy: page(() => import("@/pages/LandingPage"), "LandingPage") },
+  { path: "/contato", lazy: page(() => import("@/pages/ContactPage"), "ContactPage") },
   // Signed-out screens.
   { path: "/login", lazy: page(() => import("@/pages/LoginPage"), "LoginPage") },
   { path: "/criar-conta", lazy: page(() => import("@/pages/SignupPage"), "SignupPage") },

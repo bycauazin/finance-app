@@ -1,4 +1,4 @@
-import { CircleHelp, Globe, LogOut, Presentation, Settings } from "lucide-react";
+import { CircleHelp, Compass, Globe, LogOut, Presentation, Settings } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Menu } from "@/components/ui/Menu";
 import { useToast } from "@/components/ui/Toast";
+import { HelpLauncher, TourProvider, useTour } from "@/features/tour/Tour";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { usePrivacy } from "@/lib/privacy";
@@ -113,8 +114,10 @@ function UserMenu() {
   const navigate = useNavigate();
   const leaveDemo = useLeaveDemo();
   const [demoDialog, setDemoDialog] = useState(false);
+  const tour = useTour();
   const initials = user?.name?.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   const items = [
+    { label: "Tour pelo Finance", icon: Compass, onSelect: tour.start },
     { label: "Como usar", icon: CircleHelp, onSelect: () => navigate("/ajuda") },
     { label: "Configurações", icon: Settings, onSelect: () => navigate("/configuracoes") },
     { label: "Página de apresentação", icon: Globe, onSelect: () => navigate("/") },
@@ -190,7 +193,7 @@ function DesktopNav() {
 
   return (
     <nav aria-label="Principal" className="hidden flex-1 md:block">
-      <ul ref={listRef} className="relative flex items-center gap-0.5">
+      <ul ref={listRef} data-tour="nav" className="relative flex w-fit items-center gap-0.5">
         {pill && (
           <span
             className="absolute inset-y-0 rounded-[8px] bg-accent-soft transition-[left,width] duration-300 ease-out-soft"
@@ -219,11 +222,21 @@ function DesktopNav() {
   );
 }
 
+/** The guided tour wraps the shell; it opens by itself for a new account. */
+export function AppLayout() {
+  const { user } = useAuth();
+  return (
+    <TourProvider autoStart={!!user && !user.onboardingCompletedAt && !user.demo}>
+      <AppShell />
+    </TourProvider>
+  );
+}
+
 /**
  * Shell, phone first: a slim top bar and a tab bar docked at the bottom.
  * From md up the same sections move to the top bar and the content widens.
  */
-export function AppLayout() {
+function AppShell() {
   useTheme(); // re-render toggles when the theme changes
   // Amounts are formatted with the privacy flag: redraw the page when it flips.
   const [hidden] = usePrivacy();
@@ -247,22 +260,24 @@ export function AppLayout() {
           <DesktopNav />
 
           <div className="ml-auto flex items-center gap-2">
-            <PrivacyToggle />
+            <span data-tour="privacy" className="inline-flex">
+              <PrivacyToggle />
+            </span>
             <ThemeToggle />
             <UserMenu />
           </div>
         </div>
       </header>
 
-      <main id="conteudo" className="mx-auto w-full max-w-[1080px] px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 md:pt-9 md:pb-20">
-        <div key={`${section}|${hidden}`} className="page-enter">
+      <main id="conteudo" className="mx-auto w-full max-w-[1080px] px-4 pt-5 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 md:pt-9 md:pb-20">
+        <div key={`${section}|${hidden}`} data-tour="page" className="page-enter">
           <Outlet />
         </div>
       </main>
 
       {/* Phone navigation: tab bar docked at the bottom */}
       <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper md:hidden">
-        <ul className="grid grid-cols-4 pb-[env(safe-area-inset-bottom)]">
+        <ul data-tour="nav" className="grid grid-cols-4 pb-[env(safe-area-inset-bottom)]">
           {NAV_ITEMS.map((item) => (
             <li key={item.to}>
               <NavLink
@@ -283,6 +298,7 @@ export function AppLayout() {
           ))}
         </ul>
       </nav>
+      <HelpLauncher />
     </div>
   );
 }

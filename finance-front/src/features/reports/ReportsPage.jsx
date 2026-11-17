@@ -1,10 +1,12 @@
+import { ArrowDownLeft, CreditCard, PiggyBank, Receipt, Repeat, Scale, ShoppingBag } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/auth/AuthProvider";
+import { AreaChart } from "@/components/charts/charts";
 import { PageHeader } from "@/components/ui/Layout";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { cn } from "@/lib/cn";
 import { useCategories } from "@/lib/categories";
-import { formatBRL } from "@/lib/money";
+import { formatBRL, formatBRLCompact } from "@/lib/money";
 import { monthLeft } from "@/lib/month-left";
 import { currentMonth, monthShort, shiftMonth } from "@/lib/months";
 import { DEFAULT_BUDGET, monthScore } from "@/lib/score";
@@ -178,6 +180,34 @@ export function ReportsPage() {
                 onNext={shownIndex < closed.length - 1 ? () => setClosedIndex(shownIndex + 1) : undefined}
               />
               <ClosedMetrics summary={shownClosed.summary} result={scoreOf(shownClosed.summary)} />
+              {closed.length > 1 && (
+                <section className="sheet chart-anim overflow-hidden px-4 pt-4 pb-2 md:px-5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-[16px] font-[650]">Sobra por mês</p>
+                    <p className="text-[12.5px] text-muted">toque num mês para abrir</p>
+                  </div>
+                  {/* Wide screens: up to 12 months; phones: the last 6 at a size that stays readable. */}
+                  {[
+                    { n: 12, width: 960, height: 190, className: "mt-2 hidden w-full sm:block" },
+                    { n: 6, width: 360, height: 200, className: "mt-2 w-full sm:hidden" },
+                  ].map((v) => {
+                    const offset = Math.max(closed.length - v.n, 0);
+                    return (
+                      <AreaChart
+                        key={v.n}
+                        data={closed.slice(offset).map((r) => ({ m: monthShort(r.month).slice(0, 3), left: r.summary.balanceCents }))}
+                        valueKey="left"
+                        width={v.width}
+                        height={v.height}
+                        format={formatBRLCompact}
+                        active={shownIndex - offset}
+                        onPick={(i) => setClosedIndex(i + offset)}
+                        className={v.className}
+                      />
+                    );
+                  })}
+                </section>
+              )}
               {shownIndex > 0 && <CompareMonths current={shownClosed} previous={closed[shownIndex - 1]} scoreOf={scoreOf} />}
               {monthBlocks(shownClosed.month, shownClosed.summary, false)}
               <section className="sheet overflow-hidden">
@@ -265,15 +295,16 @@ function OutMetrics({ summary }) {
     <Metrics
       label="Contas do mês por grupo"
       items={[
-        { label: "Contas do mês", value: formatBRL(e.plannedCents), hint: `${e.paidCount} de ${e.count} pagas`, help: "Tudo o que sai no mês: contas fixas, faturas dos cartões, empréstimos e saídas avulsas." },
-        { label: "Contas fixas", value: formatBRL(src.recurring), hint: share(src.recurring), help: "Contas que se repetem todo mês, como aluguel, internet e faculdade." },
+        { icon: Receipt, iconTone: "accent", label: "Contas do mês", value: formatBRL(e.plannedCents), hint: `${e.paidCount} de ${e.count} pagas`, help: "Tudo o que sai no mês: contas fixas, faturas dos cartões, empréstimos e saídas avulsas." },
+        { icon: Repeat, label: "Contas fixas", value: formatBRL(src.recurring), hint: share(src.recurring), help: "Contas que se repetem todo mês, como aluguel, internet e faculdade." },
         {
+          icon: CreditCard,
           label: "Cartões e empréstimos",
           value: formatBRL(src.cards + src.loans),
           hint: share(src.cards + src.loans),
           help: "O valor das faturas dos cartões que vencem neste mês, mais as parcelas de empréstimos do mês.",
         },
-        { label: "Saídas avulsas", value: formatBRL(src.oneOff), hint: share(src.oneOff), help: "Gastos de uma vez só pagos no Pix, débito ou dinheiro. O que foi no cartão entra na fatura." },
+        { icon: ShoppingBag, label: "Saídas avulsas", value: formatBRL(src.oneOff), hint: share(src.oneOff), help: "Gastos de uma vez só pagos no Pix, débito ou dinheiro. O que foi no cartão entra na fatura." },
       ]}
     />
   );
@@ -286,12 +317,12 @@ function ClosedMetrics({ summary, result }) {
     <Metrics
       label="O mês em números"
       items={[
-        { label: "Entrou", value: formatBRL(summary.incomeCents), hint: extra ? `${formatBRL(extra)} além do salário` : "só salário", tone: "paid" },
-        { label: "Contas", value: formatBRL(summary.expenses.plannedCents), hint: `${summary.expenses.count} contas` },
-        { label: summary.balanceCents < 0 ? "Faltou" : "Sobrou", value: formatBRL(Math.abs(summary.balanceCents)), tone: summary.balanceCents < 0 ? "late" : "paid" },
+        { icon: ArrowDownLeft, label: "Entrou", value: formatBRL(summary.incomeCents), hint: extra ? `${formatBRL(extra)} além do salário` : "só salário", tone: "paid" },
+        { icon: Receipt, iconTone: "accent", label: "Contas", value: formatBRL(summary.expenses.plannedCents), hint: `${summary.expenses.count} contas` },
+        { icon: Scale, label: summary.balanceCents < 0 ? "Faltou" : "Sobrou", value: formatBRL(Math.abs(summary.balanceCents)), tone: summary.balanceCents < 0 ? "late" : "paid" },
         result
-          ? { label: "Guardou", value: `${Math.round(Math.max(result.rates.saved, 0) * 100)}%`, hint: `meta: ${result.budget.savingsPct}% do que entrou` }
-          : { label: "Guardou", value: "—", hint: "sem entradas no mês" },
+          ? { icon: PiggyBank, iconTone: "warn", label: "Guardou", value: `${Math.round(Math.max(result.rates.saved, 0) * 100)}%`, hint: `meta: ${result.budget.savingsPct}% do que entrou` }
+          : { icon: PiggyBank, iconTone: "warn", label: "Guardou", value: "—", hint: "sem entradas no mês" },
       ]}
     />
   );

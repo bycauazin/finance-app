@@ -101,7 +101,7 @@ export function Subscriptions({ subs }) {
 }
 
 const PARTS = [
-  { key: "installmentsCents", label: "Parcelas", color: "var(--color-accent)" },
+  { key: "installmentsCents", label: "Parcelas", color: "#6b8cf0" },
   { key: "subscriptionsCents", label: "Assinaturas", color: "#4fa3a3" },
   { key: "lumpCents", label: "Avulsos", color: "#8a93a6" },
 ];

@@ -4,10 +4,11 @@
 
 /*
  * Finance — visual system
- * Sober and functional, made for the phone first: graphite background,
- * solid surfaces with discreet borders, no gradients. Color carries meaning:
- *   green = money in, positive, confirmed · blue = navigation, neutral actions
- *   red   = alerts and negative only     · amber = saving / investing
+ * Made for the phone first, 60-30-10 color rule: navy (dark) or creme
+ * (light) is the 60% base, the other one is the 30% of text and lines, lime
+ * is the 10% reserved for actions and highlights. Money colors keep meaning
+ * outside that count: green = money in, confirmed · rose = alerts, negative ·
+ * amber = saving / investing
  * Amounts are the protagonists (big, tabular); titles stay discreet.
  * Token names (paper, ink, rule…) are kept from the first version so every
  * screen follows the theme. <html data-theme> is "light" or "dark".
@@ -18,64 +19,70 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f3f4f6;
-  --paper: #ffffff;
-  --paper-2: #ffffff;
-  --sunk: #eef0f3;
-  --ink: #0b0d10;
-  --ink-2: #14171c;
-  --muted: #1f242b;
-  --faint: #343a43;
-  --rule: #e3e6ea;
-  --rule-strong: #cdd2d9;
+  /* 60-30-10: creme base · navy text and lines · lime only for actions
+     (a deeper lime here: bright lime is unreadable on creme) */
+  --brand-navy: #14213d;
+  --brand-creme: #f4ede0;
+  --brand-lime: #c8f25a;
+  --bg: #f4ede0;
+  --paper: #fbf7f0;
+  --paper-2: #fffdf8;
+  --sunk: #ede4d3;
+  --ink: #14213d;
+  --ink-2: #1c2b4a;
+  --muted: #3a4760;
+  --faint: #5b6680;
+  --rule: #e2d7c4;
+  --rule-strong: #cdbfa6;
 
-  --accent: #2563d9;
+  --accent: #4f7f00;
   --accent-ink: #ffffff;
-  --accent-soft: rgb(37 99 217 / 0.08);
-  --highlight: rgb(37 99 217 / 0.12);
-  --highlight-soft: rgb(37 99 217 / 0.045);
-  --focus-ring: rgb(37 99 217 / 0.28);
+  --accent-soft: rgb(79 127 0 / 0.1);
+  --highlight: rgb(79 127 0 / 0.14);
+  --highlight-soft: rgb(79 127 0 / 0.05);
+  --focus-ring: rgb(79 127 0 / 0.3);
 
-  --paid: #11915a;
-  --paid-soft: rgb(17 145 90 / 0.09);
-  --late: #d23b3b;
-  --late-soft: rgb(210 59 59 / 0.07);
-  --warn: #b5730a;
-  --warn-soft: rgb(181 115 10 / 0.09);
+  --paid: #0f7a6e;
+  --paid-soft: rgb(15 122 110 / 0.1);
+  --late: #c12b5a;
+  --late-soft: rgb(193 43 90 / 0.08);
+  --warn: #a5650a;
+  --warn-soft: rgb(165 101 10 / 0.1);
 
-  --overlay: rgb(12 15 20 / 0.45);
-  --shadow: 0 1px 2px rgb(16 24 40 / 0.04);
-  --shadow-lg: 0 18px 48px -20px rgb(16 24 40 / 0.28), 0 1px 3px rgb(16 24 40 / 0.06);
+  --overlay: rgb(20 33 61 / 0.45);
+  --shadow: 0 1px 2px rgb(20 33 61 / 0.05);
+  --shadow-lg: 0 18px 48px -20px rgb(20 33 61 / 0.3), 0 1px 3px rgb(20 33 61 / 0.06);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0f1114;
-  --paper: #171a1f;
-  --paper-2: #1c2026;
-  --sunk: #131619;
-  --ink: #f1f3f6;
-  --ink-2: #dce1e7;
-  --muted: #a9b1bd;
-  --faint: #878f9c;
-  --rule: #252a31;
-  --rule-strong: #343a44;
+  /* 60-30-10: navy base · creme text and lines · lime only for actions */
+  --bg: #101b33;
+  --paper: #16243f;
+  --paper-2: #1b2a48;
+  --sunk: #0d172d;
+  --ink: #f4ede0;
+  --ink-2: #e5ddcf;
+  --muted: #b9b4aa;
+  --faint: #918f8c;
+  --rule: #23324f;
+  --rule-strong: #31425f;
 
-  --accent: #5e8ff0;
-  --accent-ink: #0f1114;
-  --accent-soft: rgb(94 143 240 / 0.13);
-  --highlight: rgb(94 143 240 / 0.18);
-  --highlight-soft: rgb(94 143 240 / 0.06);
-  --focus-ring: rgb(94 143 240 / 0.4);
+  --accent: #c8f25a;
+  --accent-ink: #14213d;
+  --accent-soft: rgb(200 242 90 / 0.12);
+  --highlight: rgb(200 242 90 / 0.17);
+  --highlight-soft: rgb(200 242 90 / 0.06);
+  --focus-ring: rgb(200 242 90 / 0.4);
 
-  --paid: #3fbf7f;
-  --paid-soft: rgb(63 191 127 / 0.12);
-  --late: #f06a6a;
-  --late-soft: rgb(240 106 106 / 0.1);
-  --warn: #e3a447;
-  --warn-soft: rgb(227 164 71 / 0.12);
+  --paid: #3cc9b0;
+  --paid-soft: rgb(60 201 176 / 0.13);
+  --late: #ff7096;
+  --late-soft: rgb(255 112 150 / 0.11);
+  --warn: #f2b84b;
+  --warn-soft: rgb(242 184 75 / 0.12);
 
-  --overlay: rgb(0 0 0 / 0.62);
+  --overlay: rgb(6 11 24 / 0.66);
   --shadow: none;
   --shadow-lg: 0 24px 60px -24px rgb(0 0 0 / 0.8);
 }
@@ -172,6 +179,29 @@
   textarea,
   button {
     font: inherit;
+  }
+
+  /* Tailwind 4 resets buttons to the default arrow: every clickable shows the hand. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  summary,
+  label[for],
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 80px;
   }
 
   h1,
@@ -525,3 +555,20 @@ input::-ms-clear {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-8px); }
 }
+
+/* App charts (see components/charts): the line draws, the area and points fade in, once on mount. */
+.chart-anim .chart-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: chart-draw 1.3s var(--ease-out-soft) 150ms forwards;
+}
+.chart-anim .chart-fade,
+.chart-anim .chart-pop,
+.chart-anim .chart-tick {
+  animation: chart-fade 500ms ease backwards;
+}
+.chart-anim .chart-fade { animation-delay: 500ms; }
+.chart-anim .chart-pop { animation-delay: var(--pop-delay, 600ms); }
+.chart-anim .chart-tick { animation-delay: var(--tick-delay, 0ms); animation-duration: 260ms; }
+@keyframes chart-draw { to { stroke-dashoffset: 0; } }
+@keyframes chart-fade { from { opacity: 0; } }

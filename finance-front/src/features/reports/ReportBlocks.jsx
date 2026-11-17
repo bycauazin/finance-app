@@ -1,11 +1,12 @@
 import { ArrowDownRight, ArrowUpRight, ChevronDown, Minus } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { RadialTicks } from "@/components/charts/charts";
 import { HelpButton, HelpPanel } from "@/components/ui/Help";
 import { ItemChip } from "@/components/ui/ItemIcon";
 import { cn } from "@/lib/cn";
 import { formatDate, today } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
+import { formatBRL, formatBRLCompact } from "@/lib/money";
 import { daysUntil, monthShort } from "@/lib/months";
 import { byAccount, CARD_LUMP, commitmentsEnding, dailySpending, punctuality, sortCommitments, spendingLines, topLines, upcomingBills } from "./insights";
 import { LIST_LIMIT, lineWhere } from "./report-utils";
@@ -13,6 +14,8 @@ import { LIST_LIMIT, lineWhere } from "./report-utils";
 export { HelpButton, HelpPanel };
 
 const TONE = { paid: "text-paid", late: "text-late", warn: "text-warn", accent: "text-accent" };
+// Round icon of a number tile (KPI): one solid color per meaning.
+const ICON_TONE = { paid: "bg-paid-soft text-paid", late: "bg-late-soft text-late", warn: "bg-warn-soft text-warn", accent: "bg-accent-soft text-accent", ink: "bg-sunk text-ink-2" };
 const pct = (v) => `${Math.round(v * 100)}%`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -75,7 +78,14 @@ export function LimitedList({ items, limit = LIST_LIMIT, grid = false, plain = f
 function MetricTile({ m }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="bg-paper px-3 py-3 md:px-5">
+    <div className={cn("bg-paper px-3 py-3 md:px-5", m.icon && "flex items-start gap-3")}>
+      {/* Icon on the left of the tile, in a soft tint of its meaning */}
+      {m.icon && (
+        <span className={cn("mt-0.5 grid size-10 shrink-0 place-items-center rounded-[12px] max-sm:size-9", ICON_TONE[m.iconTone ?? m.tone ?? "ink"])} aria-hidden>
+          <m.icon className="size-5 max-sm:size-[18px]" />
+        </span>
+      )}
+      <div className="min-w-0">
       <dt className="-my-1 flex items-center gap-0.5 text-[13px] text-muted">
         {m.label}
         {m.help && <HelpButton open={open} onClick={() => setOpen((v) => !v)} about={m.label} />}
@@ -83,6 +93,7 @@ function MetricTile({ m }) {
       <dd className={cn("num mt-1 text-[20px] font-[650] leading-tight md:text-[22px]", TONE[m.tone])}>{m.value}</dd>
       {m.hint && <dd className={cn("text-[13px]", m.hintTone ? TONE[m.hintTone] : "text-muted")}>{m.hint}</dd>}
       {m.help && open && <HelpPanel className="mt-2 text-[12.5px]">{m.help}</HelpPanel>}
+      </div>
     </div>
   );
 }
@@ -141,6 +152,7 @@ function Change({ deltaCents, previousCents }) {
  */
 export function WhereItGoes({ rows, change, total }) {
   const [open, setOpen] = useState(null);
+  const [ring, setRing] = useState(null); // category pointed at, in the ring or in its legend
   const max = Math.max(...rows.map((r) => r.cents), 1);
   return (
     <Section
@@ -148,13 +160,50 @@ export function WhereItGoes({ rows, change, total }) {
       hint={`${formatBRL(total)} no mês`}
       help="Tudo o que saiu no mês, separado por categoria. Toque numa categoria para ver as compras e contas que estão dentro dela."
     >
+      {rows.length > 1 && (
+        <div className="chart-anim grid items-center gap-5 border-t border-rule px-4 py-5 md:grid-cols-[210px_minmax(0,1fr)] md:gap-8 md:px-6">
+          <RadialTicks
+            items={rows}
+            total={formatBRLCompact(total)}
+            caption={plural(rows.length, "categoria", "categorias")}
+            active={ring}
+            onActive={setRing}
+            formatValue={(c) => formatBRL(c)}
+            className="mx-auto w-[200px] touch-none md:w-[210px]"
+          />
+          {/* Compact key (what each color is); the amounts are in the list below, no repetition */}
+          <ul className="mx-auto grid w-full max-w-[520px] grid-cols-2 gap-x-8 gap-y-1">
+            {rows.slice(0, 8).map((r, i) => (
+              <li
+                key={r.key}
+                onMouseEnter={() => setRing(i)}
+                onMouseLeave={() => setRing(null)}
+                className={cn(
+                  "flex items-center gap-2 rounded-[8px] px-2 py-1.5 text-[13.5px] transition-[background,opacity] duration-200",
+                  ring === i && "bg-sunk",
+                  ring !== null && ring !== i && "opacity-45",
+                )}
+              >
+                <span className="size-2.5 shrink-0 rounded-full" style={{ background: r.color }} aria-hidden />
+                <span className="min-w-0 flex-1 truncate text-ink-2">{r.label}</span>
+                <span className="num text-muted">{pct(r.share)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {rows.length ? (
         <ul className="-mb-px border-t border-rule md:grid md:grid-cols-2 md:items-start">
-          {rows.map((r) => {
+          {rows.map((r, idx) => {
             const isOpen = open === r.key;
             const childSum = r.children.reduce((t, c) => t + c.cents, 0);
             return (
-              <li key={r.key} className="border-b border-rule md:odd:border-r">
+              <li
+                key={r.key}
+                className={cn("border-b border-rule transition-colors md:odd:border-r", ring === idx && "bg-sunk/60")}
+                onMouseEnter={() => setRing(idx)}
+                onMouseLeave={() => setRing(null)}
+              >
                 <button type="button" onClick={() => setOpen(isOpen ? null : r.key)} aria-expanded={isOpen} className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-sunk md:px-5">
                   <span className="flex items-center gap-2.5">
                     <ItemChip name={r.icon} color={r.color} size="sm" />
@@ -363,7 +412,7 @@ export function DailySpending({ items, month, isCurrent, cards }) {
   return (
     <Section
       title="Dia a dia"
-      className="[--d1:#4f5bd5] [--d2:#e2682f] dark:[--d1:#8390f2] dark:[--d2:#e57a45]"
+      className="[--d1:color-mix(in_srgb,var(--ink)_72%,transparent)] [--d2:#6b8cf0]"
       help="Quanto você gastou em cada dia: Pix, débito, dinheiro e compras à vista no cartão. Parcelas, faturas e contas fixas não entram. Toque numa barra para ver o dia."
     >
       <dl className="grid grid-cols-3 gap-px border-y border-rule bg-rule">

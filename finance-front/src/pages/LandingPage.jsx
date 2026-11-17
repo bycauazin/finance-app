@@ -1,14 +1,15 @@
-import { ArrowDown, ArrowLeftRight, ArrowRight, ChartColumn, Check, CreditCard, Download, EyeOff, HandCoins, KeyRound, Monitor, PiggyBank, Repeat, Send, ShieldCheck, Smartphone, Wallet } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { ArrowRight, Download, EyeOff, KeyRound, Monitor, PiggyBank, RotateCcw, Send, ShieldCheck, Smartphone, TrendingDown, Wallet } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { useAuth } from "@/auth/AuthProvider";
-import { Brand } from "@/components/layout/Brand";
-import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { cn } from "@/lib/cn";
 import { useTheme } from "@/lib/theme";
-
-const YEAR = new Date().getFullYear();
-const PORTFOLIO = "https://bycauazin.web.app";
+import { AreaChart, CategoryLegend, Kpi, RadialTicks, ShareBars } from "./landing/charts";
+import { CATEGORIES, CHAT, HISTORY, MONTH, OCT_SPENT, SAVED_TOTAL, brl, brlShort } from "./landing/demo-data";
+import { NeuralField } from "./landing/NeuralField";
+import { FloatingActions, PublicFooter, PublicHeader, StartButton } from "./landing/public-chrome";
+import { btnGhost, useHashScroll } from "./landing/public-links";
+import { BrowserFrame, ChatThread, DesktopMoney, DesktopMonth, DesktopReports, Phone, PhoneMoney, PhoneMonth, PhoneReports } from "./landing/screens";
+import "./landing/landing.css";
 
 /** Adds `is-visible` to every [data-reveal] inside the page as it scrolls into view. */
 function useReveal() {
@@ -35,393 +36,505 @@ function useReveal() {
   return ref;
 }
 
-/** "Entrar" for visitors, "Abrir o Finance" when already signed in. */
-function AccessButton({ size = "md", className }) {
-  const { status } = useAuth();
-  const signedIn = status === "authenticated";
-  return (
-    <Link
-      to={signedIn ? "/mes" : "/login"}
-      className={cn(
-        "group inline-flex items-center justify-center gap-2 rounded-md bg-accent font-[580] whitespace-nowrap text-accent-ink transition-[filter,transform] duration-200 hover:brightness-110 active:scale-[0.97]",
-        size === "lg" ? "h-12 px-6 text-[15px]" : "h-10 px-4 text-sm",
-        className,
-      )}
-    >
-      {signedIn ? "Abrir o Finance" : "Acessar"}
-      <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-    </Link>
-  );
+/** Whether the element is on screen; with `once`, stays true after the first time. */
+function useInView(ref, threshold = 0.35, once = false) {
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!once) setInView(e.isIntersecting);
+        else if (e.isIntersecting) {
+          setInView(true);
+          io.disconnect();
+        }
+      },
+      { threshold },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref, threshold, once]);
+  return inView;
 }
 
-// ───────────── Fictional screens (no real data) ─────────────
-
-const Tick = ({ on }) => (
-  <span className={cn("grid size-[18px] shrink-0 place-items-center rounded-[5px] border-[1.5px]", on ? "border-paid bg-paid text-paper" : "border-rule-strong")} aria-hidden>
-    {on && <Check className="size-3" strokeWidth={3} />}
-  </span>
+const SectionTitle = ({ kicker, children, className }) => (
+  <div data-reveal className={className}>
+    <p className="mb-3 flex items-center gap-2 text-[12.5px] font-[600] text-accent">
+      <span className="size-1.5 rounded-full bg-accent" aria-hidden /> {kicker}
+    </p>
+    <h2 className="display text-[28px] leading-[1.08] font-[560] sm:text-[44px] sm:leading-[1.06]">{children}</h2>
+  </div>
 );
 
-function MonthScreen({ compact = false }) {
-  const rows = [
-    ["Salário", "+ 5.200,00", true, true],
-    ["Aluguel", "1.400,00", true],
-    ["Academia", "99,90", true],
-    ["Fatura do cartão", "843,70", true],
-    ["Internet", "110,00", false],
-    ["Conta de luz", "161,20", false],
-  ];
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-end justify-between">
-        <div>
-          <p className="label">Novembro</p>
-          <p className="display text-[22px] whitespace-nowrap">R$ 2.586,70</p>
-          <p className="text-[11.5px] text-muted">sobram no mês</p>
-        </div>
-        <span className="mb-1 rounded-full bg-paid-soft px-2 py-0.5 text-[11px] font-[620] whitespace-nowrap text-paid">4/6 pagos</span>
-      </div>
-      {!compact && (
-        <div className="grid grid-cols-3 gap-1.5 text-center text-[11.5px] font-[580]">
-          <span className="rounded-[8px] bg-late-soft py-1.5 text-late">− Saída</span>
-          <span className="rounded-[8px] bg-paid-soft py-1.5 text-paid">+ Entrada</span>
-          <span className="rounded-[8px] bg-accent-soft py-1.5 text-accent">Guardar</span>
-        </div>
-      )}
-      <ul className="divide-y divide-rule rounded-[10px] border border-rule bg-paper">
-        {rows.map(([name, value, paid, income]) => (
-          <li key={name} className="flex items-center gap-2.5 px-3 py-2">
-            <Tick on={paid} />
-            <span className={cn("flex-1 truncate text-[13px]", paid && "text-ink-2")}>{name}</span>
-            <span className={cn("num text-[13px]", income && "text-paid")}>{value}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
+// ───────── Hero ─────────
 
-function Phone({ children, className }) {
+function Hero() {
   return (
-    <div className={cn("relative w-[268px] rounded-[38px] border border-rule-strong bg-ink/90 p-[9px] shadow-[0_30px_80px_-30px_rgba(16,24,40,.45)]", className)}>
-      <div className="overflow-hidden rounded-[30px] bg-bg">
-        <div className="flex h-7 items-center justify-center">
-          <span className="h-[5px] w-16 rounded-full bg-rule-strong" aria-hidden />
+    <section className="px-3 pt-3 sm:px-5 sm:pt-5" aria-labelledby="hero-title">
+      <div className="navy-panel" data-theme="dark">
+        <div className="panel-photo" aria-hidden>
+          <BrowserFrame>
+            <DesktopMonth />
+          </BrowserFrame>
         </div>
-        <div className="px-3.5 pt-1 pb-5">{children}</div>
-      </div>
-    </div>
-  );
-}
+        <NeuralField className="panel-net" />
+        <span className="panel-shade" aria-hidden />
 
-function ChartScreen() {
-  const bars = [
-    ["Alimentação", 812, "#e0843c"],
-    ["Moradia", 1400, "#c77d4f"],
-    ["Transporte", 288, "#4fb3c8"],
-    ["Lazer", 252, "#d16fa8"],
-    ["Saúde", 164, "#2ba39a"],
-  ];
-  const max = 1400;
-  const months = [["Ago", 72], ["Set", 81], ["Out", 68], ["Nov", 54]];
-  return (
-    <div className="sheet flex flex-col gap-5 p-5">
-      <div className="flex items-baseline justify-between">
-        <p className="text-[14px] font-[620]">Para onde foi o dinheiro</p>
-        <p className="label">outubro</p>
-      </div>
-      <ul className="flex flex-col gap-2.5">
-        {bars.map(([name, value, color], i) => (
-          <li key={name} className="grid grid-cols-[92px_1fr_64px] items-center gap-3 text-[12.5px]">
-            <span className="truncate text-ink-2">{name}</span>
-            <span className="h-2.5 overflow-hidden rounded-full bg-sunk">
-              <span className="grow-x block h-full rounded-full" style={{ width: `${(value / max) * 100}%`, background: color, "--grow-delay": `${250 + i * 80}ms` }} />
-            </span>
-            <span className="num text-right">{value.toLocaleString("pt-BR")},00</span>
-          </li>
-        ))}
-      </ul>
-      <div className="border-t border-rule pt-4">
-        <p className="label mb-3">Quanto do salário foi embora</p>
-        <div className="flex h-28 items-end gap-3">
-          {months.map(([m, pct], i) => (
-            <div key={m} className="flex flex-1 flex-col items-center gap-1.5">
-              <span className="num text-[11px] text-muted">{pct}%</span>
-              <span
-                className={cn("grow-y w-full rounded-t-[6px]", i === months.length - 1 ? "bg-accent" : "bg-accent/35")}
-                style={{ height: `${Math.round(pct * 0.8)}px`, "--grow-delay": `${400 + i * 90}ms` }}
-              />
-              <span className="text-[11px] text-muted">{m}</span>
+        <div className="mx-auto grid min-h-[86svh] max-w-[1180px] items-center gap-12 px-5 pt-28 pb-12 sm:min-h-0 sm:px-8 sm:pb-14 md:pt-40 lg:grid-cols-[1.05fr_1fr] lg:pb-24">
+          <div>
+            <p className="mb-7 inline-flex items-center gap-2.5 rounded-full border border-[#f4ede0]/20 bg-[#1b2a48]/85 px-3.5 py-1.5 text-[12.5px] font-[560] animate-[fade-up_600ms_ease_100ms_backwards]">
+              <span className="size-1.5 rounded-full bg-[#c8f25a]" aria-hidden /> Finanças pessoais · bycauazin
+            </p>
+            <h1 id="hero-title" className="text-[42px] leading-[0.98] font-[520] tracking-[-0.035em] [perspective:600px] sm:text-[64px] lg:text-[72px]">
+              <span className="rise-line" style={{ "--d": "200ms" }}>
+                Seu mês inteiro,
+              </span>
+              <span className="rise-line" style={{ "--d": "320ms" }}>
+                organizado e
+              </span>
+              <span className="rise-line" style={{ "--d": "440ms" }}>
+                <em className="accent-word">sem planilha.</em>
+              </span>
+            </h1>
+            <p className="mt-6 max-w-[470px] text-[16px] leading-relaxed text-[#f4ede0]/80 animate-[fade-up_700ms_ease_650ms_backwards] sm:mt-7 sm:text-[17px]">
+              <span className="sm:hidden">Suas contas do mês num lugar só. Gastou? Manda no Telegram.</span>
+              <span className="hidden sm:inline">
+                Contas fixas, cartão, salário e cada gasto do dia num lugar só. E para lançar um gasto, basta mandar uma mensagem no Telegram.
+              </span>
+            </p>
+            <div className="mt-8 flex flex-col gap-3 animate-[fade-up_700ms_ease_800ms_backwards] sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center">
+              <StartButton className="w-full sm:w-auto" />
+              <a href="#telegram" className={cn(btnGhost, "h-12 w-full border-[#f4ede0]/30 sm:w-auto text-[14.5px] text-[#f4ede0] hover:border-[#f4ede0] hover:bg-[#f4ede0]/8")}>
+                <Send className="size-4 text-[#c8f25a]" aria-hidden /> Ver o bot no Telegram
+              </a>
             </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
+          </div>
 
-function ChatScreen() {
-  const bubble = "max-w-[85%] rounded-[16px] px-3.5 py-2 text-[13.5px] leading-snug";
-  return (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-2.5 border-b border-rule pb-3">
-        <span className="grid size-9 place-items-center rounded-full bg-accent text-[13px] font-[700] text-accent-ink">F</span>
-        <div>
-          <p className="text-[13.5px] font-[620]">Finance</p>
-          <p className="text-[11px] text-muted">bot</p>
+          {/* Mosaic: the computer and the phone at once (from tablets up; on a phone the points are the visual). */}
+          <div className="relative mx-auto hidden w-full max-w-[600px] pb-10 sm:block animate-[fade-up_900ms_ease_500ms_backwards] lg:pb-0">
+            <div className="float-a w-[88%]">
+              <BrowserFrame url="financebycauazin.vercel.app/relatorios">
+                <DesktopReports />
+              </BrowserFrame>
+            </div>
+            <div className="float-b absolute right-0 -bottom-2 w-[34%] min-w-[150px] lg:-bottom-10">
+              <Phone>
+                <ChatThread />
+              </Phone>
+            </div>
+            <div className="absolute top-[58%] -left-3 hidden items-center gap-2.5 rounded-full border border-[#f4ede0]/15 bg-[#101b33]/95 py-1.5 pr-4 pl-1.5 text-[12.5px] shadow-xl sm:flex">
+              <span className="grid size-7 place-items-center rounded-full bg-[#3cc9b0] text-[#14213d]">
+                <Wallet className="size-3.5" aria-hidden />
+              </span>
+              Mês no azul · sobram <b className="tabular-nums">R$ {brl(MONTH.left)}</b>
+            </div>
+          </div>
         </div>
-      </div>
-      <p data-reveal className={cn(bubble, "self-end rounded-br-[6px] bg-accent text-accent-ink")} style={{ "--reveal-delay": "100ms" }}>
-        gastei 35 no almoço
-      </p>
-      <div data-reveal className={cn(bubble, "self-start rounded-bl-[6px] bg-sunk")} style={{ "--reveal-delay": "450ms" }}>
-        <p className="font-[600]">💸 Saída · R$ 35,00</p>
-        <p className="text-[12.5px] text-muted">Almoço · Alimentação · Nubank · hoje</p>
-        <div className="mt-2 grid grid-cols-2 gap-1.5 text-center text-[12px] font-[600]">
-          <span className="rounded-[8px] bg-paper py-1.5 text-paid">✅ Salvar</span>
-          <span className="rounded-[8px] bg-paper py-1.5">✏️ Corrigir</span>
-        </div>
-      </div>
-      <p data-reveal className={cn(bubble, "self-end rounded-br-[6px] bg-accent text-accent-ink")} style={{ "--reveal-delay": "800ms" }}>
-        comprei um tênis de 450 em 3x no cartão
-      </p>
-      <p data-reveal className={cn(bubble, "self-start rounded-bl-[6px] bg-sunk")} style={{ "--reveal-delay": "1150ms" }}>
-        💳 3x de R$ 150,00 no cartão Nubank, a partir da fatura de dezembro. Salvo!
-      </p>
-    </div>
-  );
-}
-
-// ───────────── Page ─────────────
-
-function Feature({ id, eyebrow, title, text, points, visual, flip = false }) {
-  return (
-    <section id={id} className="mx-auto grid max-w-[1080px] items-center gap-10 px-4 py-16 sm:px-6 md:grid-cols-2 md:gap-16 md:py-24">
-      <div data-reveal className={cn(flip && "md:order-2")}>
-        <p className="label mb-3 text-accent">{eyebrow}</p>
-        <h2 className="display text-[28px] leading-[1.12] sm:text-[34px]">{title}</h2>
-        <p className="mt-4 text-[15.5px] leading-relaxed text-ink-2">{text}</p>
-        {points && (
-          <ul className="mt-6 flex flex-col gap-2.5">
-            {points.map((p) => (
-              <li key={p} className="flex items-start gap-2.5 text-[14.5px]">
-                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
-                  <Check className="size-3" strokeWidth={3} aria-hidden />
-                </span>
-                {p}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <div data-reveal className={cn("flex justify-center", flip && "md:order-1")} style={{ "--reveal-delay": "120ms" }}>
-        <div className="w-full max-w-[420px]">{visual}</div>
       </div>
     </section>
   );
 }
 
-const CONTROLS = [
-  [ArrowLeftRight, "Entradas e saídas", "Salário, contas e gastos numa lista que você marca como pago.", "#2563d9"],
-  [Repeat, "Contas fixas", "Aluguel, internet e assinaturas entram sozinhas todo mês.", "#c77d4f"],
-  [ChartColumn, "Gráficos", "Para onde foi o dinheiro e quanto do salário sobrou.", "#e0843c"],
-  [CreditCard, "Cartões e parcelas", "Cada parcela na fatura certa, com o limite à vista.", "#8a05be"],
-  [PiggyBank, "Reserva e investimentos", "Contas, caixinhas e a meta da reserva de emergência.", "#4f9d7e"],
-  [HandCoins, "Empréstimos e dívidas", "Quanto falta pagar e quando cada parcela vence.", "#d16570"],
+// ───────── Telegram (focal) ─────────
+
+const BOT_STEPS = [
+  ["01", "Conecte uma vez", "Em Configurações, um toque abre o bot já ligado à sua conta."],
+  ["02", "Escreva do seu jeito", "“gastei 35 no almoço”, “paguei 22 de uber ontem”, “recebi 200 do freela”."],
+  ["03", "Confira e salve", "O bot mostra o resumo antes de lançar. Errou? Corrige ali mesmo."],
 ];
 
-const SECURITY = [
-  [ShieldCheck, "Verificação em duas etapas", "Além da senha, um código do app autenticador do seu celular."],
-  [KeyRound, "Senhas bem guardadas", "Argon2id com sal e um segredo do servidor: nem quem roubasse o banco leria."],
-  [Monitor, "Aparelhos conectados", "Veja onde sua conta está aberta e desconecte com um toque."],
-  [EyeOff, "Modo privado", "Esconda os valores da tela quando estiver em público."],
-  [Download, "Seus dados são seus", "Baixe tudo num arquivo ou exclua a conta quando quiser (LGPD)."],
-  [Smartphone, "Feito para o celular", "Pensado primeiro para a tela pequena, ótimo também no computador."],
-];
+/** Messages already on screen when the phone appears; the rest of the conversation plays. */
+const FIXED_MESSAGES = 2;
 
-export function LandingPage() {
-  useTheme();
-  const ref = useReveal();
+/** Plays the conversation once the phone is on screen (bot "types" before answering). */
+function TelegramDemo() {
+  const ref = useRef(null);
+  const go = useInView(ref, 0.35, true);
+  const [shown, setShown] = useState(FIXED_MESSAGES);
+  const [typing, setTyping] = useState(false);
+  const [run, setRun] = useState(0);
+  useEffect(() => {
+    if (!go) return undefined;
+    const timers = [];
+    let t = 500;
+    CHAT.forEach((m, i) => {
+      if (i < FIXED_MESSAGES) return;
+      if (!m.me) {
+        timers.push(setTimeout(() => setTyping(true), t));
+        t += 900; // "digitando…"
+      }
+      timers.push(
+        setTimeout(() => {
+          setTyping(false);
+          setShown(i + 1);
+        }, t),
+      );
+      t += m.me ? 650 : 1000;
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [go, run]);
+
+  const replay = () => {
+    setShown(FIXED_MESSAGES);
+    setTyping(false);
+    setRun((r) => r + 1);
+  };
 
   return (
-    <div ref={ref} className="min-h-dvh overflow-x-hidden bg-bg">
-      <header className="sticky top-0 z-30 border-b border-rule/70 bg-bg/85 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1080px] items-center gap-6 px-4 sm:px-6 md:h-16">
-          <Link to="/" aria-label="Finance — início">
-            <Brand />
-          </Link>
-          <nav aria-label="Seções" className="hidden flex-1 items-center gap-1 text-[13.5px] font-[520] text-muted md:flex">
-            {[
-              ["#recursos", "Recursos"],
-              ["#telegram", "Telegram"],
-              ["#seguranca", "Segurança"],
-            ].map(([href, label]) => (
-              <a key={href} href={href} className="rounded-[8px] px-3 py-1.5 transition-colors hover:bg-sunk hover:text-ink">
-                {label}
-              </a>
+    <div ref={ref} className="relative mx-auto w-[78%] max-w-[330px] sm:w-full">
+      <Phone>
+        <ChatThread shown={shown} typing={typing} />
+      </Phone>
+      <button
+        type="button"
+        onClick={replay}
+        className="absolute -bottom-5 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-rule-strong bg-paper px-3.5 py-2 text-[12.5px] font-[560] shadow-lg transition-colors hover:border-accent hover:text-accent"
+      >
+        <RotateCcw className="size-3.5" aria-hidden /> Rever conversa
+      </button>
+    </div>
+  );
+}
+
+function Telegram() {
+  return (
+    <section id="telegram" className="mx-auto max-w-[1180px] px-5 pt-16 pb-16 sm:px-8 sm:pt-24 sm:pb-20 md:pt-32">
+      <div className="grid items-center gap-10 sm:gap-14 lg:grid-cols-[1.1fr_1fr]">
+        <div className="contents lg:block">
+          <SectionTitle kicker="Lançar pelo Telegram">
+            Mandou uma mensagem, <em className="accent-word">tá lançado.</em>
+          </SectionTitle>
+          <p data-reveal className="mt-5 hidden max-w-[520px] text-[16.5px] leading-relaxed text-ink-2 sm:block" style={{ "--reveal-delay": "80ms" }}>
+            Nada de abrir app e preencher formulário na fila do mercado. Escreva como falaria com alguém: o bot entende valor, data, parcelas e cartão, e lança
+            no Finance.
+          </p>
+          <ol className="order-3 flex flex-col sm:mt-10 lg:order-none">
+            {BOT_STEPS.map(([n, title, text], i) => (
+              <li
+                key={n}
+                data-reveal
+                className="feature-row grid grid-cols-[40px_1fr] gap-3 border-t border-rule py-3.5 last:border-b sm:grid-cols-[52px_1fr] sm:gap-4 sm:py-5"
+                style={{ "--reveal-delay": `${120 + i * 90}ms` }}
+              >
+                <span className="feature-num font-mono text-[13px] text-faint transition-colors">{n}</span>
+                <span>
+                  <span className="block text-[16px] font-[600] sm:text-[17px]">{title}</span>
+                  <span className="mt-1 hidden text-[14.5px] leading-relaxed text-muted sm:block">{text}</span>
+                </span>
+              </li>
             ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <ThemeToggle />
-            <AccessButton />
-          </div>
+          </ol>
         </div>
-      </header>
+        <div data-reveal className="order-2 lg:order-none" style={{ "--reveal-delay": "150ms" }}>
+          <TelegramDemo />
+        </div>
+      </div>
+    </section>
+  );
+}
 
-      <main>
-        {/* Hero */}
-        <section className="relative">
-          <div
-            className="pointer-events-none absolute inset-x-0 top-0 h-[520px] opacity-60"
-            style={{ background: "radial-gradient(60% 60% at 70% 20%, var(--accent-soft), transparent 70%)" }}
-            aria-hidden
-          />
-          <div className="relative mx-auto grid max-w-[1080px] items-center gap-12 px-4 pt-12 pb-16 sm:px-6 md:grid-cols-[1.1fr_1fr] md:pt-20 md:pb-24">
-            <div>
-              <p data-reveal className="mb-4 inline-flex items-center gap-2 rounded-full border border-rule bg-paper px-3 py-1 text-[12.5px] font-[540] text-muted">
-                <span className="size-1.5 rounded-full bg-paid" aria-hidden /> Finanças pessoais, do jeito simples
-              </p>
-              <h1 data-reveal className="display text-[38px] leading-[1.05] sm:text-[52px]" style={{ "--reveal-delay": "80ms" }}>
-                Seu dinheiro do mês, <span className="text-accent">na palma da mão.</span>
-              </h1>
-              <p data-reveal className="mt-5 max-w-lg text-[16.5px] leading-relaxed text-ink-2" style={{ "--reveal-delay": "160ms" }}>
-                Registre o que entra e o que sai, veja para onde foi cada real e saiba quanto ainda sobra. Do celular, do computador ou numa mensagem no Telegram.
-              </p>
-              <div data-reveal className="mt-8 flex flex-wrap items-center gap-3" style={{ "--reveal-delay": "240ms" }}>
-                <AccessButton size="lg" />
-                <a href="#graficos" className="inline-flex h-12 items-center gap-2 rounded-md px-4 text-[15px] font-[560] text-ink-2 transition-colors hover:bg-sunk hover:text-ink">
-                  Ver como funciona <ArrowDown className="size-4" aria-hidden />
-                </a>
-              </div>
-            </div>
+// ───────── Showcase: desktop + phone carousel ─────────
 
-            <div data-reveal className="relative flex justify-center" style={{ "--reveal-delay": "200ms" }}>
-              <div className="animate-[float-y_6s_ease-in-out_infinite]">
-                <Phone>
-                  <MonthScreen />
-                </Phone>
-              </div>
-              <div className="sheet absolute top-0 left-0 hidden -translate-y-1/3 items-center gap-2 px-3 py-2 text-[12.5px] sm:flex">
-                <span className="grid size-6 place-items-center rounded-full bg-paid-soft text-paid">
-                  <Wallet className="size-3.5" aria-hidden />
-                </span>
-                Salário recebido <span className="num font-[620] text-paid">+5.200</span>
-              </div>
-              <div className="sheet absolute right-0 bottom-0 hidden translate-y-1/3 items-center gap-2 px-3 py-2 text-[12.5px] sm:flex">
-                <span className="grid size-6 place-items-center rounded-full bg-accent-soft text-accent">
-                  <Send className="size-3.5" aria-hidden />
-                </span>
-                “gastei 35 no almoço” <span className="font-[620] text-paid">salvo</span>
-              </div>
-            </div>
-          </div>
-        </section>
+const SCREENS = [
+  {
+    key: "mes",
+    label: "Mês",
+    url: "mes",
+    desk: DesktopMonth,
+    phone: PhoneMonth,
+    text: "A lista do mês: o que entrou, o que já foi pago e quanto ainda falta. Um toque marca como pago.",
+  },
+  {
+    key: "rel",
+    label: "Relatórios",
+    url: "relatorios",
+    desk: DesktopReports,
+    phone: PhoneReports,
+    text: "Cada mês fechado vira relatório: para onde foi o dinheiro e quanto sobrou.",
+  },
+  {
+    key: "din",
+    label: "Meu dinheiro",
+    url: "dinheiro",
+    desk: DesktopMoney,
+    phone: PhoneMoney,
+    text: "Contas, reserva de emergência e investimentos, cada um no seu lugar.",
+  },
+];
+const SLIDE_MS = 7000;
 
-        <Feature
-          id="graficos"
-          eyebrow="Entender"
-          title="Gráficos que mostram para onde foi o dinheiro."
-          text="Cada mês fechado vira um relatório: categorias que mais pesaram, quanto do salário foi embora, o que se repete e se as contas foram pagas em dia."
-          points={["Gastos por categoria e subcategoria", "Comparação mês a mês", "Pontualidade das contas"]}
-          visual={<ChartScreen />}
-        />
+function Showcase() {
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const ref = useRef(null);
+  const inView = useInView(ref, 0.2);
 
-        {/* What you control: short on purpose — the details are in the app (and in the demo). */}
-        <section id="recursos" className="border-y border-rule bg-paper">
-          <div className="mx-auto max-w-[1080px] px-4 py-14 sm:px-6 md:py-20">
-            <div data-reveal className="max-w-xl">
-              <p className="label mb-3 text-accent">Recursos</p>
-              <h2 className="display text-[28px] leading-[1.12] sm:text-[34px]">Tudo sob controle, num lugar só.</h2>
-              <p className="mt-3 text-[15.5px] leading-relaxed text-ink-2">Do salário à última parcela do cartão: você vê o que já foi, o que falta e quanto sobra.</p>
-            </div>
-            <div className="mt-8 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
-              {CONTROLS.map(([Icon, title, text, color], i) => (
-                <div key={title} data-reveal className="rounded-[14px] border border-rule bg-bg p-4 sm:p-5" style={{ "--reveal-delay": `${(i % 3) * 70}ms` }}>
-                  <span className="mb-3 grid size-9 place-items-center rounded-[10px] text-white" style={{ background: color }}>
-                    <Icon className="size-[18px]" aria-hidden />
-                  </span>
-                  <p className="text-[14.5px] font-[620] sm:text-[15px]">{title}</p>
-                  <p className="mt-1 text-[12.5px] leading-snug text-muted sm:text-[13.5px]">{text}</p>
-                </div>
+  const next = useCallback(() => setActive((a) => (a + 1) % SCREENS.length), []);
+  useEffect(() => {
+    if (paused || !inView) return undefined;
+    const t = setTimeout(next, SLIDE_MS);
+    return () => clearTimeout(t);
+  }, [active, paused, inView, next]);
+
+  const s = SCREENS[active];
+  const Desk = s.desk;
+  const Mobile = s.phone;
+  return (
+    <section id="telas" className="lazy-section border-y border-rule bg-sunk/60">
+      <div ref={ref} className="mx-auto max-w-[1180px] px-5 py-16 sm:px-8 sm:py-20 md:py-28">
+        <div className="flex flex-col justify-between gap-6 sm:gap-8 md:flex-row md:items-end">
+          <SectionTitle kicker="No computador e no celular">
+            O mesmo Finance, <em className="accent-word">em qualquer tela.</em>
+          </SectionTitle>
+          {/* data-reveal on a wrapper: React rewrites the tablist's className and would drop is-visible. */}
+          <div data-reveal>
+            <div
+              role="tablist"
+              aria-label="Telas do Finance"
+              className={cn("flex w-fit gap-1 rounded-full border border-rule bg-paper p-1", (paused || !inView) && "paused")}
+            >
+              {SCREENS.map((sc, i) => (
+                <button
+                  key={sc.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={i === active}
+                  aria-controls="showcase-panel"
+                  onClick={() => setActive(i)}
+                  className={cn(
+                    "relative overflow-hidden rounded-full px-3.5 py-2 text-[13px] font-[560] transition-colors sm:px-4 sm:text-[13.5px]",
+                    i === active ? "bg-ink text-bg" : "text-muted hover:text-ink",
+                  )}
+                >
+                  {sc.label}
+                  {i === active && (
+                    <span
+                      key={`${active}-${paused}`}
+                      className="tab-progress absolute inset-x-3 bottom-1 h-[2px] rounded-full bg-accent"
+                      style={{ "--dur": `${SLIDE_MS}ms` }}
+                      aria-hidden
+                    />
+                  )}
+                </button>
               ))}
             </div>
           </div>
-        </section>
+        </div>
 
-        {/* Telegram */}
-        <section id="telegram" className="border-b border-rule">
-          <div className="mx-auto grid max-w-[1080px] items-center gap-12 px-4 py-16 sm:px-6 md:grid-cols-2 md:py-24">
-            <div data-reveal>
-              <p className="label mb-3 text-accent">Telegram</p>
-              <h2 className="display text-[28px] leading-[1.12] sm:text-[34px]">Mandou uma mensagem, está lançado.</h2>
-              <p className="mt-4 text-[15.5px] leading-relaxed text-ink-2">
-                Escreva do seu jeito, como falaria com alguém: “gastei 35 no almoço”, “paguei 22 de uber ontem”, “recebi 200 do freela”. O bot entende, mostra o resumo e lança no Finance com um toque.
-              </p>
-              <ul className="mt-6 flex flex-col gap-2.5 text-[14.5px]">
-                {["Entende datas, parcelas e cartões", "Confirma antes de salvar", "Responde “quanto gastei esse mês?”"].map((p) => (
-                  <li key={p} className="flex items-start gap-2.5">
-                    <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
-                      <Check className="size-3" strokeWidth={3} aria-hidden />
-                    </span>
-                    {p}
-                  </li>
-                ))}
-              </ul>
+        <div
+          id="showcase-panel"
+          role="tabpanel"
+          aria-label={s.label}
+          className="relative mt-8 sm:mt-12"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onFocus={() => setPaused(true)}
+          onBlur={() => setPaused(false)}
+        >
+          <div key={s.key} className="relative">
+            {/* The computer only from tablets up: on a phone, the phone screen says it all. */}
+            <div className="screen-in hidden sm:block sm:w-[92%] md:w-[84%]">
+              <BrowserFrame url={`financebycauazin.vercel.app/${s.url}`}>
+                <Desk />
+              </BrowserFrame>
             </div>
-            <div data-reveal className="flex justify-center" style={{ "--reveal-delay": "120ms" }}>
+            <div className="screen-in-late relative z-10 mx-auto w-[72%] max-w-[260px] sm:-mt-10 sm:mr-0 sm:ml-auto sm:w-[52%] sm:max-w-[230px] md:absolute md:right-0 md:-bottom-8 md:mt-0 md:w-[230px]">
               <Phone>
-                <ChatScreen />
+                <Mobile />
               </Phone>
             </div>
           </div>
-        </section>
+          <p key={`t-${s.key}`} className="screen-in mt-6 max-w-[520px] text-center text-[15px] leading-relaxed text-ink-2 sm:mt-10 sm:text-left sm:text-[15.5px] md:mt-14" aria-live="polite">
+            {s.text}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
 
-        {/* Security */}
-        <section id="seguranca" className="mx-auto max-w-[1080px] px-4 py-16 sm:px-6 md:py-24">
-          <div data-reveal className="max-w-xl">
-            <p className="label mb-3 text-accent">Segurança</p>
-            <h2 className="display text-[28px] leading-[1.12] sm:text-[34px]">Dados financeiros pedem cuidado de verdade.</h2>
-          </div>
-          <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {SECURITY.map(([Icon, title, text], i) => (
-              <div key={title} data-reveal className="sheet p-5" style={{ "--reveal-delay": `${(i % 3) * 80}ms` }}>
-                <span className="mb-3 grid size-9 place-items-center rounded-[10px] bg-accent-soft text-accent">
-                  <Icon className="size-[18px]" aria-hidden />
-                </span>
-                <p className="text-[15px] font-[620]">{title}</p>
-                <p className="mt-1 text-[13.5px] leading-relaxed text-muted">{text}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+// ───────── Charts mosaic ─────────
 
-        {/* Final call */}
-        <section className="px-4 pb-20 sm:px-6">
-          <div data-reveal className="relative mx-auto max-w-[1080px] overflow-hidden rounded-[22px] bg-accent px-6 py-14 text-center text-accent-ink sm:py-16">
-            <div className="pointer-events-none absolute inset-0 opacity-25" style={{ background: "radial-gradient(50% 80% at 50% 0%, #ffffff, transparent 70%)" }} aria-hidden />
-            <h2 className="display relative text-[28px] leading-[1.12] sm:text-[38px]">Comece pelo mês de hoje.</h2>
-            <p className="relative mx-auto mt-3 max-w-md text-[15.5px] opacity-85">Cadastre suas contas fixas uma vez e acompanhe o resto no dia a dia.</p>
-            <Link
-              to="/login"
-              className="group relative mt-8 inline-flex h-12 items-center gap-2 rounded-md bg-paper px-6 text-[15px] font-[600] text-ink transition-transform active:scale-[0.97]"
-            >
-              Acessar o Finance <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+function Charts() {
+  const last = HISTORY.at(-1);
+  return (
+    <section id="graficos" className="lazy-section mx-auto max-w-[1180px] px-5 py-16 sm:px-8 sm:py-20 md:py-28">
+      <div className="grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
+        <SectionTitle kicker="Relatórios">
+          Gráficos que mostram <em className="accent-word">para onde foi</em> o dinheiro.
+        </SectionTitle>
+        <p data-reveal className="hidden max-w-[340px] text-[15px] leading-relaxed text-muted sm:block">
+          Exemplo de um salário de R$ {brlShort(MONTH.income)}: categorias, mês a mês e quanto sobrou.
+        </p>
+      </div>
+
+      {/* Phone: the three charts side by side, swiped one at a time. From sm up: the mosaic. */}
+      <p className="mt-3 text-[13px] text-muted sm:hidden">Deslize para ver os gráficos →</p>
+      <div className="-mx-5 mt-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:mt-12 sm:grid sm:snap-none sm:overflow-visible sm:px-0 sm:pb-0 md:grid-cols-6 [&::-webkit-scrollbar]:hidden">
+        <div data-reveal className="hidden grid-cols-3 gap-3 sm:grid md:col-span-6">
+          <Kpi icon={TrendingDown} label="Gasto em outubro" value={`R$ ${brl(OCT_SPENT)}`} className="py-4" />
+          <Kpi icon={Wallet} label="Do salário foi embora" value={`${last.share}%`} tone="ink" className="py-4" />
+          <Kpi
+            icon={PiggyBank}
+            label={`Sobrou de ${HISTORY[0].m.toLowerCase()} a ${last.m.toLowerCase()}`}
+            value={`R$ ${brl(SAVED_TOTAL)}`}
+            tone="paid"
+            className="py-4"
+          />
+        </div>
+
+        <figure data-reveal className="w-[86%] shrink-0 snap-center rounded-[18px] border border-rule bg-paper p-5 sm:w-auto md:col-span-4" style={{ "--reveal-delay": "60ms" }}>
+          <figcaption className="flex items-baseline justify-between">
+            <span className="text-[15px] font-[620]">Sobra por mês</span>
+            <span className="text-[12.5px] text-muted">salário − gastos</span>
+          </figcaption>
+          <AreaChart data={HISTORY} valueKey="left" width={640} height={230} className="mt-3 hidden w-full sm:block" />
+          <AreaChart data={HISTORY} valueKey="left" width={340} height={250} className="mt-3 w-full sm:hidden" />
+        </figure>
+
+        <figure data-reveal className="flex w-[86%] shrink-0 snap-center flex-col rounded-[18px] border border-rule bg-paper p-5 sm:w-auto md:col-span-2" style={{ "--reveal-delay": "120ms" }}>
+          <figcaption className="text-[15px] font-[620]">Para onde foi · outubro</figcaption>
+          <RadialTicks items={CATEGORIES} total={`R$ ${brlShort(OCT_SPENT)}`} caption="em 5 categorias" className="mx-auto my-3 w-full max-w-[230px]" />
+        </figure>
+
+        <figure data-reveal className="hidden rounded-[18px] border border-rule bg-paper p-5 sm:block md:col-span-3" style={{ "--reveal-delay": "60ms" }}>
+          <figcaption className="mb-4 text-[15px] font-[620]">Categorias que mais pesaram</figcaption>
+          <CategoryLegend items={CATEGORIES} />
+        </figure>
+
+        <figure data-reveal className="w-[86%] shrink-0 snap-center rounded-[18px] border border-rule bg-paper p-5 sm:w-auto md:col-span-3" style={{ "--reveal-delay": "120ms" }}>
+          <figcaption className="mb-4 flex items-baseline justify-between">
+            <span className="text-[15px] font-[620]">Quanto do salário foi embora</span>
+            <span className="text-[12.5px] text-muted">por mês</span>
+          </figcaption>
+          <ShareBars data={HISTORY} height={170} />
+        </figure>
+      </div>
+    </section>
+  );
+}
+
+// ───────── Features: numbered list, not a grid of identical cards ─────────
+
+const FEATURES = [
+  ["Entradas e saídas", "Salário, contas e gastos numa lista que você marca como pago."],
+  ["Contas fixas", "Aluguel, internet e assinaturas entram sozinhas todo mês."],
+  ["Cartões e parcelas", "Cada parcela cai na fatura certa, com o limite à vista."],
+  ["Reserva e investimentos", "Caixinhas, investimentos e a meta da reserva de emergência."],
+  ["Empréstimos e dívidas", "Quanto falta pagar, para quem e quando vence."],
+  ["Metas do mês", "50/30/20 ou do seu jeito, com uma nota para cada mês fechado."],
+];
+
+function Features() {
+  return (
+    <section id="recursos" className="lazy-section border-t border-rule">
+      <div className="mx-auto grid max-w-[1180px] gap-8 px-5 py-16 sm:gap-12 sm:px-8 sm:py-20 md:py-28 lg:grid-cols-[0.8fr_1.2fr]">
+        <div className="lg:sticky lg:top-28 lg:self-start">
+          <SectionTitle kicker="Recursos">
+            Do salário à <em className="accent-word">última parcela.</em>
+          </SectionTitle>
+          <p data-reveal className="mt-5 hidden max-w-[380px] text-[15.5px] leading-relaxed text-muted sm:block">
+            Você vê o que já foi, o que falta e quanto sobra, sem montar fórmula.
+          </p>
+          <div data-reveal className="mt-8 hidden sm:block" style={{ "--reveal-delay": "100ms" }}>
+            <StartButton label="Começar pelo mês de hoje" />
+          </div>
+        </div>
+        <ol className="grid grid-cols-2 gap-x-4 sm:gap-x-10">
+          {FEATURES.map(([title, text], i) => (
+            <li key={title} data-reveal className="feature-row border-t border-rule py-4 sm:py-6" style={{ "--reveal-delay": `${(i % 2) * 80}ms` }}>
+              <span className="feature-num font-mono text-[12.5px] text-faint transition-colors">{String(i + 1).padStart(2, "0")}</span>
+              <p className="mt-2 text-[15px] leading-snug font-[600] sm:mt-3 sm:text-[18px]">{title}</p>
+              <p className="mt-1.5 hidden text-[14.5px] leading-relaxed text-muted sm:block">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+// ───────── Security ─────────
+
+const SECURITY = [
+  [ShieldCheck, "Verificação em duas etapas", "Além da senha, um código do app autenticador."],
+  [KeyRound, "Senhas bem guardadas", "Argon2id com sal e um segredo do servidor."],
+  [Monitor, "Aparelhos conectados", "Veja onde sua conta está aberta e desconecte com um toque."],
+  [EyeOff, "Modo privado", "Os valores abrem escondidos: ninguém espia por cima do ombro."],
+  [Download, "Seus dados são seus", "Baixe tudo num arquivo ou exclua a conta quando quiser (LGPD)."],
+  [Smartphone, "Feito para o celular", "Pensado primeiro para a tela pequena."],
+];
+
+function Security() {
+  return (
+    <section id="seguranca" className="lazy-section border-t border-rule bg-sunk/60">
+      <div className="mx-auto max-w-[1180px] px-5 py-16 sm:px-8 sm:py-20 md:py-28">
+        <SectionTitle kicker="Segurança" className="max-w-[640px]">
+          Dados financeiros pedem <em className="accent-word">cuidado de verdade.</em>
+        </SectionTitle>
+        <ul className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-[18px] border border-rule bg-rule sm:mt-12 lg:grid-cols-3">
+          {SECURITY.map(([Icon, title, text], i) => (
+            <li key={title} data-reveal className="flex flex-col gap-2.5 bg-paper p-4 sm:flex-row sm:gap-4 sm:p-6" style={{ "--reveal-delay": `${(i % 3) * 70}ms` }}>
+              <Icon className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
+              <span>
+                <span className="block text-[14px] leading-snug font-[600] sm:text-[15.5px]">{title}</span>
+                <span className="mt-1 hidden text-[13.5px] leading-relaxed text-muted sm:block">{text}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+// ───────── Final call ─────────
+
+function FinalCall() {
+  return (
+    <section className="px-3 pb-6 sm:px-5">
+      <div data-reveal className="navy-panel" data-theme="dark">
+        <NeuralField className="panel-net opacity-80" density={0.00012} />
+        <span className="panel-shade !bg-[radial-gradient(70%_90%_at_50%_100%,transparent,rgb(20_33_61/.85))]" aria-hidden />
+        <div className="mx-auto flex max-w-[760px] flex-col items-center px-5 py-16 text-center sm:py-28">
+          <h2 className="text-[34px] leading-[1.02] font-[520] tracking-[-0.03em] sm:text-[54px]">
+            Comece pelo <em className="accent-word">mês de hoje.</em>
+          </h2>
+          <p className="mt-5 max-w-[440px] text-[16px] leading-relaxed text-[#f4ede0]/80">
+            Cadastre as contas fixas uma vez e acompanhe o resto no dia a dia, pelo app ou pelo Telegram.
+          </p>
+          <div className="mt-8 flex w-full flex-col justify-center gap-3 sm:mt-9 sm:w-auto sm:flex-row sm:flex-wrap">
+            <StartButton className="w-full sm:w-auto" />
+            <Link to="/contato" className={cn(btnGhost, "h-12 w-full border-[#f4ede0]/30 sm:w-auto text-[14.5px] text-[#f4ede0] hover:border-[#f4ede0] hover:bg-[#f4ede0]/8")}>
+              Falar comigo <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>
-        </section>
-      </main>
-
-      <footer className="border-t border-rule">
-        <div className="mx-auto flex max-w-[1080px] flex-col gap-3 px-4 py-8 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>
-            © {YEAR} Cauã ·{" "}
-            <a href={PORTFOLIO} target="_blank" rel="noreferrer" className="font-[560] text-ink-2 hover:text-accent">
-              bycauazin
-            </a>
-          </span>
-          <span>React · Node.js · PostgreSQL</span>
         </div>
-      </footer>
+      </div>
+    </section>
+  );
+}
+
+export function LandingPage() {
+  useTheme();
+  useHashScroll();
+  const ref = useReveal();
+
+  return (
+    <div ref={ref} className="min-h-dvh overflow-x-clip bg-bg text-ink">
+      <PublicHeader />
+      <main>
+        <Hero />
+        <Telegram />
+        <Showcase />
+        <Charts />
+        <Features />
+        <Security />
+        <FinalCall />
+      </main>
+      <PublicFooter />
+      <FloatingActions />
     </div>
   );
 }

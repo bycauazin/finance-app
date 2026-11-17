@@ -335,7 +335,7 @@ export function MonthPage() {
   return (
     <div className="flex flex-col gap-4 md:gap-6">
       {/* Everyday shortcuts: on top of every part, so registering is always one tap away */}
-      <div className="grid grid-cols-4 divide-x divide-rule overflow-hidden rounded-[14px] border border-rule bg-paper">
+      <div data-tour="actions" className="grid grid-cols-4 divide-x divide-rule overflow-hidden rounded-[14px] border border-rule bg-paper">
         <ActionCell icon={ArrowUpRight} tone="text-accent" nudge="up-right" onClick={() => setQuick("expense")}>
           Saída
         </ActionCell>
@@ -376,7 +376,7 @@ export function MonthPage() {
       {part === "summary" && (
         <>
           {/* Hero: the month and the money in the account today */}
-          <section className="sheet px-5 py-5 md:px-7 md:py-6">
+          <section data-tour="balance" className="sheet px-5 py-5 md:px-7 md:py-6">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h1 className="flex flex-wrap items-center gap-x-2 text-[20px] font-[650] tracking-[-0.02em] capitalize md:text-[24px]" key={month}>
@@ -429,7 +429,7 @@ export function MonthPage() {
 
           {/* Month: what came in, what went out, what is left to pay */}
           {s && data?.month === month ? (
-            <section aria-label="Resumo do mês" className="sheet overflow-hidden">
+            <section data-tour="summary" aria-label="Resumo do mês" className="sheet overflow-hidden">
               <div className="divide-y divide-rule md:grid md:grid-cols-3 md:divide-x md:divide-y-0">
                 <MonthStat label="Entrou" cents={inCents} tone="text-paid" hint={toReceiveCents > 0 ? `+${formatBRL(toReceiveCents)} a receber` : null} />
                 <MonthStat label="Saiu" cents={s.expenses.paidCents} />
@@ -480,7 +480,7 @@ export function MonthPage() {
 
           {/* What is left to pay: earlier months first, then this month */}
           {data?.month === month && (
-            <section className={cn("sheet overflow-hidden", data.carryOver.length > 0 && "border-late/30")}>
+            <section data-tour="topay" className={cn("sheet overflow-hidden", data.carryOver.length > 0 && "border-late/30")}>
               <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2.5 md:px-5">
                 <h2 className="text-[16px] font-[650] tracking-[-0.01em]">Para pagar</h2>
                 {toPay.length > 0 && (

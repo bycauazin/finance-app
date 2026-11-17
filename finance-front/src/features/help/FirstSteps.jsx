@@ -1,10 +1,11 @@
-import { BookOpen, Check, ChevronDown, ChevronRight, X } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronRight, Compass, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { InkBar } from "@/features/month/SheetBits";
+import { useTour } from "@/features/tour/Tour";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useApi } from "@/lib/use-api";
@@ -41,6 +42,7 @@ export function FirstSteps({ accounts, rules, cards, items, onAddSalary, onAddBi
   const loans = useApi(user?.onboardingCompletedAt ? null : "/loans");
   const [closing, setClosing] = useState(false);
   const [openChoice, setOpenChoice] = useState(readOpen);
+  const tour = useTour();
 
   if (!user || user.onboardingCompletedAt) return null;
   if (!accounts || !rules || !cards) return null;
@@ -180,9 +182,14 @@ export function FirstSteps({ accounts, rules, cards, items, onAddSalary, onAddBi
           </ol>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule px-4 py-2.5 md:px-5">
-            <Link to="/ajuda" className="inline-flex h-8 items-center gap-1.5 text-[13px] font-[540] text-accent hover:underline">
-              <BookOpen className="size-4" aria-hidden /> Tutorial completo
-            </Link>
+            <span className="flex flex-wrap items-center gap-4">
+              <button type="button" onClick={tour.start} className="inline-flex h-8 items-center gap-1.5 text-[13px] font-[540] text-accent hover:underline">
+                <Compass className="size-4" aria-hidden /> Fazer o tour
+              </button>
+              <Link to="/ajuda" className="inline-flex h-8 items-center gap-1.5 text-[13px] font-[540] text-accent hover:underline">
+                <BookOpen className="size-4" aria-hidden /> Tutorial completo
+              </Link>
+            </span>
             {ready ? (
               <Button size="sm" onClick={close} loading={closing}>
                 Fechar guia

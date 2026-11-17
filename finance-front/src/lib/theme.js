@@ -22,7 +22,7 @@ let preference = read();
 function apply() {
   const dark = preference === "dark" || (preference === "system" && media().matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#12110e" : "#f2eee4");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#101b33" : "#f4ede0");
 }
 
 media().addEventListener("change", () => {
