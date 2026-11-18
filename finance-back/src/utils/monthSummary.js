@@ -8,7 +8,7 @@
  * @param {{ kind: string, status: string, amountCents: number, dueDate: string | null }[]} items
  * @param {string} today civil date, used for "overdue"/"due soon"
  */
-export function summarizeMonth(items, today) {
+export function summarizeMonth(items, today, advancesOut = []) {
   const active = items.filter((i) => i.status !== "SKIPPED");
   const sum = (list) => list.reduce((total, i) => total + i.amountCents, 0);
 
@@ -25,6 +25,10 @@ export function summarizeMonth(items, today) {
   const expensesPaid = sum(expenses.filter((i) => i.status === "PAID"));
   // Card invoices paid ahead in parts: that money already left, it is not "to pay" anymore.
   const advanced = pendingExpenses.reduce((total, i) => total + (i.advancedCents ?? 0), 0);
+  // Money that left in this month: bills paid (minus what of them had left before, as advances)
+  // plus advances made this month for invoices of any month.
+  const paidAhead = expenses.filter((i) => i.status === "PAID").reduce((total, i) => total + (i.advancedCents ?? 0), 0);
+  const advancedOut = advancesOut.reduce((total, a) => total + a.amountCents, 0);
 
   return {
     salary: {
@@ -37,6 +41,10 @@ export function summarizeMonth(items, today) {
       remainingCents: expensesPlanned - expensesPaid - advanced,
       /** Paid ahead on invoices still open. */
       advancedCents: advanced,
+      /** Cash out in this month (what "Saiu" shows): paid bills − their earlier advances + advances made now. */
+      outCents: expensesPaid - paidAhead + advancedOut,
+      /** Advances made this month for invoices (of this or later months). */
+      advancedOutCents: advancedOut,
       count: expenses.length,
       /** Planned bills split by origin: fixed bills, cards, loans, one-offs. */
       bySource: {

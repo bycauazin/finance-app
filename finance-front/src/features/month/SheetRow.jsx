@@ -1,4 +1,4 @@
-import { Ban, CalendarDays, ChevronDown, ExternalLink, FastForward, MoreHorizontal, Pencil, Plus, Repeat, RotateCcw, Trash2, Undo2, Wallet } from "lucide-react";
+import { Ban, CalendarDays, ChevronDown, CircleCheck, ExternalLink, FastForward, MoreHorizontal, Pencil, Plus, Repeat, RotateCcw, Trash2, Undo2, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Menu } from "@/components/ui/Menu";
 import { cn } from "@/lib/cn";
@@ -54,7 +54,7 @@ function describeOrigin(item) {
   return item.kind === "EXTRA_INCOME" ? { short: "extra", long: "entrada extra" } : { short: "avulsa", long: "só neste mês" };
 }
 
-/** What makes up a card invoice: installments of the month + other spending. */
+/** What makes up a card invoice: installments of the month + other spending, and (in green) what was paid ahead. */
 function InvoiceBreakdown({ item }) {
   const { installments = [], subscriptions = [], extraCents = 0 } = item.invoice ?? {};
   return (
@@ -91,6 +91,23 @@ function InvoiceBreakdown({ item }) {
               <span className="text-ink-2">Avulsos no cartão</span>
               <span className="num text-ink-2">{formatBRL(extraCents)}</span>
             </li>
+          )}
+          {item.advances?.length > 0 && (
+            <>
+              <li className="mt-1 flex items-center justify-between gap-3 border-t border-dashed border-rule pt-1.5 text-[12.5px]">
+                <span className="text-muted">Total da fatura</span>
+                <span className="num text-ink-2">{formatBRL(item.amountCents)}</span>
+              </li>
+              {item.advances.map((a) => (
+                <li key={a.id} className="flex items-center justify-between gap-3 text-[12.5px] font-[540] text-paid">
+                  <span className="flex items-center gap-2">
+                    <CircleCheck className="size-3.5 shrink-0" aria-hidden />
+                    Adiantado em {a.date.slice(8, 10)}/{a.date.slice(5, 7)}
+                  </span>
+                  <span className="num">−{formatBRL(a.amountCents)}</span>
+                </li>
+              ))}
+            </>
           )}
         </ul>
       )}
@@ -197,11 +214,6 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
             ) : (
               <p className={cn("truncate text-[14.5px] font-[500] text-ink transition-colors", skipped && "text-faint line-through", paid && !income && "text-ink-2")}>{item.name}</p>
             )}
-            {card && item.advancedCents > 0 && !paid && (
-              <p className="truncate text-[12px] font-[540] text-paid">
-                adiantado {formatBRL(item.advancedCents)} · falta {formatBRL(Math.max(0, item.amountCents - item.advancedCents))}
-              </p>
-            )}
             <p className="truncate text-[12px] text-faint md:hidden">{sub}</p>
             <p className="hidden truncate text-[12px] text-faint md:block">
               {origin.long}
@@ -248,7 +260,8 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
               )}
             >
               {item.kind === "EXTRA_INCOME" || item.kind === "LOAN_RECEIVED" ? "+" : ""}
-              {formatBRL(choosing || saving ? draft : item.amountCents)}
+              {/* An invoice paid ahead in parts shows what is left; editing changes its total. */}
+              {formatBRL(choosing || saving ? draft : card && !paid && item.advancedCents > 0 ? Math.max(0, item.amountCents - item.advancedCents) : item.amountCents)}
             </button>
           )}
           {/* status under the amount on phones */}

@@ -46,6 +46,15 @@ class AccountEntryDao extends BaseDao {
     return this.findAllOwned(userId, { where: { kind: "INVOICE_ADVANCE", invoiceItemId: { in: invoiceItemIds } }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] }, options);
   }
 
+  /** Advances whose money left inside [from, to) — any invoice — with that invoice line. */
+  listInvoiceAdvancesBetween(userId, from, to, options = {}) {
+    return this.findAllOwned(
+      userId,
+      { where: { kind: "INVOICE_ADVANCE", date: { gte: from, lt: to } }, include: { invoiceItem: { select: { id: true, name: true, month: true, icon: true, color: true } } }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] },
+      options,
+    );
+  }
+
   /** How much was already paid ahead on an invoice line (positive cents). */
   async sumInvoiceAdvances(userId, invoiceItemId, options = {}) {
     const res = await this.model(options).aggregate({ where: { userId, kind: "INVOICE_ADVANCE", invoiceItemId }, _sum: { amountCents: true } });

@@ -7,7 +7,7 @@ import RecurringItemDao from "../daos/RecurringItemDao.js";
 import { withTransaction } from "../database/transaction.js";
 import { MAX_REPORT_MONTHS } from "../shared/constants.js";
 import { ConflictError, NotFoundError, ValidationError } from "../shared/errors.js";
-import { civilDateToDb, currentYearMonth, dbToCivilDate, dbToYearMonth, monthRange, todayIn, yearMonthToDb } from "../utils/dateUtils.js";
+import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, dbToCivilDate, dbToYearMonth, monthRange, todayIn, yearMonthToDb } from "../utils/dateUtils.js";
 import { formatMonthShort } from "../utils/monthLabel.js";
 import { formatBRL } from "../utils/moneyUtils.js";
 import { summarizeMonth } from "../utils/monthSummary.js";
@@ -132,7 +132,24 @@ class MonthService {
     const current = currentYearMonth();
     const carryOver =
       ym === current ? await this.enrich(userId, (await MonthItemDao.listOpenBillsBefore(userId, yearMonthToDb(ym))).map((i) => this.toItemDto(i))) : [];
-    return { month: ym, timing: timingOf(ym, current), items, summary: summarizeMonth(items, todayIn()), carryOver };
+    const advancesOut = await this.advancesIn(userId, ym);
+    return { month: ym, timing: timingOf(ym, current), items, summary: summarizeMonth(items, todayIn(), advancesOut), carryOver, advancesOut };
+  }
+
+  /** Invoice advances whose money left in month `ym` (they show in that month's "Saiu"). */
+  async advancesIn(userId, ym) {
+    const rows = await AccountEntryDao.listInvoiceAdvancesBetween(userId, yearMonthToDb(ym), yearMonthToDb(addMonthsToYearMonth(ym, 1)));
+    return rows.map((e) => ({
+      id: e.id,
+      accountId: e.accountId,
+      amountCents: -e.amountCents,
+      date: dbToCivilDate(e.date),
+      invoiceItemId: e.invoiceItemId,
+      invoiceName: e.invoiceItem?.name ?? "Fatura",
+      invoiceMonth: e.invoiceItem ? dbToYearMonth(e.invoiceItem.month) : null,
+      icon: e.invoiceItem?.icon ?? "credit-card",
+      color: e.invoiceItem?.color ?? "#8b6fd1",
+    }));
   }
 
   /** Summaries for a range of months (report / comparison). */

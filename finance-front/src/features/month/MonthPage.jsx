@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Briefcase, ChevronRight, CircleCheck, CircleHelp, CreditCard, HandCoins, HandHeart, MoreHorizontal, PiggyBank, Plus, Receipt, Repeat, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Briefcase, ChevronRight, CircleCheck, CircleHelp, CreditCard, FastForward, HandCoins, HandHeart, MoreHorizontal, PiggyBank, Plus, Receipt, Repeat, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
@@ -171,6 +171,32 @@ function TotalLine({ label, cents, strong, tone }) {
   );
 }
 
+/** An invoice advance made this month (money already out of the account); opens that invoice's month. */
+function AdvanceLine({ advance, account, onOpen }) {
+  return (
+    <li>
+      <button type="button" onClick={onOpen} className="grid w-full grid-cols-[22px_1fr_auto] items-center gap-x-3 px-3 py-2.5 text-left transition-colors hover:bg-sunk sm:px-4 md:grid-cols-[28px_22px_1fr_96px_150px_120px_32px]">
+        <span className="hidden md:block" aria-hidden />
+        <FastForward className="size-[18px] text-paid" aria-hidden />
+        <span className="min-w-0">
+          <span className="block truncate text-[14.5px] font-[500] text-ink">Adiantamento · fatura {advance.invoiceName}</span>
+          <span className="block truncate text-[12px] text-faint">
+            {advance.invoiceMonth ? `fatura de ${monthShort(advance.invoiceMonth)}` : "fatura"}
+            {/* the account only when it is not the card itself ("fatura Nubank · de Nubank" repeated) */}
+            {account && account.name !== advance.invoiceName ? ` · saiu do ${account.name}` : ""} · ver a fatura →
+          </span>
+        </span>
+        <span className="hidden text-[13px] text-muted tabular-nums md:block">
+          {advance.date.slice(8, 10)}/{advance.date.slice(5, 7)}
+        </span>
+        <span className="num pr-2 text-right text-[14.5px] text-muted">{formatBRL(advance.amountCents)}</span>
+        <span className="hidden text-[12.5px] font-[540] text-paid md:block">adiantado</span>
+        <span className="hidden md:block" aria-hidden />
+      </button>
+    </li>
+  );
+}
+
 export function MonthPage() {
   const params = useParams();
   const navigate = useNavigate();
@@ -285,6 +311,7 @@ export function MonthPage() {
   // Extras and loans received: money in that is not part of "salary − bills".
   const extras = newestFirst(items.filter((i) => i.kind === "EXTRA_INCOME" || i.kind === "LOAN_RECEIVED"));
   const s = data?.summary;
+  const advancesOut = data?.month === month ? (data.advancesOut ?? []) : [];
   const toPay = [
     ...(data?.carryOver ?? []),
     ...[...bills.filter((i) => i.status === "PENDING")].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999")),
@@ -435,7 +462,11 @@ export function MonthPage() {
             <section data-tour="summary" aria-label="Resumo do mês" className="sheet overflow-hidden">
               <div className="divide-y divide-rule md:grid md:grid-cols-3 md:divide-x md:divide-y-0">
                 <MonthStat label="Entrou" cents={inCents} tone="text-paid" hint={toReceiveCents > 0 ? `+${formatBRL(toReceiveCents)} a receber` : null} />
-                <MonthStat label="Saiu" cents={s.expenses.paidCents} />
+                <MonthStat
+                  label="Saiu"
+                  cents={s.expenses.outCents ?? s.expenses.paidCents}
+                  hint={s.expenses.advancedOutCents > 0 ? `inclui ${formatBRL(s.expenses.advancedOutCents)} adiantados de fatura` : null}
+                />
                 <MonthStat
                   label="A pagar"
                   cents={s.expenses.remainingCents}
@@ -585,6 +616,21 @@ export function MonthPage() {
                         <>
                           <SectionHead title="Cartões e empréstimos" aside={<GroupTotal items={cardBills} paid />} />
                           <ul className="divide-y divide-rule stagger">{cardBills.map((item) => row(item))}</ul>
+                        </>
+                      )}
+
+                      {advancesOut.length > 0 && (
+                        <>
+                          <SectionHead
+                            title="Adiantamentos de fatura"
+                            note="saíram da conta neste mês"
+                            aside={<span className="num text-[13px] text-muted">{formatBRL(advancesOut.reduce((t, a) => t + a.amountCents, 0))}</span>}
+                          />
+                          <ul className="divide-y divide-rule">
+                            {advancesOut.map((a) => (
+                              <AdvanceLine key={a.id} advance={a} account={accounts.data?.find((x) => x.id === a.accountId)} onOpen={() => a.invoiceMonth && go(a.invoiceMonth)} />
+                            ))}
+                          </ul>
                         </>
                       )}
 

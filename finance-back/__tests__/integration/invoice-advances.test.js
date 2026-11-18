@@ -51,6 +51,21 @@ describe("card invoice paid ahead in parts", () => {
     ]);
   });
 
+  it("counts the advance as money out in the month it left, and only the rest in the invoice month", async () => {
+    const t = await setup();
+    const { invoice } = await withInvoice(t);
+    await t.post(`/month-items/${invoice.id}/advances`, { amountCents: 36_404, date: "2026-11-17" });
+
+    const nov = await t.month("2026-11");
+    expect(nov.advancesOut).toEqual([expect.objectContaining({ amountCents: 36_404, invoiceItemId: invoice.id, invoiceMonth: "2026-12", date: "2026-11-17" })]);
+    expect(nov.summary.expenses).toMatchObject({ outCents: 36_404, advancedOutCents: 36_404 });
+
+    await t.post(`/month-items/${invoice.id}/pay`, { paidAt: "2026-11-18" });
+    const dec = await t.month("2026-12");
+    expect(dec.advancesOut).toEqual([]);
+    expect(dec.summary.expenses).toMatchObject({ plannedCents: 120_000, paidCents: 120_000, outCents: 120_000 - 36_404, remainingCents: 0 });
+  });
+
   it("refuses more than what is left, an invoice total under the advances, and advances on other lines", async () => {
     const t = await setup();
     const { invoice } = await withInvoice(t);
