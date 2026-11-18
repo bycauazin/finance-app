@@ -19,11 +19,12 @@ export function Logo({ className }) {
 }
 
 /** "Criar conta" for visitors, "Abrir o Finance" when signed in. */
-export function StartButton({ className, label }) {
+/** compact: smaller on phones (hero), normal from tablets up. */
+export function StartButton({ className, label, compact }) {
   const { status } = useAuth();
   const signedIn = status === "authenticated";
   return (
-    <Link to={signedIn ? "/mes" : "/criar-conta"} className={cn(btnPrimary, "h-12 text-[14.5px]", className)}>
+    <Link to={signedIn ? "/mes" : "/criar-conta"} className={cn(btnPrimary, compact ? "h-10 text-[13.5px] sm:h-12 sm:text-[14.5px]" : "h-12 text-[14.5px]", className)}>
       {signedIn ? "Abrir o Finance" : (label ?? "Criar minha conta")}
       <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
     </Link>

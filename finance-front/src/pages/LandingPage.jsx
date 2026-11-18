@@ -5,7 +5,8 @@ import { cn } from "@/lib/cn";
 import { useTheme } from "@/lib/theme";
 import { AreaChart, CategoryLegend, Kpi, RadialTicks, ShareBars } from "./landing/charts";
 import { CATEGORIES, CHAT, HISTORY, MONTH, OCT_SPENT, SAVED_TOTAL, brl, brlShort } from "./landing/demo-data";
-import { NeuralField } from "./landing/NeuralField";
+import { CoinRun, MoneyTrail } from "./landing/money-motion";
+import { NoteField } from "./landing/NoteField";
 import { FloatingActions, PublicFooter, PublicHeader, StartButton } from "./landing/public-chrome";
 import { btnGhost, useHashScroll } from "./landing/public-links";
 import { BrowserFrame, ChatThread, DesktopMoney, DesktopMonth, DesktopReports, Phone, PhoneMoney, PhoneMonth, PhoneReports } from "./landing/screens";
@@ -71,24 +72,25 @@ const SectionTitle = ({ kicker, children, className }) => (
 
 function Hero() {
   return (
-    <section className="px-3 pt-3 sm:px-5 sm:pt-5" aria-labelledby="hero-title">
+    <section data-no-trail className="px-3 pt-3 sm:px-5 sm:pt-5" aria-labelledby="hero-title">
       <div className="navy-panel" data-theme="dark">
         <div className="panel-photo" aria-hidden>
           <BrowserFrame>
             <DesktopMonth />
           </BrowserFrame>
         </div>
-        <NeuralField className="panel-net" />
+        <NoteField className="panel-net" />
         <span className="panel-shade" aria-hidden />
 
-        <div className="mx-auto grid min-h-[86svh] max-w-[1180px] items-center gap-12 px-5 pt-28 pb-12 sm:min-h-0 sm:px-8 sm:pb-14 md:pt-40 lg:grid-cols-[1.05fr_1fr] lg:pb-24">
-          <div>
+        <div className="mx-auto grid min-h-[86svh] max-w-[1300px] items-center gap-10 px-5 pt-28 pb-16 sm:min-h-0 sm:px-8 sm:pb-24 md:pt-40 lg:grid-cols-[0.82fr_1.18fr] lg:gap-20 lg:pb-40">
+          {/* data-calm: notes passing under the text, the buttons or the mosaic blur (see NoteField) */}
+          <div data-calm>
             <p className="mb-7 inline-flex items-center gap-2.5 rounded-full border border-[#f4ede0]/20 bg-[#1b2a48]/85 px-3.5 py-1.5 text-[12.5px] font-[560] animate-[fade-up_600ms_ease_100ms_backwards]">
               <span className="size-1.5 rounded-full bg-[#c8f25a]" aria-hidden /> Finanças pessoais · bycauazin
             </p>
             <h1 id="hero-title" className="text-[42px] leading-[0.98] font-[520] tracking-[-0.035em] [perspective:600px] sm:text-[64px] lg:text-[72px]">
               <span className="rise-line" style={{ "--d": "200ms" }}>
-                Seu mês inteiro,
+                Seu <em className="accent-word">dinheiro</em>,
               </span>
               <span className="rise-line" style={{ "--d": "320ms" }}>
                 organizado e
@@ -103,22 +105,22 @@ function Hero() {
                 Contas fixas, cartão, salário e cada gasto do dia num lugar só. E para lançar um gasto, basta mandar uma mensagem no Telegram.
               </span>
             </p>
-            <div className="mt-8 flex flex-col gap-3 animate-[fade-up_700ms_ease_800ms_backwards] sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center">
-              <StartButton className="w-full sm:w-auto" />
-              <a href="#telegram" className={cn(btnGhost, "h-12 w-full border-[#f4ede0]/30 sm:w-auto text-[14.5px] text-[#f4ede0] hover:border-[#f4ede0] hover:bg-[#f4ede0]/8")}>
+            <div className="mt-7 flex flex-row flex-wrap items-center gap-2.5 animate-[fade-up_700ms_ease_800ms_backwards] sm:mt-9 sm:gap-3">
+              <StartButton compact />
+              <a href="#telegram" className={cn(btnGhost, "h-10 text-[13.5px] border-[#f4ede0]/30 sm:h-12 sm:text-[14.5px] text-[#f4ede0] hover:border-[#f4ede0] hover:bg-[#f4ede0]/8")}>
                 <Send className="size-4 text-[#c8f25a]" aria-hidden /> Ver o bot no Telegram
               </a>
             </div>
           </div>
 
-          {/* Mosaic: the computer and the phone at once (from tablets up; on a phone the points are the visual). */}
-          <div className="relative mx-auto hidden w-full max-w-[600px] pb-10 sm:block animate-[fade-up_900ms_ease_500ms_backwards] lg:pb-0">
+          {/* Mosaic: the computer and the phone at once, big enough to read what the app shows (also on phones). */}
+          <div data-calm="box" className="relative mx-auto w-[78%] max-w-[720px] pb-8 sm:w-full animate-[fade-up_900ms_ease_500ms_backwards] sm:pb-10 lg:pb-0">
             <div className="float-a w-[88%]">
               <BrowserFrame url="financebycauazin.vercel.app/relatorios">
                 <DesktopReports />
               </BrowserFrame>
             </div>
-            <div className="float-b absolute right-0 -bottom-2 w-[34%] min-w-[150px] lg:-bottom-10">
+            <div className="float-b absolute right-0 -bottom-2 w-[34%] min-w-[118px] sm:min-w-[150px] lg:-bottom-10">
               <Phone>
                 <ChatThread />
               </Phone>
@@ -199,7 +201,7 @@ function TelegramDemo() {
 
 function Telegram() {
   return (
-    <section id="telegram" className="mx-auto max-w-[1180px] px-5 pt-16 pb-16 sm:px-8 sm:pt-24 sm:pb-20 md:pt-32">
+    <section id="telegram" className="mx-auto max-w-[1180px] px-5 pt-12 pb-16 sm:px-8 sm:pt-16 sm:pb-20 md:pt-20">
       <div className="grid items-center gap-10 sm:gap-14 lg:grid-cols-[1.1fr_1fr]">
         <div className="contents lg:block">
           <SectionTitle kicker="Lançar pelo Telegram">
@@ -494,10 +496,10 @@ function Security() {
 function FinalCall() {
   return (
     <section className="px-3 pb-6 sm:px-5">
-      <div data-reveal className="navy-panel" data-theme="dark">
-        <NeuralField className="panel-net opacity-80" density={0.00012} />
+      <div data-reveal data-no-trail className="navy-panel" data-theme="dark">
+        <NoteField className="panel-net" />
         <span className="panel-shade !bg-[radial-gradient(70%_90%_at_50%_100%,transparent,rgb(20_33_61/.85))]" aria-hidden />
-        <div className="mx-auto flex max-w-[760px] flex-col items-center px-5 py-16 text-center sm:py-28">
+        <div data-calm className="mx-auto flex max-w-[760px] flex-col items-center px-5 py-16 text-center sm:py-28">
           <h2 className="text-[34px] leading-[1.02] font-[520] tracking-[-0.03em] sm:text-[54px]">
             Comece pelo <em className="accent-word">mês de hoje.</em>
           </h2>
@@ -531,10 +533,13 @@ export function LandingPage() {
         <Charts />
         <Features />
         <Security />
+        {/* one coin, closing the security section, before the final call */}
+        <CoinRun />
         <FinalCall />
       </main>
       <PublicFooter />
       <FloatingActions />
+      <MoneyTrail />
     </div>
   );
 }

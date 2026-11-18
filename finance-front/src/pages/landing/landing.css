@@ -29,7 +29,7 @@
     linear-gradient(90deg, rgb(20 33 61 / 0.96) 0%, rgb(20 33 61 / 0.82) 46%, rgb(20 33 61 / 0.55) 100%),
     linear-gradient(0deg, rgb(20 33 61 / 0.9), transparent 45%);
 }
-/* Layers: app screen (-3) < navy shade (-2) < neural points (-1, in front so they keep their color) < text. */
+/* Layers: app screen (-3) < navy shade (-2) < floating banknotes (-1, in front so they keep their color) < text. */
 /* The app screen behind the hero, blurred and faded: the "photo" of the background. */
 .navy-panel .panel-photo {
   position: absolute;
@@ -223,4 +223,110 @@
 .lazy-section {
   content-visibility: auto;
   contain-intrinsic-size: auto 900px;
+}
+
+/* ───── Money motion: a coin passing between sections ───── */
+.coin-run {
+  --roll: 2.6s;
+  position: relative;
+  z-index: 5;
+  height: 1px; /* a real box, so the visibility check always fires */
+  margin-bottom: -1px;
+  pointer-events: none;
+}
+.coin-run-line {
+  position: absolute;
+  inset-inline: 0;
+  top: -1px;
+  height: 2px;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: linear-gradient(90deg, transparent, rgb(200 242 90 / 0.7) 70%, #c8f25a);
+  opacity: 0;
+}
+.coin-run-track {
+  position: absolute;
+  inset-inline: 0;
+  top: -17px;
+  height: 34px;
+  transform: translateX(-44px);
+  opacity: 0;
+}
+.coin-run-coin {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+/* small coins popping off as the big one passes: some jump up, most fall down */
+.coin-drop {
+  position: absolute;
+  top: calc(var(--s) / -2);
+  left: calc(var(--x) * 100%);
+  width: var(--s);
+  height: var(--s);
+  opacity: 0;
+}
+.coin-run.is-running .coin-run-line {
+  animation: coin-line calc(var(--roll) + 0.9s) linear forwards;
+}
+.coin-run.is-running .coin-run-track {
+  animation: coin-across var(--roll) linear forwards;
+}
+.coin-run.is-running .coin-drop {
+  animation: coin-pop 1.2s cubic-bezier(0.3, 0.6, 0.6, 1) calc(var(--x) * var(--roll) + var(--lag)) forwards;
+}
+@keyframes coin-across {
+  0% { transform: translateX(-44px); opacity: 1; }
+  96% { opacity: 1; }
+  100% { transform: translateX(calc(100% + 44px)); opacity: 0; }
+}
+@keyframes coin-line {
+  0% { transform: scaleX(0); opacity: 1; }
+  74% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+@keyframes coin-pop {
+  0% { transform: translate(0, 0) rotate(0) scale(0.5); opacity: 0; }
+  14% { transform: translate(calc(var(--dx) * 0.25), -12px) rotate(calc(var(--tilt) * 0.3)) scale(1); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--tilt)) scale(0.9); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin-run {
+    display: none;
+  }
+}
+
+/* Cursor: banknotes thrown behind the pointer, and a small lime dot that follows it. */
+.money-trail {
+  position: fixed;
+  inset: 0;
+  z-index: 79;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+.money-trail-dot {
+  position: fixed;
+  top: -4px;
+  left: -4px;
+  z-index: 80;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #c8f25a;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+  will-change: transform;
+}
+.money-trail-dot[data-shown="true"] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .money-trail,
+  .money-trail-dot {
+    display: none;
+  }
 }

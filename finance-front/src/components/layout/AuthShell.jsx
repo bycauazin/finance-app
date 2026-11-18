@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { cn } from "@/lib/cn";
 import { useTheme } from "@/lib/theme";
-import { NeuralField } from "@/pages/landing/NeuralField";
+import { NoteField } from "@/pages/landing/NoteField";
 import { BrowserFrame, DesktopMonth } from "@/pages/landing/screens";
 import "@/pages/landing/landing.css";
 
@@ -24,7 +24,7 @@ export function AuthShell({ eyebrow, title, children }) {
             <DesktopMonth />
           </BrowserFrame>
         </div>
-        <NeuralField className="panel-net opacity-60" />
+        <NoteField className="panel-net" />
         <span className="panel-shade !bg-[radial-gradient(60%_70%_at_50%_45%,rgb(20_33_61/.55),rgb(20_33_61/.94))]" />
       </div>
 
