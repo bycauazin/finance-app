@@ -7,7 +7,7 @@ import { Menu } from "@/components/ui/Menu";
 import { RollingMoney } from "@/features/month/SheetBits";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
-import { coverageText, goalPercent } from "@/lib/score";
+import { coverageText } from "@/lib/score";
 import { accountTypeLabel } from "./account-types";
 
 /** Block title with its explanation behind a "?", like the rest of the app. */
@@ -103,7 +103,6 @@ export function SavingsTab({ accounts, meta, monthlyBillsCents, reserveGoalMonth
         <div className="px-4 py-3">
           <BlockTitle
             title="Reserva de emergência"
-            aside={<p className="text-[12.5px] text-muted">meta: {reserveGoalMonths} meses</p>}
             help={
               monthlyBillsCents > 0
                 ? `Dinheiro só para imprevistos. A meta é ${reserveGoalMonths} meses de contas fixas: ${formatBRL(monthlyBillsCents)} × ${reserveGoalMonths} = ${formatBRL(goalCents)}. Dá para mudar os meses em Metas.`
@@ -120,14 +119,14 @@ export function SavingsTab({ accounts, meta, monthlyBillsCents, reserveGoalMonth
               </div>
               <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-[12.5px] text-muted">
                 <span>
-                  cobre <strong className="text-ink">{coverageText(months)}</strong> de contas fixas
+                  cobre <strong className="text-ink">{coverageText(months)}</strong>
                 </span>
                 <span>
                   {ratio >= 1 ? (
                     "meta batida"
                   ) : (
                     <>
-                      <strong className="text-ink">{goalPercent(ratio)}</strong> da meta · faltam <span className="num text-ink">{formatBRL(goalCents - reserveCents)}</span>
+                      meta <strong className="num text-ink">{formatBRL(goalCents)}</strong>
                     </>
                   )}
                 </span>

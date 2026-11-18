@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { CalendarRange, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
@@ -28,6 +28,7 @@ export function ForecastList({ rows, now }) {
     <section className={cn("sheet overflow-hidden", SERIES_VARS)}>
       <div className="px-4 pt-4 md:px-5 md:pt-5">
         <h2 className="flex items-center gap-1 text-[16px] font-[650] tracking-[-0.01em]">
+          <CalendarRange className="mr-1 size-[19px] shrink-0 text-accent" aria-hidden />
           Previsão dos próximos meses
           <HelpButton open={help} onClick={() => setHelp((v) => !v)} about="Previsão dos próximos meses" />
         </h2>

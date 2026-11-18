@@ -1,4 +1,4 @@
-import { ChevronDown, Tag } from "lucide-react";
+import { ChevronDown, CreditCard, RefreshCw, Repeat2, Tag } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ItemChip } from "@/components/ui/ItemIcon";
@@ -39,7 +39,7 @@ export function UncategorizedNotice({ lines, month, isCurrent }) {
 export function RepeatedSpending({ rows }) {
   const [open, setOpen] = useState(null);
   return (
-    <Section title="O que mais se repete" help="Compras no Pix, débito ou dinheiro feitas mais de uma vez no mês, por categoria. Toque numa linha para ver cada compra.">
+    <Section icon={Repeat2} title="O que mais se repete" help="Compras no Pix, débito ou dinheiro feitas mais de uma vez no mês, por categoria. Toque numa linha para ver cada compra.">
       {rows.length ? (
         <LimitedList items={rows}>
           {(r) => {
@@ -77,7 +77,7 @@ export function RepeatedSpending({ rows }) {
 
 export function Subscriptions({ subs }) {
   return (
-    <Section title="Assinaturas" hint={subs.list.length ? `${formatBRL(subs.monthlyCents)} por mês · ${formatBRL(subs.monthlyCents * 12)} em 12 meses` : undefined}>
+    <Section icon={RefreshCw} title="Assinaturas" hint={subs.list.length ? `${formatBRL(subs.monthlyCents)} por mês · ${formatBRL(subs.monthlyCents * 12)} em 12 meses` : undefined}>
       {subs.list.length ? (
         <LimitedList items={subs.list}>
           {(x) => (
@@ -125,6 +125,7 @@ export function CardInvoices({ cards, lines }) {
 
   return (
     <Section
+      icon={CreditCard}
       title="Faturas dos cartões"
       help="Do que cada fatura é feita: parcelas de compras, assinaturas e avulsos. “Avulsos” são gastos de uma vez só no cartão que não foram lançados como compra no app; lançando a compra, ela sai daqui e vai para a categoria certa. Toque no cartão para ver as compras."
       action={<span className="num text-[18px] font-[700]">{formatBRL(total)}</span>}

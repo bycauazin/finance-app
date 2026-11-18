@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronDown, Settings2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, PiggyBank, Settings2, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
@@ -44,6 +44,7 @@ export function NowCard({ live, income, budget, toPayCount }) {
         ) : (
           <>
             <p className="mt-2 -mb-1 flex items-center gap-0.5 text-[15px] font-[600]">
+              <Wallet className="mr-1.5 size-[19px] shrink-0 text-accent" aria-hidden />
               Ainda pode gastar este mês
               <HelpButton open={help} onClick={() => setHelp((v) => !v)} about="Ainda pode gastar" />
             </p>
@@ -104,7 +105,10 @@ function SavingGoal({ pct, goalCents, leftCents }) {
   return (
     <div className="border-t border-rule">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-[13.5px] transition-colors hover:bg-sunk md:px-6">
-        <span className="text-muted">Meta de guardar {pct}%</span>
+        <span className="flex items-center gap-2 text-muted">
+          <PiggyBank className="size-[18px] shrink-0 text-warn" aria-hidden />
+          Meta de guardar {pct}%
+        </span>
         <span className="flex items-center gap-1.5">
           <span className={cn("rounded-full px-2 py-[2px] text-[12px] font-[620]", fits ? "bg-paid-soft text-paid" : "bg-warn-soft text-warn")}>{fits ? "cabe neste mês" : "não cabe neste mês"}</span>
           <ChevronDown className={cn("size-4 text-muted transition-transform", open && "rotate-180")} aria-hidden />

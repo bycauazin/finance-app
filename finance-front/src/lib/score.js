@@ -95,6 +95,9 @@ export function monthScore(summary, budget = DEFAULT_BUDGET, reserveCents = 0) {
     rates,
     reserveCents,
     reserveMonths,
+    /** Fixed bills of the month and the reserve goal in money (goal months × fixed bills). */
+    fixedCents: fixed,
+    reserveGoalCents: fixed * b.reserveGoalMonths,
     budget: b,
     /** Most the month can spend and still save the goal. */
     spendLimitCents: Math.round((income * (100 - b.savingsPct)) / 100),

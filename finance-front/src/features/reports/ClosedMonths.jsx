@@ -1,4 +1,4 @@
-import { ArrowDownLeft, PiggyBank, Receipt, Scale } from "lucide-react";
+import { ArrowDownLeft, CalendarCheck, ChartArea, ClipboardCheck, PiggyBank, Receipt, Scale, Table2 } from "lucide-react";
 import { useState } from "react";
 import { AreaChart } from "@/components/charts/charts";
 import { Skeleton } from "@/components/ui/States";
@@ -22,7 +22,9 @@ export function LeftChart({ rows, title = "Sobra por mês", hint, active, onPick
   return (
     <section className="sheet chart-anim overflow-hidden px-4 pt-4 pb-2 md:px-5">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[16px] font-[650]">{title}</p>
+        <p className="flex items-center gap-2 text-[16px] font-[650]">
+          <ChartArea className="size-[19px] shrink-0 text-accent" aria-hidden /> {title}
+        </p>
         {hint && <p className="text-[12.5px] text-muted">{hint}</p>}
       </div>
       {[
@@ -59,7 +61,7 @@ function PeriodMetrics({ summary, result, months }) {
       items={[
         { icon: ArrowDownLeft, label: "Entrou", value: formatBRL(summary.incomeCents), hint: extra ? `${formatBRL(extra)} além do salário` : "só salário", tone: "paid" },
         { icon: Receipt, iconTone: "accent", label: "Saiu (contas)", value: formatBRL(summary.expenses.plannedCents), hint: `${summary.expenses.count} contas` },
-        { icon: Scale, label: summary.balanceCents < 0 ? "Faltou" : "Sobrou", value: formatBRL(Math.abs(summary.balanceCents)), tone: summary.balanceCents < 0 ? "late" : "paid" },
+        { icon: Scale, iconTone: summary.balanceCents < 0 ? "late" : "paid", label: summary.balanceCents < 0 ? "Faltou" : "Sobrou", value: formatBRL(Math.abs(summary.balanceCents)), tone: summary.balanceCents < 0 ? "late" : "paid" },
         result
           ? { icon: PiggyBank, iconTone: "warn", label: "Guardou", value: `${Math.round(Math.max(result.rates.saved, 0) * 100)}%`, hint: `meta: ${result.budget.savingsPct}% do que entrou` }
           : { icon: PiggyBank, iconTone: "warn", label: "Guardou", value: "—", hint: "sem entradas" },
@@ -73,7 +75,7 @@ function MonthByMonth({ rows, scoreOf, onOpen }) {
   const best = rows.reduce((b, r) => (!b || r.summary.balanceCents > b.summary.balanceCents ? r : b), null);
   const worst = rows.reduce((w, r) => (!w || r.summary.balanceCents < w.summary.balanceCents ? r : w), null);
   return (
-    <Section title="Mês a mês" hint="toque num mês para ver só ele">
+    <Section icon={Table2} title="Mês a mês" hint="toque num mês para ver só ele">
       <div className="overflow-x-auto border-t border-rule">
         <table className="w-full min-w-[420px] text-[13.5px]">
           <thead>
@@ -161,7 +163,9 @@ export function ClosedMonths({ closed, nowRow, nowItems, scoreOf }) {
       {list.length > 1 && (
         <section className="sheet px-4 py-3.5 md:px-5" aria-label="Escolher meses">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[13px] text-muted">Meses na análise · toque para somar ou tirar</p>
+            <p className="flex items-center gap-1.5 text-[13px] text-muted">
+              <CalendarCheck className="size-4 shrink-0 text-accent" aria-hidden /> Meses na análise · toque para somar ou tirar
+            </p>
             <div className="flex flex-wrap gap-1.5">
               {presets.map((p) => (
                 <button
@@ -247,7 +251,9 @@ function PeriodScore({ rows, result }) {
         <p className="mt-1 text-[13px] text-muted">de 10</p>
       </div>
       <div className="min-w-0">
-        <p className="text-[13px] text-muted">Nota do período · {rows.length} meses</p>
+        <p className="flex items-center gap-1.5 text-[13px] text-muted">
+          <ClipboardCheck className="size-4 shrink-0 text-accent" aria-hidden /> Nota do período · {rows.length} meses
+        </p>
         <p className="text-[18px] font-[650]">{range}</p>
         <p className="mt-1 text-[13px] text-muted">Os meses escolhidos somados, como se fossem um só.</p>
       </div>

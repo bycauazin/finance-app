@@ -1,4 +1,4 @@
-import { CreditCard, Receipt, Repeat, ShoppingBag } from "lucide-react";
+import { CreditCard, Lock, Receipt, Repeat, ShoppingBag, TriangleAlert, TrendingDown } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/auth/AuthProvider";
 import { PageHeader } from "@/components/ui/Layout";
@@ -18,10 +18,13 @@ import { Balanced, ByAccount, Commitments, DailySpending, Metrics, TopSpending, 
 import { listH } from "./report-utils";
 import { CardInvoices, RepeatedSpending, Subscriptions, UncategorizedNotice } from "./SpendingBlocks";
 
-function Tile({ label, value, hint, tone }) {
+function Tile({ icon: Icon, label, value, hint, tone }) {
   return (
     <div className="sheet px-4 py-4 sm:px-5">
-      <p className="text-[13px] text-muted">{label}</p>
+      <p className="flex items-center gap-1.5 text-[13px] text-muted">
+        {Icon && <Icon className={cn("size-[18px] shrink-0", tone === "late" ? "text-late" : tone === "paid" ? "text-paid" : "text-accent")} aria-hidden />}
+        {label}
+      </p>
       <p className={cn("display mt-1 text-[22px] sm:text-[26px]", tone === "late" && "text-late", tone === "paid" && "text-paid")}>{value}</p>
       {hint && <p className="mt-1 text-[13px] leading-snug text-muted">{hint}</p>}
     </div>
@@ -171,9 +174,10 @@ export function ReportsPage() {
           <>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               <div className="col-span-2 lg:col-span-1">
-                <Tile label="Já comprometido" value={formatBRL(committed)} hint="cartões e empréstimos nos próximos meses" />
+                <Tile icon={Lock} label="Já comprometido" value={formatBRL(committed)} hint="cartões e empréstimos nos próximos meses" />
               </div>
               <Tile
+                icon={TriangleAlert}
                 label="Meses no vermelho"
                 value={String(negatives.length)}
                 hint={
@@ -187,6 +191,7 @@ export function ReportsPage() {
                 tone={negatives.length ? "late" : "paid"}
               />
               <Tile
+                icon={TrendingDown}
                 label="Mês mais apertado"
                 value={worst ? monthShort(worst.month) : "—"}
                 hint={worst ? `${worst.summary.balanceCents < 0 ? "falta" : "sobra"} ${formatBRL(Math.abs(worst.summary.balanceCents))}` : undefined}

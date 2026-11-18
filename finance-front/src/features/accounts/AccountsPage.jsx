@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
 import { ItemChip } from "@/components/ui/ItemIcon";
 import { formatBRL } from "@/lib/money";
-import { coverageText, goalPercent } from "@/lib/score";
+import { coverageText } from "@/lib/score";
 import { currentMonth } from "@/lib/months";
 import { useApi } from "@/lib/use-api";
 import { useAuth } from "@/auth/AuthProvider";
@@ -106,29 +106,29 @@ function BenefitAccounts({ accounts }) {
   );
 }
 
-/** Emergency reserve vs. 3 and 6 months of the fixed bills (not cards nor one-off spending). */
-function ReserveGoal({ reserveCents, monthlyBillsCents }) {
+/** Emergency reserve vs. the goal set in Metas (months of the fixed bills): one line, the why behind the "?". */
+function ReserveGoal({ reserveCents, monthlyBillsCents, goalMonths }) {
+  const [help, setHelp] = useState(false);
   if (!monthlyBillsCents) return <p className="mt-2 text-[12px] text-faint">Cadastre suas contas fixas para ver a meta.</p>;
-  const min = monthlyBillsCents * 3;
-  const ideal = monthlyBillsCents * 6;
-  const months = reserveCents / monthlyBillsCents;
+  const goal = monthlyBillsCents * goalMonths;
+  const done = reserveCents >= goal;
   return (
     <div className="mt-3">
-      <div className="relative">
-        <InkBar ratio={reserveCents / ideal} className="h-[7px]" />
-        <span className="absolute top-[-3px] left-1/2 h-[13px] w-px bg-ink/40" aria-hidden title="3 meses" />
-      </div>
-      <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-[12px] text-muted">
+      <InkBar ratio={reserveCents / goal} className="h-[7px]" />
+      <p className="mt-1.5 flex items-center justify-between gap-x-3 text-[12.5px] text-muted">
         <span>
-          cobre <strong className="text-ink">{coverageText(months)}</strong> de contas fixas
+          cobre <strong className="text-ink">{coverageText(reserveCents / monthlyBillsCents)}</strong>
         </span>
-        <span>
-          <strong className="text-ink">{goalPercent(reserveCents / min)}</strong> dos 3 meses
+        <span className="flex items-center gap-0.5">
+          {done ? "meta batida" : <>meta <strong className="num ml-1 text-ink">{formatBRL(goal)}</strong></>}
+          <HelpButton open={help} onClick={() => setHelp((v) => !v)} about="meta da reserva" />
         </span>
       </p>
-      <p className="mt-0.5 text-[11.5px] text-faint">
-        meta: {formatBRL(min)} (3 meses) a {formatBRL(ideal)} (6 meses)
-      </p>
+      {help && (
+        <HelpPanel className="mt-1.5">
+          A meta é {goalMonths} meses das contas fixas ({formatBRL(monthlyBillsCents)} × {goalMonths}). Dá para mudar em Metas.
+        </HelpPanel>
+      )}
     </div>
   );
 }
@@ -299,7 +299,13 @@ export function AccountsPage({ manage = false }) {
                     {GROUPS[g].label}
                   </p>
                   <RollingMoney cents={groupTotal[g]} className={cn("num mt-0.5 block text-[20px]", groupTotal[g] < 0 && "text-late")} />
-                  {g === "reserve" && <ReserveGoal reserveCents={groupTotal.reserve} monthlyBillsCents={month.data?.summary?.expenses?.bySource?.recurring ?? 0} />}
+                  {g === "reserve" && (
+                    <ReserveGoal
+                      reserveCents={groupTotal.reserve}
+                      monthlyBillsCents={month.data?.summary?.expenses?.bySource?.recurring ?? 0}
+                      goalMonths={user?.budget?.reserveGoalMonths ?? 6}
+                    />
+                  )}
                 </div>
               ))}
             </div>

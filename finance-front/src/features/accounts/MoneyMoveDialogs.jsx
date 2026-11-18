@@ -83,7 +83,18 @@ export function TransferDialog({ open, onClose, onSaved, accounts, fromId, toId 
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
           <Field label="De" error={errors.fromAccountId}>
             {(a11y) => (
-              <Select {...a11y} value={from} onChange={(e) => setFrom(e.target.value)}>
+              <Select
+                {...a11y}
+                value={from}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setFrom(next);
+                  // "Para" hides the origin: if it was the same account, move it to the first one left,
+                  // so what is sent is what the screen shows.
+                  if (next === to) setTo(usable.find((a) => a.id !== next)?.id ?? "");
+                  setErrors({});
+                }}
+              >
                 {usable.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -95,7 +106,14 @@ export function TransferDialog({ open, onClose, onSaved, accounts, fromId, toId 
           <ArrowRight className="mb-3 size-4 text-faint" aria-hidden />
           <Field label="Para" error={errors.toAccountId}>
             {(a11y) => (
-              <Select {...a11y} value={to} onChange={(e) => setTo(e.target.value)}>
+              <Select
+                {...a11y}
+                value={to}
+                onChange={(e) => {
+                  setTo(e.target.value);
+                  setErrors({});
+                }}
+              >
                 {usable
                   .filter((a) => a.id !== from)
                   .map((a) => (

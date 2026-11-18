@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, ChevronDown, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowLeftRight, ArrowUpRight, CalendarClock, CalendarDays, ChartPie, ChevronDown, Clock, Landmark, Layers, Minus, TrendingUp } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { RadialTicks } from "@/components/charts/charts";
@@ -14,18 +14,20 @@ import { LIST_LIMIT, lineWhere } from "./report-utils";
 export { HelpButton, HelpPanel };
 
 const TONE = { paid: "text-paid", late: "text-late", warn: "text-warn", accent: "text-accent" };
-// Round icon of a number tile (KPI): one solid color per meaning.
-const ICON_TONE = { paid: "bg-paid-soft text-paid", late: "bg-late-soft text-late", warn: "bg-warn-soft text-warn", accent: "bg-accent-soft text-accent", ink: "bg-sunk text-ink-2" };
+// Icon of a number tile (KPI): just the drawing, no background, in the color of its meaning (green by default).
+const ICON_TONE = { paid: "text-paid", late: "text-late", warn: "text-warn", accent: "text-accent" };
 const pct = (v) => `${Math.round(v * 100)}%`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 
-export function Section({ title, hint, help, action, children, className }) {
+/** A report block: optional icon (no background, green) before the title. */
+export function Section({ icon: Icon, title, hint, help, action, children, className }) {
   const [showHelp, setShowHelp] = useState(false);
   return (
     <section className={cn("sheet overflow-hidden", className)}>
       <div className="flex items-center justify-between gap-3 px-4 pt-4 md:px-5 md:pt-5">
         <h2 className="flex items-center gap-1 text-[16px] font-[650] tracking-[-0.01em]">
+          {Icon && <Icon className="mr-1 size-[19px] shrink-0 text-accent" aria-hidden />}
           {title}
           {help && <HelpButton open={showHelp} onClick={() => setShowHelp((v) => !v)} about={title} />}
         </h2>
@@ -79,12 +81,8 @@ function MetricTile({ m }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={cn("bg-paper px-3 py-3 md:px-5", m.icon && "flex items-start gap-3")}>
-      {/* Icon on the left of the tile, in a soft tint of its meaning */}
-      {m.icon && (
-        <span className={cn("mt-0.5 grid size-10 shrink-0 place-items-center rounded-[12px] max-sm:size-9", ICON_TONE[m.iconTone ?? m.tone ?? "ink"])} aria-hidden>
-          <m.icon className="size-5 max-sm:size-[18px]" />
-        </span>
-      )}
+      {/* Icon on the left of the tile: only the drawing, in the color of its meaning */}
+      {m.icon && <m.icon className={cn("mt-0.5 size-[26px] shrink-0 max-sm:size-[22px]", ICON_TONE[m.iconTone ?? m.tone ?? "accent"] ?? "text-accent")} strokeWidth={1.8} aria-hidden />}
       <div className="min-w-0">
       <dt className="-my-1 flex items-center gap-0.5 text-[13px] text-muted">
         {m.label}
@@ -156,6 +154,7 @@ export function WhereItGoes({ rows, change, total }) {
   const max = Math.max(...rows.map((r) => r.cents), 1);
   return (
     <Section
+      icon={ChartPie}
       title="Para onde foi o dinheiro"
       hint={`${formatBRL(total)} no mês`}
       help="Tudo o que saiu no mês, separado por categoria. Toque numa categoria para ver as compras e contas que estão dentro dela."
@@ -307,6 +306,7 @@ export function TopSpending({ items, categories = [], n = 5 }) {
   if (!top.length) return null;
   return (
     <Section
+      icon={TrendingUp}
       title="Maiores saídas do mês"
       help="Do maior para o menor. Parcela conta só o valor do mês, não o preço total."
     >
@@ -333,7 +333,7 @@ export function ByAccount({ items, accounts }) {
   if (!rows.length) return null;
   const total = rows.reduce((t, r) => t + r.cents, 0);
   return (
-    <Section title="Saiu de cada conta" hint={`${formatBRL(total)} já pagos`}>
+    <Section icon={Landmark} title="Saiu de cada conta" hint={`${formatBRL(total)} já pagos`}>
       <BarList rows={rows.map((r) => ({ key: r.key, label: r.name, color: r.color, cents: r.cents, share: r.cents / total, sub: plural(r.count, "conta", "contas") }))} />
     </Section>
   );
@@ -352,7 +352,7 @@ function dueLabel(date) {
 export function Upcoming({ items, carryOver }) {
   const list = upcomingBills(items, carryOver, 50);
   return (
-    <Section title="Próximos vencimentos" action={<Link to="/mes" className="text-[13px] font-[540] text-accent hover:underline">Ver o mês</Link>}>
+    <Section icon={CalendarClock} title="Próximos vencimentos" action={<Link to="/mes" className="text-[13px] font-[540] text-accent hover:underline">Ver o mês</Link>}>
       {list.length ? (
         <LimitedList items={list}>
           {(i) => {
@@ -411,6 +411,7 @@ export function DailySpending({ items, month, isCurrent, cards }) {
 
   return (
     <Section
+      icon={CalendarDays}
       title="Dia a dia"
       className="[--d1:color-mix(in_srgb,var(--ink)_72%,transparent)] [--d2:#6b8cf0]"
       help="Quanto você gastou em cada dia: Pix, débito, dinheiro e compras à vista no cartão. Parcelas, faturas e contas fixas não entram. Toque numa barra para ver o dia."
@@ -556,7 +557,7 @@ export function Punctuality({ items }) {
     p.notDue > 0 && { label: "Ainda vão vencer", value: p.notDue },
   ].filter(Boolean);
   return (
-    <Section title="Pontualidade" hint={`${p.total} contas com vencimento no mês`}>
+    <Section icon={Clock} title="Pontualidade" hint={`${p.total} contas com vencimento no mês`}>
       <dl className={cn("grid gap-px border-t border-rule bg-rule", cells.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
         {cells.map((c) => (
           <div key={c.label} className="bg-paper px-4 py-3 md:px-5">
@@ -593,7 +594,7 @@ export function CompareMonths({ current, previous, scoreOf }) {
     { label: "Sobra", prev: a.balanceCents, now: b.balanceCents, upIsGood: true },
   ];
   return (
-    <Section title={`Comparado com ${monthShort(previous.month)}`}>
+    <Section icon={ArrowLeftRight} title={`Comparado com ${monthShort(previous.month)}`}>
       <table className="w-full border-t border-rule text-[13px]">
         <thead>
           <tr className="text-left text-[13px] text-muted">
@@ -647,6 +648,7 @@ export function Commitments({ cards, loans, from }) {
     <section className="sheet overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-4 md:px-5 md:pt-5">
         <h2 className="flex items-center gap-1 text-[16px] font-[650] tracking-[-0.01em]">
+          <Layers className="mr-1 size-[19px] shrink-0 text-accent" aria-hidden />
           Parcelas que ainda correm
           <HelpButton open={help} onClick={() => setHelp((v) => !v)} about="Parcelas que ainda correm" />
         </h2>

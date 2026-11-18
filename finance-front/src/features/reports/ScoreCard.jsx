@@ -1,5 +1,7 @@
-import { ChevronLeft, ChevronRight, Settings2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardCheck, CreditCard, LifeBuoy, PiggyBank, Receipt, Settings2 } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
+import { HelpButton, HelpPanel } from "@/components/ui/Help";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
 import { coverageText } from "@/lib/score";
@@ -11,14 +13,54 @@ const TONE_BAR = { paid: "bg-paid", accent: "bg-accent", warn: "bg-warn", late: 
 const pct = (v) => `${Math.round(v * 100)}%`;
 
 /** One goal: how much of the income went there vs the goal. */
-function GoalRow({ label, cents, rate, goalPct, kind }) {
+/** Emergency reserve: how long it covers the fixed bills and the goal in money; the why behind the "?". */
+function ReserveRow({ result }) {
+  const [help, setHelp] = useState(false);
+  const months = result.budget.reserveGoalMonths;
+  const done = result.reserveMonths >= months;
+  return (
+    <li className="px-4 py-3 md:px-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="flex items-center gap-2 text-[14px]">
+          <LifeBuoy className="size-[18px] shrink-0 text-accent" aria-hidden />
+          Reserva de emergência
+          <HelpButton open={help} onClick={() => setHelp((v) => !v)} about="Reserva de emergência" />
+        </span>
+        <span className="num text-[14px]">{formatBRL(result.reserveCents)}</span>
+      </div>
+      {help && (
+        <HelpPanel className="mt-1.5 text-[12.5px]">
+          Dinheiro só para imprevistos, pelo valor guardado hoje. A meta é {months} meses das contas fixas
+          {result.fixedCents > 0 ? ` (${formatBRL(result.fixedCents)} × ${months})` : ""}. Dá para mudar em Metas.
+        </HelpPanel>
+      )}
+      <div className="mt-1.5 h-[6px] overflow-hidden rounded-full bg-sunk">
+        <div
+          className={cn("h-full origin-left animate-[ink-fill_800ms_cubic-bezier(.2,.8,.2,1)_backwards] rounded-full", done ? "bg-paid" : "bg-accent")}
+          style={{ width: `${Math.min(1, result.reserveMonths / months) * 100}%` }}
+        />
+      </div>
+      <p className="mt-1 flex justify-between text-[13px] text-muted">
+        <span>
+          cobre <strong className="text-ink">{coverageText(result.reserveMonths)}</strong>
+        </span>
+        <span>{done ? "meta batida" : <>meta <strong className="num text-ink">{formatBRL(result.reserveGoalCents)}</strong></>}</span>
+      </p>
+    </li>
+  );
+}
+
+function GoalRow({ icon: Icon, iconTone = "text-accent", label, cents, rate, goalPct, kind }) {
   // kind "max": should stay under the goal; "min": should reach it.
   const ok = kind === "max" ? rate <= goalPct / 100 : rate >= goalPct / 100;
   const fill = Math.max(0, Math.min(1, kind === "max" ? rate / Math.max(goalPct / 100, 0.01) : rate / Math.max(goalPct / 100, 0.01)));
   return (
     <li className="px-4 py-3 md:px-5">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[14px]">{label}</span>
+        <span className="flex items-center gap-2 text-[14px]">
+          {Icon && <Icon className={cn("size-[18px] shrink-0", iconTone)} aria-hidden />}
+          {label}
+        </span>
         <span className="num text-[14px]">{formatBRL(cents)}</span>
       </div>
       <div className="mt-1.5 h-[6px] overflow-hidden rounded-full bg-sunk">
@@ -58,7 +100,9 @@ export function ScoreCard({ month, result, onPrev, onNext, partialUntil }) {
     return (
       <section className="sheet px-5 py-5">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[15px] font-[600]">{title}</p>
+          <p className="flex items-center gap-2 text-[15px] font-[600]">
+            <ClipboardCheck className="size-[19px] shrink-0 text-accent" aria-hidden /> {title}
+          </p>
           {nav}
         </div>
         <p className="mt-1 text-[13px] text-muted">{partialUntil ? "Ainda não entrou salário nem outra entrada até hoje, então não dá para calcular a nota." : "Sem salário ou entradas neste mês, não dá para calcular a nota."}</p>
@@ -75,7 +119,9 @@ export function ScoreCard({ month, result, onPrev, onNext, partialUntil }) {
           <p className="mt-1 text-[13px] text-muted">de 10</p>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] text-muted">{title}</p>
+          <p className="flex items-center gap-1.5 text-[13px] text-muted">
+            <ClipboardCheck className="size-4 shrink-0 text-accent" aria-hidden /> {title}
+          </p>
           <p className={cn("text-[20px] font-[650]", TONE_TEXT[label.tone])}>{label.text}</p>
           <div className="mt-2 h-[6px] overflow-hidden rounded-full bg-sunk">
             <div className={cn("h-full origin-left animate-[ink-fill_900ms_cubic-bezier(.2,.8,.2,1)_backwards] rounded-full", TONE_BAR[label.tone])} style={{ width: `${score * 10}%` }} />
@@ -100,30 +146,14 @@ export function ScoreCard({ month, result, onPrev, onNext, partialUntil }) {
       </div>
 
       <ul className="divide-y divide-rule border-t border-rule">
-        <GoalRow label="Contas fixas e parcelas" cents={result.needs} rate={result.rates.needs} goalPct={budget.needsPct} kind="max" />
-        <GoalRow label="Cartão e dia a dia" cents={result.wants} rate={result.rates.wants} goalPct={budget.wantsPct} kind="max" />
-        <GoalRow label="Sobra para guardar" cents={result.saved} rate={result.rates.saved} goalPct={budget.savingsPct} kind="min" />
-        <li className="px-4 py-3 md:px-5">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-[14px]">Reserva de emergência</span>
-            <span className="num text-[14px]">{formatBRL(result.reserveCents)}</span>
-          </div>
-          <div className="mt-1.5 h-[6px] overflow-hidden rounded-full bg-sunk">
-            <div
-              className={cn("h-full origin-left animate-[ink-fill_800ms_cubic-bezier(.2,.8,.2,1)_backwards] rounded-full", result.reserveMonths >= budget.reserveGoalMonths ? "bg-paid" : "bg-accent")}
-              style={{ width: `${Math.min(1, result.reserveMonths / budget.reserveGoalMonths) * 100}%` }}
-            />
-          </div>
-          <p className="mt-1 flex justify-between text-[13px] text-muted">
-            <span>cobre {coverageText(result.reserveMonths)} de contas fixas</span>
-            <span>meta: {budget.reserveGoalMonths} meses</span>
-          </p>
-        </li>
+        <GoalRow icon={Receipt} label="Contas fixas e parcelas" cents={result.needs} rate={result.rates.needs} goalPct={budget.needsPct} kind="max" />
+        <GoalRow icon={CreditCard} label="Cartão e dia a dia" cents={result.wants} rate={result.rates.wants} goalPct={budget.wantsPct} kind="max" />
+        <GoalRow icon={PiggyBank} iconTone="text-warn" label="Sobra para guardar" cents={result.saved} rate={result.rates.saved} goalPct={budget.savingsPct} kind="min" />
+        <ReserveRow result={result} />
       </ul>
       <Link to="/configuracoes/metas" className="flex items-center justify-center gap-1.5 border-t border-rule px-4 py-2.5 text-[13px] font-[540] text-accent hover:bg-sunk sm:hidden">
         <Settings2 className="size-4" aria-hidden /> Ajustar metas
       </Link>
-      <p className="border-t border-rule px-5 py-2 text-[12.5px] text-muted">A reserva usa o valor guardado hoje.</p>
     </section>
   );
 }
