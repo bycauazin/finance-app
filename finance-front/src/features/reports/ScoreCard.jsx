@@ -42,7 +42,8 @@ function GoalRow({ label, cents, rate, goalPct, kind }) {
  * fixed bills, card/day-to-day, what is left to save, and the reserve.
  * @param {{ month: string, result: ReturnType<import("@/lib/score").monthScore> }} props
  */
-export function ScoreCard({ month, result, onPrev, onNext }) {
+export function ScoreCard({ month, result, onPrev, onNext, partialUntil }) {
+  const title = partialUntil ? `Nota parcial de ${monthShort(month)} (até ${partialUntil})` : `Nota final de ${monthShort(month)}`;
   const nav = (onPrev || onNext) && (
     <div className="flex items-center gap-1">
       <button type="button" onClick={onPrev} disabled={!onPrev} aria-label="Mês anterior" className="grid size-8 place-items-center rounded-full text-muted hover:bg-sunk hover:text-ink disabled:opacity-30">
@@ -57,10 +58,10 @@ export function ScoreCard({ month, result, onPrev, onNext }) {
     return (
       <section className="sheet px-5 py-5">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[15px] font-[600]">Nota final de {monthShort(month)}</p>
+          <p className="text-[15px] font-[600]">{title}</p>
           {nav}
         </div>
-        <p className="mt-1 text-[13px] text-muted">Sem salário ou entradas neste mês, não dá para calcular a nota.</p>
+        <p className="mt-1 text-[13px] text-muted">{partialUntil ? "Ainda não entrou salário nem outra entrada até hoje, então não dá para calcular a nota." : "Sem salário ou entradas neste mês, não dá para calcular a nota."}</p>
       </section>
     );
   }
@@ -74,7 +75,7 @@ export function ScoreCard({ month, result, onPrev, onNext }) {
           <p className="mt-1 text-[13px] text-muted">de 10</p>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] text-muted">Nota final de {monthShort(month)}</p>
+          <p className="text-[13px] text-muted">{title}</p>
           <p className={cn("text-[20px] font-[650]", TONE_TEXT[label.tone])}>{label.text}</p>
           <div className="mt-2 h-[6px] overflow-hidden rounded-full bg-sunk">
             <div className={cn("h-full origin-left animate-[ink-fill_900ms_cubic-bezier(.2,.8,.2,1)_backwards] rounded-full", TONE_BAR[label.tone])} style={{ width: `${score * 10}%` }} />

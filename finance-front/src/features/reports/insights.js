@@ -321,3 +321,81 @@ export function cardSubscriptions(cards = []) {
   const monthlyCents = list.reduce((t, s) => t + s.amountCents, 0);
   return { list: list.sort((a, b) => b.amountCents - a.amountCents), monthlyCents };
 }
+
+/**
+ * The month so far: only what already happened by `todayIso` — paid lines, or
+ * lines whose date (paid or due) is today or earlier. Same shape as the
+ * summary of GET /months (back: utils/monthSummary.js), so the "Mês fechado"
+ * blocks can show a running month while no month has closed yet.
+ */
+export function itemsUntil(items, todayIso) {
+  return (items ?? []).filter((i) => {
+    if (i.status === "SKIPPED") return false;
+    if (i.status === "PAID") return (i.paidAt ?? i.dueDate ?? todayIso) <= todayIso;
+    return Boolean(i.dueDate) && i.dueDate <= todayIso;
+  });
+}
+
+export function summarizeItems(items, todayIso) {
+  const sum = (list) => list.reduce((t, i) => t + i.amountCents, 0);
+  const salaries = items.filter((i) => i.kind === "SALARY");
+  const expenses = items.filter((i) => i.kind === "EXPENSE");
+  const extras = items.filter((i) => i.kind === "EXTRA_INCOME" && i.status === "PAID");
+  const loansIn = items.filter((i) => i.kind === "LOAN_RECEIVED" && i.status === "PAID");
+  const pending = expenses.filter((i) => i.status === "PENDING");
+  const salary = sum(salaries);
+  const planned = sum(expenses);
+  const paid = sum(expenses.filter((i) => i.status === "PAID"));
+  const bySource = (s) => sum(expenses.filter((i) => i.source === s));
+  const income = salary + sum(extras) + sum(loansIn);
+  return {
+    salary: { plannedCents: salary, receivedCents: sum(salaries.filter((i) => i.status === "PAID")) },
+    expenses: {
+      plannedCents: planned,
+      paidCents: paid,
+      remainingCents: planned - paid,
+      count: expenses.length,
+      bySource: { recurring: bySource("RECURRING"), cards: bySource("CARD_INVOICE"), loans: bySource("LOAN"), oneOff: bySource("ONE_OFF") },
+      paidCount: expenses.length - pending.length,
+    },
+    extras: { receivedCents: sum(extras) },
+    loansReceived: { receivedCents: sum(loansIn) },
+    resultCents: salary - planned,
+    incomeCents: income,
+    balanceCents: income - planned,
+    overdueCount: pending.filter((i) => i.dueDate < todayIso).length,
+    dueSoonCount: 0,
+  };
+}
+
+/**
+ * Several months as one: totals of what came in and went out, so a period
+ * (August + September, the last 3 months…) gets one set of numbers and one score.
+ */
+export function combineSummaries(summaries) {
+  const total = (pick) => summaries.reduce((t, s) => t + pick(s), 0);
+  const src = (k) => total((s) => s.expenses.bySource[k]);
+  const salary = total((s) => s.salary.plannedCents);
+  const extras = total((s) => s.extras.receivedCents);
+  const loansIn = total((s) => s.loansReceived.receivedCents);
+  const planned = total((s) => s.expenses.plannedCents);
+  const paid = total((s) => s.expenses.paidCents);
+  return {
+    salary: { plannedCents: salary, receivedCents: total((s) => s.salary.receivedCents) },
+    expenses: {
+      plannedCents: planned,
+      paidCents: paid,
+      remainingCents: planned - paid,
+      count: total((s) => s.expenses.count),
+      bySource: { recurring: src("recurring"), cards: src("cards"), loans: src("loans"), oneOff: src("oneOff") },
+      paidCount: total((s) => s.expenses.paidCount),
+    },
+    extras: { receivedCents: extras },
+    loansReceived: { receivedCents: loansIn },
+    resultCents: salary - planned,
+    incomeCents: salary + extras + loansIn,
+    balanceCents: salary + extras + loansIn - planned,
+    overdueCount: total((s) => s.overdueCount),
+    dueSoonCount: 0,
+  };
+}

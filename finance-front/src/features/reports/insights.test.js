@@ -185,3 +185,38 @@ describe("report additions", () => {
     expect(sortCommitments(rows, "ending").map((r) => r.key)).toEqual(["c", "b", "a"]);
   });
 });
+
+describe("month so far", () => {
+  it("keeps only what happened until today and sums it like the API", async () => {
+    const { itemsUntil, summarizeItems } = await import("./insights");
+    const items = [
+      line({ kind: "SALARY", source: "RECURRING", status: "PAID", amountCents: 300000, dueDate: "2026-11-05", paidAt: "2026-11-05" }),
+      line({ amountCents: 1000, paidAt: "2026-11-10" }),
+      line({ source: "RECURRING", status: "PENDING", amountCents: 5000, dueDate: "2026-11-15" }),
+      line({ source: "RECURRING", status: "PENDING", amountCents: 9000, dueDate: "2026-11-25" }),
+      line({ status: "SKIPPED", amountCents: 700, dueDate: "2026-11-02" }),
+      line({ kind: "EXTRA_INCOME", status: "PENDING", amountCents: 2000, dueDate: "2026-11-12" }),
+    ];
+    const soFar = itemsUntil(items, "2026-11-17");
+    expect(soFar).toHaveLength(4);
+    const s = summarizeItems(soFar, "2026-11-17");
+    expect(s.expenses.plannedCents).toBe(6000);
+    expect(s.expenses.bySource.recurring).toBe(5000);
+    expect(s.incomeCents).toBe(300000);
+    expect(s.balanceCents).toBe(294000);
+    expect(s.overdueCount).toBe(1);
+  });
+});
+
+describe("combineSummaries", () => {
+  it("adds months into one period", async () => {
+    const { combineSummaries, summarizeItems } = await import("./insights");
+    const a = summarizeItems([line({ kind: "SALARY", amountCents: 1000 }), line({ amountCents: 300 })], "2026-11-30");
+    const b = summarizeItems([line({ kind: "SALARY", amountCents: 2000 }), line({ source: "RECURRING", amountCents: 500 })], "2026-11-30");
+    const c = combineSummaries([a, b]);
+    expect(c.incomeCents).toBe(3000);
+    expect(c.expenses.plannedCents).toBe(800);
+    expect(c.expenses.bySource).toEqual({ recurring: 500, cards: 0, loans: 0, oneOff: 300 });
+    expect(c.balanceCents).toBe(2200);
+  });
+});

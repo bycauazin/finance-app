@@ -543,7 +543,7 @@ export function DailySpending({ items, month, isCurrent, cards }) {
 
 /**
  * Bills paid on time, late, and left open — for a closed month. While the month
- * still runs (the ?previa view), bills not due yet get their own cell instead
+ * still runs (the month-so-far preview), bills not due yet get their own cell instead
  * of counting as open.
  */
 export function Punctuality({ items }) {
