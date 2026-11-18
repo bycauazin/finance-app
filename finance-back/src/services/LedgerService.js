@@ -15,16 +15,18 @@ class LedgerService {
 
   /**
    * Records the movement of a paid month item. No entry when there is no
-   * account (paid without tracking a balance) or when the amount is zero.
+   * account (paid without tracking a balance) or when nothing is left to pay.
+   * `advancedCents`: part of a card invoice already paid ahead (its own entries).
    */
-  async recordItemEntry(item, paidAt, options = {}) {
-    if (!item.accountId || item.amountCents === 0) return null;
+  async recordItemEntry(item, paidAt, options = {}, advancedCents = 0) {
+    const amount = item.amountCents - advancedCents;
+    if (!item.accountId || amount <= 0) return null;
     return AccountEntryDao.create(
       item.userId,
       {
         accountId: item.accountId,
         date: civilDateToDb(paidAt),
-        amountCents: this.signedAmount(item.kind, item.amountCents),
+        amountCents: this.signedAmount(item.kind, amount),
         kind: "MONTH_ITEM",
         monthItemId: item.id,
         description: item.name,
@@ -38,18 +40,24 @@ class LedgerService {
   }
 
   /** Keeps the entry in sync after a paid item's amount or name changes. */
-  async syncItemEntry(item, options = {}) {
+  async syncItemEntry(item, options = {}, advancedCents = 0) {
     const entry = await AccountEntryDao.findByMonthItem(item.userId, item.id, options);
     if (!entry) return;
-    if (item.amountCents === 0) {
+    const amount = item.amountCents - advancedCents;
+    if (amount <= 0) {
       await AccountEntryDao.deleteById(entry.id, options);
       return;
     }
     await AccountEntryDao.updateById(
       entry.id,
-      { amountCents: this.signedAmount(item.kind, item.amountCents), description: item.name, ...(item.paidAt ? { date: item.paidAt } : {}) },
+      { amountCents: this.signedAmount(item.kind, amount), description: item.name, ...(item.paidAt ? { date: item.paidAt } : {}) },
       options,
     );
+  }
+
+  /** Part of a card invoice paid ahead: money out of the account now, linked to the invoice line. */
+  recordInvoiceAdvance(userId, { accountId, amountCents, date, invoiceItemId, description }, options = {}) {
+    return AccountEntryDao.create(userId, { accountId, amountCents: -amountCents, date: civilDateToDb(date), kind: "INVOICE_ADVANCE", invoiceItemId, description }, options);
   }
 
   /** Two legs (out of `from`, into `to`) sharing a transfer group id. */

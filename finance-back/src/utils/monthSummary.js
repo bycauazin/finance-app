@@ -23,6 +23,8 @@ export function summarizeMonth(items, today) {
   const salaryPlanned = sum(salaries);
   const expensesPlanned = sum(expenses);
   const expensesPaid = sum(expenses.filter((i) => i.status === "PAID"));
+  // Card invoices paid ahead in parts: that money already left, it is not "to pay" anymore.
+  const advanced = pendingExpenses.reduce((total, i) => total + (i.advancedCents ?? 0), 0);
 
   return {
     salary: {
@@ -32,7 +34,9 @@ export function summarizeMonth(items, today) {
     expenses: {
       plannedCents: expensesPlanned,
       paidCents: expensesPaid,
-      remainingCents: expensesPlanned - expensesPaid,
+      remainingCents: expensesPlanned - expensesPaid - advanced,
+      /** Paid ahead on invoices still open. */
+      advancedCents: advanced,
       count: expenses.length,
       /** Planned bills split by origin: fixed bills, cards, loans, one-offs. */
       bySource: {

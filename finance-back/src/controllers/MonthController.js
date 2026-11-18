@@ -13,6 +13,8 @@ class MonthController extends BaseController {
       unpay: "/month-items/:id/unpay",
       skip: "/month-items/:id/skip",
       unskip: "/month-items/:id/unskip",
+      advances: "/month-items/:id/advances",
+      advance: "/month-items/:id/advances/:advanceId",
     };
   }
 
@@ -49,6 +51,14 @@ class MonthController extends BaseController {
 
   unskip() {
     return async (req, res) => this.ok(res, await MonthService.unskip(this.userId(req), req.validated.params.id));
+  }
+
+  addAdvance() {
+    return async (req, res) => this.created(res, await MonthService.addAdvance(this.userId(req), req.validated.params.id, req.validated.body));
+  }
+
+  removeAdvance() {
+    return async (req, res) => this.ok(res, await MonthService.removeAdvance(this.userId(req), req.validated.params.id, req.validated.params.advanceId));
   }
 
   removeItem() {

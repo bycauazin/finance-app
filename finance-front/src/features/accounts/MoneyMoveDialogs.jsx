@@ -203,7 +203,7 @@ export function AdjustDialog({ open, onClose, onSaved, account }) {
   );
 }
 
-const KIND_LABEL = { MONTH_ITEM: "pagamento do mês", TRANSFER: "transferência", ADJUSTMENT: "ajuste de saldo", BENEFIT_CREDIT: "crédito do benefício" };
+const KIND_LABEL = { MONTH_ITEM: "pagamento do mês", TRANSFER: "transferência", ADJUSTMENT: "ajuste de saldo", BENEFIT_CREDIT: "crédito do benefício", INVOICE_ADVANCE: "adiantamento de fatura" };
 
 /** Latest movements of an account, with undo for transfers/adjustments/credits. */
 export function EntriesDialog({ open, onClose, onChanged, account }) {

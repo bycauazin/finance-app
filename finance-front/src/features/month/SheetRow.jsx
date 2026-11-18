@@ -1,4 +1,4 @@
-import { Ban, CalendarDays, ChevronDown, ExternalLink, MoreHorizontal, Pencil, Plus, Repeat, RotateCcw, Trash2, Undo2, Wallet } from "lucide-react";
+import { Ban, CalendarDays, ChevronDown, ExternalLink, FastForward, MoreHorizontal, Pencil, Plus, Repeat, RotateCcw, Trash2, Undo2, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Menu } from "@/components/ui/Menu";
 import { cn } from "@/lib/cn";
@@ -102,7 +102,7 @@ function InvoiceBreakdown({ item }) {
  * One line of the sheet. Click the amount to edit it like a spreadsheet
  * cell; for fixed bills you then choose "only this month" or "from now on".
  */
-export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle, onSaveAmount, onPayDetails, onEdit, onEditRule, onSkip, onUnskip, onDelete, onAddPurchase, onOpenSource, onPaidDate }) {
+export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle, onSaveAmount, onPayDetails, onEdit, onEditRule, onSkip, onUnskip, onDelete, onAddPurchase, onOpenSource, onPaidDate, onAdvance }) {
   const [expanded, setExpanded] = useState(false);
   const paid = item.status === "PAID";
   const skipped = item.status === "SKIPPED";
@@ -197,6 +197,11 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
             ) : (
               <p className={cn("truncate text-[14.5px] font-[500] text-ink transition-colors", skipped && "text-faint line-through", paid && !income && "text-ink-2")}>{item.name}</p>
             )}
+            {card && item.advancedCents > 0 && !paid && (
+              <p className="truncate text-[12px] font-[540] text-paid">
+                adiantado {formatBRL(item.advancedCents)} · falta {formatBRL(Math.max(0, item.amountCents - item.advancedCents))}
+              </p>
+            )}
             <p className="truncate text-[12px] text-faint md:hidden">{sub}</p>
             <p className="hidden truncate text-[12px] text-faint md:block">
               {origin.long}
@@ -284,6 +289,7 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
             { label: "Desfazer pagamento", icon: Undo2, onSelect: () => onToggle(item), hidden: !paid },
             { label: "Editar só este mês", icon: Pencil, onSelect: () => onEdit(item), hidden: skipped },
             { label: item.kind === "SALARY" ? "Alterar salário (daqui pra frente)" : "Alterar conta fixa (daqui pra frente)", icon: Repeat, onSelect: () => onEditRule(item), hidden: !recurring },
+            { label: "Adiantar parte da fatura", icon: FastForward, onSelect: () => onAdvance?.(item), hidden: !card || skipped || !onAdvance || (paid && !item.advancedCents) },
             { label: "Lançar compra parcelada", icon: Plus, onSelect: () => onAddPurchase?.(item.cardId), hidden: !card || !onAddPurchase },
             { label: card ? "Ver cartão" : "Ver empréstimo", icon: ExternalLink, onSelect: () => onOpenSource?.(item), hidden: !(card || loan) || !onOpenSource },
             { label: "Não houve este mês", icon: Ban, onSelect: () => onSkip(item), hidden: paid || skipped || item.source === "ONE_OFF" },

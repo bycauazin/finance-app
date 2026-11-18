@@ -53,19 +53,19 @@ model User {
   sessions      Session[]
   authTokens    AuthToken[]
   recoveryCodes RecoveryCode[]
-  settings     UserSettings?
-  accounts     FinancialAccount[]
-  categories   Category[]
-  recurring    RecurringItem[]
-  monthItems   MonthItem[]
-  entries      AccountEntry[]
-  cards        CreditCard[]
-  purchases    CardPurchase[]
-  loans        Loan[]
-  debts        Debt[]
-  debtPayments DebtPayment[]
-  prepayments  InstallmentPrepayment[]
-  auditLogs    AuditLog[]
+  settings      UserSettings?
+  accounts      FinancialAccount[]
+  categories    Category[]
+  recurring     RecurringItem[]
+  monthItems    MonthItem[]
+  entries       AccountEntry[]
+  cards         CreditCard[]
+  purchases     CardPurchase[]
+  loans         Loan[]
+  debts         Debt[]
+  debtPayments  DebtPayment[]
+  prepayments   InstallmentPrepayment[]
+  auditLogs     AuditLog[]
 
   @@map("users")
 }
@@ -367,7 +367,9 @@ model MonthItem {
   prepayment  InstallmentPrepayment?
   account     FinancialAccount?      @relation(fields: [accountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
   category    Category?              @relation(fields: [categoryId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
-  entry       AccountEntry?
+  entry       AccountEntry?          @relation("ItemEntry")
+  /// Card invoice: parts paid ahead of time.
+  advances    AccountEntry[]         @relation("InvoiceAdvances")
 
   @@unique([id, userId])
   /// One occurrence per rule per month: materialization is idempotent.
@@ -387,6 +389,8 @@ enum EntryKind {
   ADJUSTMENT
   /// Credit of a benefit card (Caju…), typed by the user.
   BENEFIT_CREDIT
+  /// Part of a card invoice paid before it is due (the invoice keeps its total).
+  INVOICE_ADVANCE
 }
 
 /// Ledger: every real movement of money in an account. Balances are sums of
@@ -402,16 +406,20 @@ model AccountEntry {
   monthItemId     String?   @unique @map("month_item_id") @db.Uuid
   /// Shared by the two legs of a transfer.
   transferGroupId String?   @map("transfer_group_id") @db.Uuid
+  /// INVOICE_ADVANCE: the card invoice line this advance goes to.
+  invoiceItemId   String?   @map("invoice_item_id") @db.Uuid
   description     String
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account   FinancialAccount @relation(fields: [accountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
-  monthItem MonthItem?       @relation(fields: [monthItemId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account     FinancialAccount @relation(fields: [accountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  monthItem   MonthItem?       @relation("ItemEntry", fields: [monthItemId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  invoiceItem MonthItem?       @relation("InvoiceAdvances", fields: [invoiceItemId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([monthItemId, userId])
   @@index([userId, accountId, date])
   @@index([transferGroupId])
+  @@index([userId, invoiceItemId])
   @@map("account_entries")
 }
 

@@ -157,7 +157,8 @@ class AccountService {
       transferGroupId: entry.transferGroupId,
       counterpart: other ? { id: other.account.id, name: other.account.name } : null,
       /** Payments are undone from the month sheet; the rest can be removed here. */
-      canRemove: entry.kind !== "MONTH_ITEM",
+      // Payments and invoice advances are undone where they were made (the month sheet).
+      canRemove: entry.kind !== "MONTH_ITEM" && entry.kind !== "INVOICE_ADVANCE",
     };
   }
 
@@ -177,6 +178,7 @@ class AccountService {
       const entry = await AccountEntryDao.findOwned(userId, entryId, { tx });
       if (!entry) throw new NotFoundError("Movimentação não encontrada.");
       if (entry.kind === "MONTH_ITEM") throw new ConflictError("Este é um pagamento do mês: desfaça o pagamento na tela do mês.");
+      if (entry.kind === "INVOICE_ADVANCE") throw new ConflictError("Este é um adiantamento de fatura: desfaça-o na linha da fatura, na tela do mês.");
       if (entry.transferGroupId) await AccountEntryDao.deleteTransfer(userId, entry.transferGroupId, { tx });
       else await AccountEntryDao.deleteOwned(userId, entryId, { tx });
       await AuditService.record(

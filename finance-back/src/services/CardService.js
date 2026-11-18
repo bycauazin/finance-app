@@ -1,3 +1,4 @@
+import AccountEntryDao from "../daos/AccountEntryDao.js";
 import CardPurchaseDao from "../daos/CardPurchaseDao.js";
 import CreditCardDao from "../daos/CreditCardDao.js";
 import MonthItemDao from "../daos/MonthItemDao.js";
@@ -149,6 +150,13 @@ class CardService {
   async chargesFor(userId, cardId, ym, options = {}) {
     const [purchases, subscriptions] = await Promise.all([CardPurchaseDao.listByCard(userId, cardId, options), RecurringItemDao.listByCards(userId, [cardId], options)]);
     return this.chargesTotal(purchases, subscriptions, ym);
+  }
+
+  /** Pending invoice lines about to be deleted must not have parts paid ahead. */
+  async assertNoAdvances(userId, invoiceWhere, options) {
+    if ((await AccountEntryDao.countInvoiceAdvances(userId, invoiceWhere, options)) > 0) {
+      throw new ConflictError("Uma fatura em aberto deste cartão tem adiantamento. Desfaça o adiantamento na fatura antes.");
+    }
   }
 
   /** A card with subscriptions still running can't be switched off or deleted. */
@@ -303,10 +311,12 @@ class CardService {
           if (paidBefore) {
             throw new ValidationError("Já existe fatura paga antes desse mês.", { startMonth: `A fatura de ${formatMonthShort(dbToYearMonth(paidBefore.month))} já está paga.` });
           }
+          await this.assertNoAdvances(userId, { cardId: id, status: { not: "PAID" }, month: { lt: data.startMonth } }, { tx });
           await MonthItemDao.deleteManyOwned(userId, { cardId: id, status: { not: "PAID" }, month: { lt: data.startMonth } }, { tx });
         }
         await CreditCardDao.updateOwned(userId, id, data, { tx });
         if (before.isActive && input.isActive === false) {
+          await this.assertNoAdvances(userId, { cardId: id, status: { not: "PAID" }, month: { gte: yearMonthToDb(currentYearMonth()) } }, { tx });
           await MonthItemDao.deleteManyOwned(userId, { cardId: id, status: { not: "PAID" }, month: { gte: yearMonthToDb(currentYearMonth()) } }, { tx });
         }
         await this.refreshInvoices(userId, id, { tx });
@@ -328,6 +338,7 @@ class CardService {
       if ((await RecurringItemDao.listByCards(userId, [id], { tx })).length > 0) {
         throw new ConflictError("Este cartão tem assinaturas antigas ligadas a ele. Desative-o em vez de excluir.");
       }
+      await this.assertNoAdvances(userId, { cardId: id }, { tx });
       await MonthItemDao.deleteByCard(userId, id, { tx });
       await CardPurchaseDao.deleteByCard(userId, id, { tx });
       await CreditCardDao.deleteOwned(userId, id, { tx });

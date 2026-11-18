@@ -20,4 +20,8 @@ router.post(routes.unpay, requireAuth, month.ById.validate, MonthController.unpa
 router.post(routes.skip, requireAuth, month.ById.validate, MonthController.skip());
 router.post(routes.unskip, requireAuth, month.ById.validate, MonthController.unskip());
 
+// Card invoice paid ahead in parts
+router.post(routes.advances, requireAuth, month.Advance.validate, MonthController.addAdvance());
+router.delete(routes.advance, requireAuth, month.AdvanceById.validate, MonthController.removeAdvance());
+
 export default router;

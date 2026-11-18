@@ -40,6 +40,27 @@ class AccountEntryDao extends BaseDao {
     return this.deleteManyOwned(userId, { transferGroupId }, options);
   }
 
+  /** Advances (parts paid ahead) of the given card invoice lines, oldest first. */
+  listInvoiceAdvances(userId, invoiceItemIds, options = {}) {
+    if (invoiceItemIds.length === 0) return [];
+    return this.findAllOwned(userId, { where: { kind: "INVOICE_ADVANCE", invoiceItemId: { in: invoiceItemIds } }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] }, options);
+  }
+
+  /** How much was already paid ahead on an invoice line (positive cents). */
+  async sumInvoiceAdvances(userId, invoiceItemId, options = {}) {
+    const res = await this.model(options).aggregate({ where: { userId, kind: "INVOICE_ADVANCE", invoiceItemId }, _sum: { amountCents: true } });
+    return -(res._sum.amountCents ?? 0);
+  }
+
+  findInvoiceAdvance(userId, invoiceItemId, id, options = {}) {
+    return this.model(options).findFirst({ where: { id, userId, kind: "INVOICE_ADVANCE", invoiceItemId } });
+  }
+
+  /** Advances on invoice lines matching `invoiceWhere` (to refuse deleting those lines). */
+  countInvoiceAdvances(userId, invoiceWhere, options = {}) {
+    return this.countOwned(userId, { kind: "INVOICE_ADVANCE", invoiceItem: invoiceWhere }, options);
+  }
+
   /** Total of the benefit credits of an account dated inside [from, to]. */
   async sumBenefitCredits(userId, accountId, fromDate, toDate, options = {}) {
     const res = await this.model(options).aggregate({

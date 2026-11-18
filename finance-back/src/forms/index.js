@@ -36,6 +36,8 @@ import LoanUpdate from "./loan/Update.js";
 import CategoryCreate from "./category/Create.js";
 import CategoryList from "./category/List.js";
 import CategoryUpdate from "./category/Update.js";
+import MonthAdvance from "./month/Advance.js";
+import MonthAdvanceById from "./month/AdvanceById.js";
 import MonthCreateItem from "./month/CreateItem.js";
 import MonthGet from "./month/Get.js";
 import MonthPayItem from "./month/PayItem.js";
@@ -74,7 +76,7 @@ const forms = {
   debt: { Create: DebtCreate, Update: DebtUpdate, Pay: DebtPay, ById },
   category: { List: CategoryList, Create: CategoryCreate, Update: CategoryUpdate, ById },
   recurring: { List: RecurringList, Create: RecurringCreate, Update: RecurringUpdate, End: RecurringEnd, ById },
-  month: { Get: MonthGet, Range: MonthRange, CreateItem: MonthCreateItem, UpdateItem: MonthUpdateItem, PayItem: MonthPayItem, ById },
+  month: { Get: MonthGet, Range: MonthRange, CreateItem: MonthCreateItem, UpdateItem: MonthUpdateItem, PayItem: MonthPayItem, Advance: MonthAdvance, AdvanceById: MonthAdvanceById, ById },
 };
 
 export default forms;

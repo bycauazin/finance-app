@@ -23,6 +23,7 @@ import { useApi } from "@/lib/use-api";
 import { ItemFormDialog } from "./ItemFormDialog";
 import { MonthTabs } from "./MonthTabs";
 import { PaidDateDialog } from "./PaidDateDialog";
+import { AdvanceDialog } from "./AdvanceDialog";
 import { PayDialog } from "./PayDialog";
 import { RollingMoney } from "./SheetBits";
 import { SheetRow } from "./SheetRow";
@@ -187,6 +188,7 @@ export function MonthPage() {
   const [itemForm, setItemForm] = useState({ open: false, kind: "EXPENSE", item: null });
   const [ruleForm, setRuleForm] = useState({ open: false, kind: "EXPENSE", rule: null });
   const [payItem, setPayItem] = useState(null);
+  const [advanceItem, setAdvanceItem] = useState(null); // card invoice paid ahead in parts
   const [dateItem, setDateItem] = useState(null);
   const [toDelete, setToDelete] = useState(null);
   const [purchaseForm, setPurchaseForm] = useState({ open: false, cardId: null });
@@ -315,6 +317,7 @@ export function MonthPage() {
     onSaveAmount: saveAmount,
     onPayDetails: setPayItem,
     onPaidDate: setDateItem,
+    onAdvance: setAdvanceItem,
     onEdit: (item) => setItemForm({ open: true, kind: item.kind, item }),
     onEditRule: (item) => setRuleForm({ open: true, kind: item.kind, rule: rules.data?.find((r) => r.id === item.recurringItemId) ?? null, fromMonth: item.month }),
     onSkip: (item) => action(item, "skip", "Marcado como “não houve” neste mês."),
@@ -485,7 +488,7 @@ export function MonthPage() {
                 <h2 className="text-[16px] font-[650] tracking-[-0.01em]">Para pagar</h2>
                 {toPay.length > 0 && (
                   <span className="text-[13px] text-muted">
-                    {toPay.length} {toPay.length === 1 ? "conta" : "contas"} · <span className="num font-[600] text-ink">{formatBRL(toPay.reduce((t, i) => t + i.amountCents, 0))}</span>
+                    {toPay.length} {toPay.length === 1 ? "conta" : "contas"} · <span className="num font-[600] text-ink">{formatBRL(toPay.reduce((t, i) => t + i.amountCents - (i.advancedCents ?? 0), 0))}</span>
                   </span>
                 )}
               </div>
@@ -676,7 +679,8 @@ export function MonthPage() {
       />
       <TransferDialog open={quick === "invest"} accounts={accounts.data} onClose={() => setQuick(null)} onSaved={refresh} />
       <PaidDateDialog key={dateItem?.id ?? "none"} open={Boolean(dateItem)} item={dateItem} onClose={() => setDateItem(null)} onSaved={refresh} />
-      <PayDialog open={Boolean(payItem)} item={payItem} accounts={accounts.data} onClose={() => setPayItem(null)} onSaved={refresh} />
+      <PayDialog open={Boolean(payItem)} item={payItem} accounts={accounts.data} onClose={() => setPayItem(null)} onSaved={refresh} onAdvance={setAdvanceItem} />
+      <AdvanceDialog open={Boolean(advanceItem)} item={advanceItem} accounts={accounts.data} onClose={() => setAdvanceItem(null)} onSaved={refresh} />
       <ConfirmDialog
         open={Boolean(toDelete)}
         onClose={() => setToDelete(null)}
