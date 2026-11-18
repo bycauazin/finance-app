@@ -529,11 +529,15 @@ export function LandingPage() {
       <main>
         <Hero />
         <Telegram />
+        {/* a coin crosses on every line between sections as you scroll */}
+        <CoinRun />
         <Showcase />
+        <CoinRun />
         <Charts />
+        <CoinRun />
         <Features />
+        <CoinRun />
         <Security />
-        {/* one coin, closing the security section, before the final call */}
         <CoinRun />
         <FinalCall />
       </main>

@@ -1,4 +1,5 @@
 import { prisma } from "../database/prisma.js";
+import { tracked } from "../shared/history.js";
 
 /**
  * Base for user-owned tables (they all have `user_id` and a composite
@@ -19,8 +20,9 @@ export class BaseDao {
     return options.tx ?? prisma;
   }
 
+  /** The model delegate; inside a request that changes money data, its writes go to the Histórico. */
   model(options = {}) {
-    return this.db(options)[this.delegate];
+    return tracked(this.db(options)[this.delegate], this.delegate);
   }
 
   /** Runs `fn(tx)` in a database transaction (all-or-nothing). */

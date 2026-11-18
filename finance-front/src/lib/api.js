@@ -1,3 +1,5 @@
+import { rememberAction } from "./history";
+
 /**
  * Thin client for finance-back. All requests go to the same origin (/api),
  * carry the HttpOnly session cookie automatically and exchange JSON only.
@@ -52,6 +54,10 @@ export async function api(path, { method = "GET", body, query, signal } = {}) {
     if (error.name === "AbortError") throw error;
     throw new ApiError(0, { code: "NETWORK_ERROR", message: "Sem conexão com o servidor. Tente novamente." });
   }
+
+  // An action that changed money data: it can be undone (Histórico / "Desfazer" in the toast).
+  const historyId = response.headers.get("X-History-Action");
+  if (historyId) rememberAction(historyId);
 
   if (response.status === 204) {
     return null;

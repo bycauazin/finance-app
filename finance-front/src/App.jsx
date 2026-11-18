@@ -47,6 +47,7 @@ const router = createBrowserRouter([
               { path: "perfil", lazy: page(() => import("@/features/settings/ProfileSettings"), "ProfileSettings") },
               { path: "seguranca", lazy: page(() => import("@/features/settings/SecuritySettings"), "SecuritySettings") },
               { path: "categorias", lazy: page(() => import("@/features/categories/CategoriesSettings"), "CategoriesSettings") },
+              { path: "historico", lazy: page(() => import("@/features/settings/HistorySettings"), "HistorySettings") },
             ],
           },
           // Old addresses.

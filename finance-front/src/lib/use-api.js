@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { onDataChanged } from "./history";
 
 /**
  * Loads data from the API with loading/error state and a `reload` function.
@@ -31,6 +32,9 @@ export function useApi(path, query) {
     load();
     return () => controllerRef.current?.abort();
   }, [load]);
+
+  // Something was undone (Histórico): show the data as it is now.
+  useEffect(() => onDataChanged(load), [load]);
 
   return { ...state, reload: load };
 }

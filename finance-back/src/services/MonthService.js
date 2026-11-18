@@ -6,6 +6,7 @@ import PrepaymentDao from "../daos/PrepaymentDao.js";
 import RecurringItemDao from "../daos/RecurringItemDao.js";
 import { withTransaction } from "../database/transaction.js";
 import { MAX_REPORT_MONTHS } from "../shared/constants.js";
+import { withoutHistory } from "../shared/history.js";
 import { ConflictError, NotFoundError, ValidationError } from "../shared/errors.js";
 import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, dbToCivilDate, dbToYearMonth, monthRange, todayIn, yearMonthToDb } from "../utils/dateUtils.js";
 import { formatMonthShort } from "../utils/monthLabel.js";
@@ -67,6 +68,11 @@ class MonthService {
    * No cron needed — a month fills when viewed.
    */
   async materialize(userId, ym, options = {}) {
+    // Filling a month is automatic, not something the user did: it never goes to the Histórico.
+    return withoutHistory(() => this.fillMonth(userId, ym, options));
+  }
+
+  async fillMonth(userId, ym, options = {}) {
     const month = yearMonthToDb(ym);
     const rules = await RecurringItemDao.findActiveInMonth(userId, month, options);
     const rows = [

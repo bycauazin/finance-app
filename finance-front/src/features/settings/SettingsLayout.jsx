@@ -1,4 +1,4 @@
-import { CircleHelp, CreditCard, Gauge, HandCoins, Repeat, ShieldCheck, Tags, UserRound, Wallet } from "lucide-react";
+import { CircleHelp, CreditCard, Gauge, HandCoins, History, Repeat, ShieldCheck, Tags, UserRound, Wallet } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 import { cn } from "@/lib/cn";
 
@@ -12,6 +12,7 @@ const TABS = [
   { to: "/configuracoes/perfil", label: "Perfil e senha", icon: UserRound },
   { to: "/configuracoes/seguranca", label: "Segurança", icon: ShieldCheck },
   { to: "/configuracoes/categorias", label: "Categorias", icon: Tags },
+  { to: "/configuracoes/historico", label: "Histórico", icon: History },
 ];
 
 export function SettingsLayout() {

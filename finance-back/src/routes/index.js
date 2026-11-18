@@ -4,6 +4,8 @@ import auth from "./auth.js";
 import cards from "./cards.js";
 import categories from "./categories.js";
 import debts from "./debts.js";
+import history from "./history.js";
+import { recordHistory } from "../middlewares/history.js";
 import loans from "./loans.js";
 import months from "./months.js";
 import recurring from "./recurring.js";
@@ -14,6 +16,9 @@ const router = Router();
 
 router.use(auth);
 router.use(security);
+router.use(history);
+// From here on, every request that changes money data goes to the Histórico (login/security above do not).
+router.use(recordHistory);
 router.use(accounts);
 router.use(categories);
 router.use(recurring);

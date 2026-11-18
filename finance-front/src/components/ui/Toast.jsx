@@ -1,10 +1,12 @@
-import { X } from "lucide-react";
+import { Undo2, X } from "lucide-react";
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { announceDataChanged, takeRecentAction } from "@/lib/history";
 
 const ToastContext = createContext(null);
 
-const DURATION = { success: 3800, error: 6500 };
+const DURATION = { success: 3800, error: 6500, undo: 7000 };
 const EXIT_MS = 200;
 
 /** Check (or ×) drawn with a stroke animation inside a ring that pops in. */
@@ -48,12 +50,27 @@ export function ToastProvider({ children }) {
   const schedule = useCallback((id, ms) => timers.current.set(id, setTimeout(() => remove(id), ms)), [remove]);
 
   const push = useCallback(
-    (type, message) => {
+    (type, message, undoId = null) => {
       const id = ++idRef.current;
-      setToasts((list) => [...list.slice(-2), { id, type, message, paused: false }]);
-      schedule(id, DURATION[type]);
+      setToasts((list) => [...list.slice(-2), { id, type, message, undoId, paused: false }]);
+      schedule(id, undoId ? DURATION.undo : DURATION[type]);
     },
     [schedule],
+  );
+
+  // "Desfazer" in the toast of an action that changed money data (Histórico).
+  const undo = useCallback(
+    async (t) => {
+      remove(t.id);
+      try {
+        await api(`/history/${t.undoId}/undo`, { method: "POST" });
+        push("success", "Desfeito. Tudo voltou como estava antes.");
+        announceDataChanged();
+      } catch (error) {
+        push("error", error.message);
+      }
+    },
+    [push, remove],
   );
 
   // Hover pauses: simplest honest version — restart the full time on leave.
@@ -61,12 +78,12 @@ export function ToastProvider({ children }) {
     clearTimeout(timers.current.get(id));
     setToasts((list) => list.map((t) => (t.id === id ? { ...t, paused: true } : t)));
   };
-  const resume = (id, type) => {
-    setToasts((list) => list.map((t) => (t.id === id ? { ...t, paused: false, restart: (t.restart ?? 0) + 1 } : t)));
-    schedule(id, DURATION[type]);
+  const resume = (t) => {
+    setToasts((list) => list.map((x) => (x.id === t.id ? { ...x, paused: false, restart: (x.restart ?? 0) + 1 } : x)));
+    schedule(t.id, t.undoId ? DURATION.undo : DURATION[t.type]);
   };
 
-  const toast = useMemo(() => ({ success: (m) => push("success", m), error: (m) => push("error", m) }), [push]);
+  const toast = useMemo(() => ({ success: (m) => push("success", m, takeRecentAction()), error: (m) => push("error", m) }), [push]);
 
   return (
     <ToastContext value={toast}>
@@ -77,7 +94,7 @@ export function ToastProvider({ children }) {
             key={t.id}
             role={t.type === "error" ? "alert" : "status"}
             onMouseEnter={() => pause(t.id)}
-            onMouseLeave={() => resume(t.id, t.type)}
+            onMouseLeave={() => resume(t)}
             className={cn(
               "pointer-events-auto relative flex w-full max-w-sm items-center gap-3 overflow-hidden rounded-[12px] border border-rule bg-paper py-3 pr-3 pl-3.5 text-ink shadow-lg",
               t.leaving ? "animate-[toast-out_200ms_ease-in_both]" : "animate-[toast-up_380ms_cubic-bezier(.2,.8,.2,1)_both]",
@@ -88,6 +105,14 @@ export function ToastProvider({ children }) {
               <p className={cn("text-[12px] font-[600]", t.type === "error" ? "text-late" : "text-paid")}>{t.type === "error" ? "Não deu certo" : "Feito"}</p>
               <p className="text-[13.5px] leading-snug">{t.message}</p>
             </div>
+            {t.undoId && (
+              <button
+                onClick={() => undo(t)}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-rule-strong px-3 text-[13px] font-[580] text-ink transition-colors hover:border-accent hover:text-accent"
+              >
+                <Undo2 className="size-3.5" aria-hidden /> Desfazer
+              </button>
+            )}
             <button onClick={() => remove(t.id)} className="grid size-7 shrink-0 place-items-center rounded-full text-faint hover:bg-sunk hover:text-ink" aria-label="Fechar aviso">
               <X className="size-4" />
             </button>
@@ -95,7 +120,7 @@ export function ToastProvider({ children }) {
             <span
               key={t.restart ?? 0}
               className={cn("absolute bottom-0 left-0 h-[2px] w-full origin-left", t.type === "error" ? "bg-late/60" : "bg-accent/70")}
-              style={{ animation: `drain ${DURATION[t.type]}ms linear both`, animationPlayState: t.paused ? "paused" : "running" }}
+              style={{ animation: `drain ${t.undoId ? DURATION.undo : DURATION[t.type]}ms linear both`, animationPlayState: t.paused ? "paused" : "running" }}
               aria-hidden
             />
           </div>

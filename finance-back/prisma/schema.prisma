@@ -67,6 +67,8 @@ model User {
   prepayments   InstallmentPrepayment[]
   auditLogs     AuditLog[]
 
+  history HistoryAction[]
+
   @@map("users")
 }
 
@@ -596,6 +598,24 @@ model DebtPayment {
 
 /// Append-only trail of sensitive changes (balance edits, deletions, auth).
 /// Never store passwords, tokens or full card data in `metadata`.
+/// One user action that changed money data ("Histórico"): what each touched row was
+/// before and after, so it can be undone. Login, password and security are not here.
+model HistoryAction {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  /// What happened, in words ("Pagou “Aluguel” R$ 1.400,00").
+  summary   String
+  /// [{ model, id, before, after }]: before = null → created; after = null → deleted.
+  changes   Json
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  undoneAt  DateTime? @map("undone_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("history_actions")
+}
+
 model AuditLog {
   id         String   @id @default(uuid(7)) @db.Uuid
   userId     String   @map("user_id") @db.Uuid
