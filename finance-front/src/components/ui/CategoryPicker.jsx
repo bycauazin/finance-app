@@ -24,7 +24,9 @@ function Chip({ category, label, on, onPick }) {
 /**
  * Category of a line: what it is, used by the reports. Groups with
  * subcategories (Alimentação → Mercado, Lanches e delivery) come first, then
- * the single categories. Shows the chosen one; opens the list to change.
+ * the single categories. Shows the chosen one (or a "choose" button); opens
+ * the list to change — the list scrolls inside a limited box, so the form
+ * stays short on a phone.
  * @param {{ categories: object[], value: string | null, onChange: (c: object | null) => void, suggested?: boolean, error?: string }} props
  *   categories: flat list with parentId (lib/categories flattenCategories)
  */
@@ -32,7 +34,7 @@ export function CategoryPicker({ categories, value, onChange, suggested = false,
   const selected = categories.find((c) => c.id === value) ?? null;
   const parentOf = (c) => (c?.parentId ? categories.find((p) => p.id === c.parentId) : null);
   const [open, setOpen] = useState(false);
-  const expanded = open || !selected;
+  const expanded = open;
 
   const roots = categories.filter((c) => !c.parentId);
   const childrenOf = (root) => categories.filter((c) => c.parentId === root.id);
@@ -47,13 +49,24 @@ export function CategoryPicker({ categories, value, onChange, suggested = false,
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-3">
         <span className="text-[13px] font-[560]">Categoria</span>
-        {selected && (
+        {(selected || open) && (
           <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={expanded} className="inline-flex items-center gap-1 text-[12.5px] text-accent hover:underline">
             {expanded ? "fechar" : "trocar"}
             <ChevronDown className={cn("size-3.5 transition-transform", expanded && "rotate-180")} aria-hidden />
           </button>
         )}
       </div>
+
+      {!selected && !expanded && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="flex items-center justify-between gap-2.5 rounded-[10px] border border-dashed border-rule-strong px-3 py-2 text-left text-[14px] text-muted hover:border-accent hover:text-ink"
+        >
+          Escolher categoria
+          <ChevronDown className="size-4 shrink-0" aria-hidden />
+        </button>
+      )}
 
       {selected && !expanded && (
         <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-2.5 rounded-[10px] border border-rule bg-paper px-3 py-2 text-left hover:border-accent">
@@ -67,7 +80,7 @@ export function CategoryPicker({ categories, value, onChange, suggested = false,
       )}
 
       {expanded && (
-        <div role="radiogroup" aria-label="Categoria" className="flex flex-col gap-2.5 rounded-[12px] border border-rule bg-sunk/40 p-2.5 animate-[fade-up_160ms_ease-out]">
+        <div role="radiogroup" aria-label="Categoria" className="flex max-h-[38dvh] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-[12px] border border-rule bg-sunk/40 p-2.5 animate-[fade-up_160ms_ease-out] sm:max-h-none">
           {groups.map((root) => (
             <div key={root.id}>
               <p className="mb-1 text-[11.5px] font-[560] text-faint">{root.name}</p>

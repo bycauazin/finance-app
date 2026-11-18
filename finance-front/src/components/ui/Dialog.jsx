@@ -43,20 +43,20 @@ export function Dialog({ open, onClose, title, description, children, footer, si
     >
       {open && (
         <div className="flex max-h-[92dvh] flex-col">
-          <header className="flex items-start justify-between gap-4 border-b border-rule px-5 py-4 sm:px-6">
+          <header className="flex items-start justify-between gap-4 border-b border-rule px-4 py-3 sm:px-6 sm:py-4">
             <div>
               <h2 id="dialog-title" className="display text-[18px]">
                 {title}
               </h2>
-              {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+              {description && <p className="mt-0.5 text-[13px] text-muted sm:text-sm">{description}</p>}
             </div>
             <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Fechar">
               <X className="size-4" />
             </Button>
           </header>
-          <div className="overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+          <div className="overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">{children}</div>
           {footer && (
-            <footer className="flex flex-col-reverse gap-2 border-t border-rule bg-sunk/40 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+            <footer className="flex gap-2 border-t border-rule bg-sunk/40 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] *:flex-1 sm:justify-end sm:px-6 sm:py-4 sm:*:flex-none">
               {footer}
             </footer>
           )}

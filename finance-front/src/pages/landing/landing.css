@@ -275,6 +275,12 @@
 .coin-run.is-running .coin-drop {
   animation: coin-pop 1.2s cubic-bezier(0.3, 0.6, 0.6, 1) calc(var(--x) * var(--roll) + var(--lag)) forwards;
 }
+/* Phones: the coin crosses a little slower (a short screen goes by fast). */
+@media (max-width: 640px) {
+  .coin-run {
+    --roll: 3.4s;
+  }
+}
 @keyframes coin-across {
   0% { transform: translateX(-44px); opacity: 1; }
   96% { opacity: 1; }

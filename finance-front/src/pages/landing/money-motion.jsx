@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { BOX_H, BOX_W, BOX_X, BOX_Y, VALUES, drawSprite } from "./note-sprite";
 
@@ -51,44 +51,50 @@ const DROPS = Array.from({ length: 22 }, (_, i) => {
  */
 export function CoinRun({ className }) {
   const ref = useRef(null);
-  const [run, setRun] = useState(false);
+  const [run, setRun] = useState(0); // how many times it played (the key restarts the animation)
   useEffect(() => {
     const el = ref.current;
     if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    let last = 0;
+    // Fires when the line reaches the upper 60% of the screen (where the eye is, above the
+    // floating buttons on a phone), and again each time you come back to it.
     const io = new IntersectionObserver(
       ([e]) => {
-        if (!e.isIntersecting) return;
-        setRun(true);
-        io.disconnect();
+        if (!e.isIntersecting || performance.now() - last < 4500) return;
+        last = performance.now();
+        setRun((n) => n + 1);
       },
-      { rootMargin: "0px 0px -15% 0px", threshold: 0 },
+      { rootMargin: "0px 0px -40% 0px", threshold: 0 },
     );
     io.observe(el);
     return () => io.disconnect();
   }, []);
   return (
-    <div ref={ref} className={cn("coin-run", run && "is-running", className)} aria-hidden>
-      <span className="coin-run-line" />
-      {DROPS.map((d) => (
-        <span
-          key={d.x}
-          className="coin-drop"
-          style={{ "--x": d.x, "--dx": `${d.dx}px`, "--dy": `${d.dy}px`, "--tilt": `${d.tilt}deg`, "--s": `${d.size}px`, "--lag": `${d.lag}s` }}
-        >
-          <Coin className="block size-full" />
+    <div ref={ref} className={cn("coin-run", run > 0 && "is-running", className)} aria-hidden>
+      {/* New key on each play: the pieces are recreated, so their animations start over. */}
+      <Fragment key={run}>
+        <span className="coin-run-line" />
+        {DROPS.map((d) => (
+          <span
+            key={d.x}
+            className="coin-drop"
+            style={{ "--x": d.x, "--dx": `${d.dx}px`, "--dy": `${d.dy}px`, "--tilt": `${d.tilt}deg`, "--s": `${d.size}px`, "--lag": `${d.lag}s` }}
+          >
+            <Coin className="block size-full" />
+          </span>
+        ))}
+        <span className="coin-run-track">
+          <Coin className="coin-run-coin" />
         </span>
-      ))}
-      <span className="coin-run-track">
-        <Coin className="coin-run-coin" />
-      </span>
+      </Fragment>
     </div>
   );
 }
 
 /**
- * Cursor (mouse only): a small lime dot follows the pointer and, while it
+ * Cursor: with a mouse, a small lime dot follows the pointer and, while it
  * moves, a light rain of neutral banknotes falls from it, fluttering, and
- * fades fast. Not over elements marked [data-no-trail] (the hero already has
+ * fades fast. On a phone the notes fall from the finger as it slides (no dot). Not over elements marked [data-no-trail] (the hero already has
  * its notes). Stops when the mouse stops; the system cursor stays. The loop
  * only runs while there is something to draw.
  */
@@ -99,9 +105,8 @@ export function MoneyTrail() {
     const dot = dotRef.current;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
-    const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!dot || !ctx || !fine || still) return undefined;
+    if (!dot || !ctx || still) return undefined;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     // neutral notes (the resting look of the hero notes), drawn once
     const notes = VALUES.map((v) => drawSprite(v, 0, dpr * 0.9));
@@ -118,6 +123,7 @@ export function MoneyTrail() {
     let sinceDrop = 0;
     let shown = false;
     let blocked = false; // pointer over the hero
+    let touching = false; // a finger sliding on the screen
 
     const tick = (now) => {
       const k = lastTime ? Math.min(3, (now - lastTime) / 16.7) : 1;
@@ -132,7 +138,7 @@ export function MoneyTrail() {
       const speed = Math.hypot(vx, (pos.y - py) / k);
       // a note every ~7 frames while the mouse moves (a few in the air at once)
       sinceDrop += k;
-      if (shown && !blocked && speed > 2 && sinceDrop >= 7 && flying.length < 14) {
+      if ((shown || touching) && !blocked && speed > 2 && sinceDrop >= 7 && flying.length < 14) {
         sinceDrop = 0;
         flying.push({
           x: pos.x,
@@ -172,6 +178,7 @@ export function MoneyTrail() {
       if (!frame) lastTime = 0;
     };
     const onMove = (e) => {
+      if (e.pointerType && e.pointerType !== "mouse") return; // fingers: see onTouch
       goal.x = e.clientX;
       goal.y = e.clientY;
       blocked = Boolean(e.target.closest?.("[data-no-trail]"));
@@ -183,16 +190,40 @@ export function MoneyTrail() {
       }
       if (!frame) frame = requestAnimationFrame(tick);
     };
+    const onTouch = (e) => {
+      const t = e.touches[0];
+      if (!t) return;
+      if (!touching) {
+        pos.x = t.clientX;
+        pos.y = t.clientY;
+        touching = true;
+      }
+      goal.x = t.clientX;
+      goal.y = t.clientY;
+      blocked = Boolean(e.target.closest?.("[data-no-trail]"));
+      if (!frame) frame = requestAnimationFrame(tick);
+    };
+    const onTouchEnd = () => {
+      touching = false;
+    };
     const onLeave = () => {
       shown = false;
       dot.dataset.shown = "false";
     };
     window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("touchstart", onTouch, { passive: true });
+    window.addEventListener("touchmove", onTouch, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
     window.addEventListener("resize", size);
     document.documentElement.addEventListener("pointerleave", onLeave);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("touchstart", onTouch);
+      window.removeEventListener("touchmove", onTouch);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
       window.removeEventListener("resize", size);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };

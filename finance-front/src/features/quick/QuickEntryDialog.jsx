@@ -199,8 +199,8 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
         </>
       }
     >
-      <form id="quick-form" onSubmit={submit} noValidate className="flex flex-col gap-5">
-        <div className="flex flex-col items-center gap-1 rounded-[12px] bg-sunk px-4 py-4">
+      <form id="quick-form" onSubmit={submit} noValidate className="flex flex-col gap-4 sm:gap-5">
+        <div className="flex flex-col items-center gap-0.5 rounded-[12px] bg-sunk px-4 py-2.5 sm:gap-1 sm:py-4">
           <span className={cn("flex items-center gap-1.5 text-[13px] font-[560]", income ? "text-paid" : "text-accent")}>
             {income ? <ArrowDownLeft className="size-3.5" aria-hidden /> : <ArrowUpRight className="size-3.5" aria-hidden />}
             {income ? "Entrou" : perInstallment ? "Valor de cada parcela" : "Saiu"}
@@ -210,7 +210,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
             value={amount}
             onChange={setAmount}
             autoFocus
-            className="w-full max-w-[260px] [&_input]:h-14 [&_input]:border-transparent [&_input]:bg-transparent [&_input]:text-center [&_input]:text-[30px] [&_input]:font-[640] [&_input]:shadow-none"
+            className="w-full max-w-[260px] [&_input]:h-11 [&_input]:border-transparent [&_input]:bg-transparent [&_input]:text-center [&_input]:text-[26px] [&_input]:font-[640] [&_input]:shadow-none sm:[&_input]:h-14 sm:[&_input]:text-[30px]"
           />
           {errors.amountCents && <p className="text-[13px] text-late">{errors.amountCents}</p>}
         </div>
