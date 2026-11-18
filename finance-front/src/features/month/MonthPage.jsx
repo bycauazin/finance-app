@@ -16,6 +16,8 @@ import { RecurringFormDialog } from "@/features/recurring/RecurringFormDialog";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
+import { sumShown } from "@/lib/amounts";
+import { monthBills, monthLeftover } from "@/lib/amounts";
 import { monthLeft } from "@/lib/month-left";
 import { ripple } from "@/lib/ripple";
 import { currentMonth, isYearMonth, monthLabel, monthShort } from "@/lib/months";
@@ -135,7 +137,8 @@ function SectionHead({ title, note, aside }) {
 /** Subtotal of a group of lines (skipped ones out), with how many are paid. */
 function GroupTotal({ items, paid, tone }) {
   const active = items.filter((i) => i.status !== "SKIPPED");
-  const total = active.reduce((t, i) => t + i.amountCents, 0);
+  // Same values the rows show (lib/amounts).
+  const total = sumShown(active);
   const done = active.filter((i) => i.status === "PAID").length;
   return (
     <span className="flex items-baseline gap-3 tabular-nums">
@@ -332,7 +335,7 @@ export function MonthPage() {
   const byAccount = timing === "current" && hasAccounts;
   const live = s ? monthLeft({ accounts: accounts.data ?? [], summary: s, carryOver: data?.carryOver ?? [] }) : null;
   const { availableCents = 0, toPayCents = 0 } = live ?? {};
-  const leftCents = s ? (byAccount ? live.leftCents : s.balanceCents) : 0;
+  const leftCents = s ? (byAccount ? live.leftCents : monthLeftover(s)) : 0;
   // This month the numbers are already on screen above: no explanation line.
   const leftHint = byAccount ? null : leftCents < 0 ? "este mês sai mais do que entra" : "o que entra cobre o que sai";
 
@@ -519,7 +522,7 @@ export function MonthPage() {
                 <h2 className="text-[16px] font-[650] tracking-[-0.01em]">Para pagar</h2>
                 {toPay.length > 0 && (
                   <span className="text-[13px] text-muted">
-                    {toPay.length} {toPay.length === 1 ? "conta" : "contas"} · <span className="num font-[600] text-ink">{formatBRL(toPay.reduce((t, i) => t + i.amountCents - (i.advancedCents ?? 0), 0))}</span>
+                    {toPay.length} {toPay.length === 1 ? "conta" : "contas"} · <span className="num font-[600] text-ink">{formatBRL(sumShown(toPay))}</span>
                   </span>
                 )}
               </div>
@@ -669,8 +672,13 @@ export function MonthPage() {
                     <TotalLine label="Salário" cents={s.salary.plannedCents} />
                     {s.extras.receivedCents > 0 && <TotalLine label="+ Extras recebidos" cents={s.extras.receivedCents} tone="paid" />}
                     {s.loansReceived?.receivedCents > 0 && <TotalLine label="+ Empréstimos recebidos" cents={s.loansReceived.receivedCents} tone="paid" />}
-                    <TotalLine label="− Contas do mês" cents={s.expenses.plannedCents} />
-                    <TotalLine label={s.balanceCents < 0 ? "Falta no mês" : "Sobra no mês"} cents={s.balanceCents} strong tone={s.balanceCents < 0 ? "late" : "paid"} />
+                    <TotalLine label="− Contas do mês" cents={monthBills(s)} />
+                    <TotalLine label={monthLeftover(s) < 0 ? "Falta no mês" : "Sobra no mês"} cents={monthLeftover(s)} strong tone={monthLeftover(s) < 0 ? "late" : "paid"} />
+                    {s.expenses.advancedCents > 0 && (
+                      <p className="px-4 pt-1 text-[12px] text-muted md:pl-[52px]">
+                        {formatBRL(s.expenses.advancedCents)} de fatura já foram adiantados antes, por isso não entram aqui.
+                      </p>
+                    )}
                     {s.resultCents !== s.balanceCents && (
                       <p className="px-4 pt-1 text-[12px] text-muted md:pl-[52px]">
                         Só salário − contas: {s.resultCents < 0 ? "falta" : "sobra"} {formatBRL(Math.abs(s.resultCents))}

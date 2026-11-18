@@ -4,6 +4,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { PageHeader } from "@/components/ui/Layout";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { cn } from "@/lib/cn";
+import { monthLeftover } from "@/lib/amounts";
 import { useCategories } from "@/lib/categories";
 import { formatBRL } from "@/lib/money";
 import { monthLeft } from "@/lib/month-left";
@@ -66,9 +67,10 @@ export function ReportsPage() {
 
   // Forecast = the months after this one (this month is in “Agora”, with the account balance).
   const nextMonths = (rows ?? []).filter((r) => r.month > now);
-  const committed = nextMonths.reduce((t, r) => t + r.summary.expenses.bySource.cards + r.summary.expenses.bySource.loans, 0);
-  const negatives = nextMonths.filter((r) => r.summary.salary.plannedCents > 0 && r.summary.balanceCents < 0);
-  const worst = nextMonths.reduce((w, r) => (!w || r.summary.balanceCents < w.summary.balanceCents ? r : w), null);
+  // Cards and loans still to pay ahead (what was already paid ahead on an invoice is not "comprometido" anymore).
+  const committed = nextMonths.reduce((t, r) => t + r.summary.expenses.bySource.cards + r.summary.expenses.bySource.loans - (r.summary.expenses.advancedCents ?? 0), 0);
+  const negatives = nextMonths.filter((r) => r.summary.salary.plannedCents > 0 && monthLeftover(r.summary) < 0);
+  const worst = nextMonths.reduce((w, r) => (!w || monthLeftover(r.summary) < monthLeftover(w.summary) ? r : w), null);
 
   // Lines of this month (Agora, or the Mês fechado preview), and of the month before it.
   const detailMonth = view === "now" || (view === "closed" && preview) ? now : null;
@@ -194,8 +196,8 @@ export function ReportsPage() {
                 icon={TrendingDown}
                 label="Mês mais apertado"
                 value={worst ? monthShort(worst.month) : "—"}
-                hint={worst ? `${worst.summary.balanceCents < 0 ? "falta" : "sobra"} ${formatBRL(Math.abs(worst.summary.balanceCents))}` : undefined}
-                tone={worst && worst.summary.balanceCents < 0 ? "late" : undefined}
+                hint={worst ? `${monthLeftover(worst.summary) < 0 ? "falta" : "sobra"} ${formatBRL(Math.abs(monthLeftover(worst.summary)))}` : undefined}
+                tone={worst && monthLeftover(worst.summary) < 0 ? "late" : undefined}
               />
             </div>
 

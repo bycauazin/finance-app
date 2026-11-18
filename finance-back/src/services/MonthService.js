@@ -164,8 +164,18 @@ class MonthService {
     if (months.length > MAX_REPORT_MONTHS) throw new ValidationError(`Consulte no máximo ${MAX_REPORT_MONTHS} meses por vez.`);
     for (const ym of months) await this.materialize(userId, ym);
     const rows = await MonthItemDao.listInRange(userId, yearMonthToDb(from), yearMonthToDb(to));
+    // Open invoices paid ahead in parts: what is left to pay is what counts (same as GET /months/:ym).
+    const advances = await AccountEntryDao.listInvoiceAdvances(
+      userId,
+      rows.filter((r) => r.source === "CARD_INVOICE" && r.status === "PENDING").map((r) => r.id),
+    );
+    const advancedOf = (id) => advances.filter((a) => a.invoiceItemId === id).reduce((t, a) => t - a.amountCents, 0);
     const byMonth = new Map(months.map((m) => [m, []]));
-    for (const row of rows) byMonth.get(dbToYearMonth(row.month))?.push(this.toItemDto(row));
+    for (const row of rows) {
+      const dto = this.toItemDto(row);
+      if (row.source === "CARD_INVOICE" && row.status === "PENDING") dto.advancedCents = advancedOf(row.id);
+      byMonth.get(dbToYearMonth(row.month))?.push(dto);
+    }
     const today = todayIn();
     const current = currentYearMonth();
     return months.map((ym) => ({ month: ym, timing: timingOf(ym, current), summary: summarizeMonth(byMonth.get(ym), today) }));

@@ -1,4 +1,5 @@
 import { ICON_GROUPS } from "@/lib/icons";
+import { shownAmount } from "@/lib/amounts";
 
 /**
  * Pure measurements for the report windows, from the lines of a month
@@ -249,7 +250,7 @@ export function upcomingBills(items, carryOver = [], n = 5) {
   const open = [...expensesOf(carryOver), ...expensesOf(items)].filter((i) => i.status === "PENDING");
   return open
     .sort((a, b) => {
-      if (a.dueDate === b.dueDate) return b.amountCents - a.amountCents;
+      if (a.dueDate === b.dueDate) return shownAmount(b) - shownAmount(a);
       if (!a.dueDate) return 1;
       if (!b.dueDate) return -1;
       return a.dueDate < b.dueDate ? -1 : 1;
@@ -260,7 +261,8 @@ export function upcomingBills(items, carryOver = [], n = 5) {
 /** What came in and went out so far this month (only lines already marked). */
 export function cashSoFar(summary) {
   const inCents = summary.salary.receivedCents + summary.extras.receivedCents + summary.loansReceived.receivedCents;
-  return { inCents, outCents: summary.expenses.paidCents, netCents: inCents - summary.expenses.paidCents };
+  const outCents = summary.expenses.outCents ?? summary.expenses.paidCents;
+  return { inCents, outCents, netCents: inCents - outCents };
 }
 
 /**

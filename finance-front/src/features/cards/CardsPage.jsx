@@ -61,6 +61,7 @@ function UpcomingInvoices({ card }) {
             {inv.status === "PAID" && <span className="font-[600] text-paid">paga</span>}
           </span>
           <span className={cn("num block text-[14px]", inv.amountCents === 0 && "text-faint", inv.status === "PAID" && "text-muted")}>{formatBRL(inv.amountCents)}</span>
+          {inv.advancedCents > 0 && <span className="block text-[11px] text-paid">−{formatBRL(inv.advancedCents)} adiantado</span>}
         </Link>
       ))}
     </div>
@@ -189,6 +190,7 @@ function CardSheet({ card, onEdit, onToggle, onDelete, onAddPurchase, onEditPurc
         <div className="text-right">
           <p className="label">Fatura de {monthShort(current.month)}</p>
           <RollingMoney cents={current.amountCents} className="display block text-[22px]" />
+          {current.advancedCents > 0 && <p className="text-[12px] text-paid">já adiantado {formatBRL(current.advancedCents)}</p>}
         </div>
         <RowMenu
           label={`Ações para ${card.name}`}

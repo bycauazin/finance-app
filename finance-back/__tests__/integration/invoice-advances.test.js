@@ -41,6 +41,15 @@ describe("card invoice paid ahead in parts", () => {
     const dec = await t.month("2026-12");
     expect(dec.summary.expenses).toMatchObject({ plannedCents: 120_000, advancedCents: 36_404, remainingCents: 120_000 - 36_404 });
 
+    // The reports (month summaries by range) count the same thing.
+    const range = (await t.get("/months?from=2026-12&to=2026-12")).body.data[0];
+    expect(range.summary.expenses).toMatchObject({ plannedCents: 120_000, advancedCents: 36_404, remainingCents: 120_000 - 36_404 });
+
+    // The cards screen shows the same: the invoice minus the advance, and less credit in use.
+    const card = (await t.get(`/cards/${invoice.cardId}`)).body.data;
+    expect(card.upcoming.find((u) => u.month === "2026-12")).toMatchObject({ amountCents: 120_000 - 36_404, totalCents: 120_000, advancedCents: 36_404 });
+    expect(card.usedCents).toBe(120_000 - 36_404);
+
     // Paying the invoice takes out only what is left: the account ends 1.200 lower in total.
     expect((await t.post(`/month-items/${invoice.id}/pay`, { paidAt: "2026-11-18" })).status).toBe(200);
     expect(await t.balance(account.id)).toBe(150_000 - 120_000);

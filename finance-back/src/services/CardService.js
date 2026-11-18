@@ -203,17 +203,25 @@ class CardService {
     };
   }
 
-  cardDto(card, purchases, lines, subscriptions = [], today = currentYearMonth()) {
+  /**
+   * `advances`: INVOICE_ADVANCE entries of this card's invoice lines. An open
+   * invoice shows what is left to pay; the credit in use goes down too.
+   */
+  cardDto(card, purchases, lines, subscriptions = [], today = currentYearMonth(), advances = []) {
     const byMonth = this.linesByMonth(lines);
+    const advancedOn = (line) => (line ? advances.filter((a) => a.invoiceItemId === line.id).reduce((t, a) => t - a.amountCents, 0) : 0);
     const purchaseDtos = purchases.map((p) => this.purchaseDto(card, p, byMonth));
     const startMonth = dbToYearMonth(card.startMonth);
     const firstShown = today < startMonth ? startMonth : today;
     const upcoming = Array.from({ length: UPCOMING_MONTHS }, (_, i) => {
       const ym = addMonthsToYearMonth(firstShown, i);
       const line = byMonth.get(ym);
-      const amountCents = line && line.status === "PAID" ? line.amountCents : this.chargesTotal(purchases, subscriptions, ym) + (line?.extraCents ?? 0);
-      return { month: ym, amountCents, status: line?.status ?? "PENDING", monthItemId: line?.id ?? null };
+      const totalCents = line && line.status === "PAID" ? line.amountCents : this.chargesTotal(purchases, subscriptions, ym) + (line?.extraCents ?? 0);
+      const advancedCents = line && line.status !== "PAID" ? advancedOn(line) : 0;
+      // amountCents = what is left to pay (the total minus parts paid ahead)
+      return { month: ym, amountCents: Math.max(0, totalCents - advancedCents), totalCents, advancedCents, status: line?.status ?? "PENDING", monthItemId: line?.id ?? null };
     });
+    const openAdvances = lines.filter((l) => l.status === "PENDING").reduce((t, l) => t + advancedOn(l), 0);
     const unpaidInstallments = purchaseDtos.reduce((t, p) => t + p.remainingCents, 0);
     const pendingExtras = lines.filter((l) => l.status === "PENDING" && dbToYearMonth(l.month) >= today).reduce((t, l) => t + l.extraCents, 0);
     return {
@@ -227,7 +235,7 @@ class CardService {
       startMonth,
       isActive: card.isActive,
       /** Credit in use: installments not yet paid + other spending on open invoices. */
-      usedCents: unpaidInstallments + pendingExtras,
+      usedCents: Math.max(0, unpaidInstallments + pendingExtras - openAdvances),
       upcoming,
       activePurchaseCount: purchaseDtos.filter((p) => !p.isFinished).length,
       purchases: purchaseDtos,
@@ -253,6 +261,7 @@ class CardService {
       MonthItemDao.listByCards(userId, ids),
       RecurringItemDao.listByCards(userId, ids),
     ]);
+    const advances = await AccountEntryDao.listInvoiceAdvances(userId, lines.map((l) => l.id));
     const today = currentYearMonth();
     return cards.map((card) =>
       this.cardDto(
@@ -261,6 +270,7 @@ class CardService {
         lines.filter((l) => l.cardId === card.id),
         subscriptions.filter((s) => s.cardId === card.id),
         today,
+        advances,
       ),
     );
   }
@@ -272,7 +282,8 @@ class CardService {
       MonthItemDao.listByCard(userId, id, {}, options),
       RecurringItemDao.listByCards(userId, [id], options),
     ]);
-    return this.cardDto(card, purchases, lines, subscriptions);
+    const advances = await AccountEntryDao.listInvoiceAdvances(userId, lines.map((l) => l.id), options);
+    return this.cardDto(card, purchases, lines, subscriptions, currentYearMonth(), advances);
   }
 
   async create(userId, input) {

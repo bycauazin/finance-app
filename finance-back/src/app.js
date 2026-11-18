@@ -11,7 +11,10 @@ import routes from "./routes/index.js";
 
 /** Builds the Express app without listening (tests drive it with supertest). */
 export function createApp() {
-  const app = express();
+  const app = express()
+  
+  
+  ;
 
   app.disable("x-powered-by");
   if (env.TRUST_PROXY) app.set("trust proxy", 1);

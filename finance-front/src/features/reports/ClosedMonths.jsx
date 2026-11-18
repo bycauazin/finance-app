@@ -3,6 +3,7 @@ import { useState } from "react";
 import { AreaChart } from "@/components/charts/charts";
 import { Skeleton } from "@/components/ui/States";
 import { cn } from "@/lib/cn";
+import { monthLeftover } from "@/lib/amounts";
 import { formatDate, today } from "@/lib/dates";
 import { formatBRL, formatBRLCompact } from "@/lib/money";
 import { monthShort, shiftMonth } from "@/lib/months";
@@ -37,7 +38,7 @@ export function LeftChart({ rows, title = "Sobra por mês", hint, active, onPick
         return (
           <AreaChart
             key={v.n}
-            data={shown.map((r) => ({ m: monthShort(r.month).slice(0, 3), left: r.summary.balanceCents }))}
+            data={shown.map((r) => ({ m: monthShort(r.month).slice(0, 3), left: monthLeftover(r.summary) }))}
             valueKey="left"
             width={v.width}
             height={v.height}

@@ -5,6 +5,7 @@ import { RadialTicks } from "@/components/charts/charts";
 import { HelpButton, HelpPanel } from "@/components/ui/Help";
 import { ItemChip } from "@/components/ui/ItemIcon";
 import { cn } from "@/lib/cn";
+import { shownAmount } from "@/lib/amounts";
 import { formatDate, today } from "@/lib/dates";
 import { formatBRL, formatBRLCompact } from "@/lib/money";
 import { daysUntil, monthShort } from "@/lib/months";
@@ -364,7 +365,7 @@ export function Upcoming({ items, carryOver }) {
                   <span className="block truncate text-[14px]">{i.name}</span>
                   <span className={cn("block text-[13px]", due.tone ? `${TONE[due.tone]} font-[560]` : "text-muted")}>{due.text}</span>
                 </span>
-                <span className="num text-[14px]">{formatBRL(i.amountCents)}</span>
+                <span className="num text-[14px]">{formatBRL(shownAmount(i))}</span>
               </li>
             );
           }}

@@ -2,6 +2,7 @@ import { CalendarRange, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
+import { monthBills, monthLeftover } from "@/lib/amounts";
 import { formatBRL } from "@/lib/money";
 import { monthLabel, monthShort } from "@/lib/months";
 import { SERIES, SERIES_VARS } from "./insights";
@@ -21,8 +22,8 @@ export function ForecastList({ rows, now }) {
   const incomeOf = (s) => s.incomeCents ?? s.salary.plannedCents;
   const scale = Math.max(...rows.map((r) => Math.max(r.summary.expenses.plannedCents, incomeOf(r.summary))), 1);
   const share = (cents) => `${Math.min(100, (cents / scale) * 100)}%`;
-  const anyLeft = rows.some((r) => r.summary.balanceCents > 0);
-  const anyMissing = rows.some((r) => r.summary.balanceCents < 0);
+  const anyLeft = rows.some((r) => monthLeftover(r.summary) > 0);
+  const anyMissing = rows.some((r) => monthLeftover(r.summary) < 0);
 
   return (
     <section className={cn("sheet overflow-hidden", SERIES_VARS)}>
@@ -62,8 +63,8 @@ export function ForecastList({ rows, now }) {
         {rows.map((r, i) => {
           const s = r.summary;
           const income = incomeOf(s);
-          const out = s.expenses.plannedCents;
-          const left = s.balanceCents;
+          const out = monthBills(s);
+          const left = monthLeftover(s);
           const covered = Math.min(out, income);
           const isNow = r.month === now;
           const isOpen = open === r.month;

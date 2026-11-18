@@ -2,6 +2,7 @@ import { Ban, CalendarDays, ChevronDown, CircleCheck, ExternalLink, FastForward,
 import { useEffect, useRef, useState } from "react";
 import { Menu } from "@/components/ui/Menu";
 import { cn } from "@/lib/cn";
+import { shownAmount } from "@/lib/amounts";
 import { ItemChip, ItemIcon } from "@/components/ui/ItemIcon";
 import { digitsToCents, formatBRL, formatCentsInput } from "@/lib/money";
 import { daysUntil, monthShort } from "@/lib/months";
@@ -261,7 +262,7 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
             >
               {item.kind === "EXTRA_INCOME" || item.kind === "LOAN_RECEIVED" ? "+" : ""}
               {/* An invoice paid ahead in parts shows what is left; editing changes its total. */}
-              {formatBRL(choosing || saving ? draft : card && !paid && item.advancedCents > 0 ? Math.max(0, item.amountCents - item.advancedCents) : item.amountCents)}
+              {formatBRL(choosing || saving ? draft : shownAmount(item))}
             </button>
           )}
           {/* status under the amount on phones */}
