@@ -408,6 +408,9 @@ export function MonthPage() {
 
       {part === "summary" && (
         <>
+          {/* Any month's summary in one tap (December, the next invoice...) */}
+          <MonthTabs month={month} onChange={go} variant="pills" />
+
           {/* Hero: the month and the money in the account today */}
           <section data-tour="balance" className="sheet px-5 py-5 md:px-7 md:py-6">
             <div className="flex items-start justify-between gap-3">
