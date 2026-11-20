@@ -11,6 +11,7 @@ router.get(routes.options, AuthController.options());
 router.post(routes.login, forms.auth.Login.validate, AuthController.login());
 router.post(routes.loginTwoFactor, forms.auth.LoginTwoFactor.validate, AuthController.loginTwoFactor());
 router.post(routes.logout, AuthController.logout());
+router.post(routes.demo, AuthController.openDemo());
 router.post(routes.register, forms.auth.Register.validate, AuthController.register());
 router.post(routes.verifyEmail, forms.auth.TokenOnly.validate, AuthController.verifyEmail());
 router.post(routes.resendVerification, forms.auth.EmailOnly.validate, AuthController.resendVerification());

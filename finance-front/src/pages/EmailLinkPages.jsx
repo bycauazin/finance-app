@@ -20,7 +20,7 @@ function useLinkAction(path) {
     if (!token || sent.current) return;
     sent.current = true;
     api(path, { method: "POST", body: { token } })
-      .then(() => setState({ status: "done" }))
+      .then((res) => setState({ status: "done", data: res?.data }))
       .catch((error) => setState({ status: "error", message: error.message }));
   }, [path, token]);
 
@@ -35,10 +35,16 @@ export function VerifyEmailPage() {
       {state.status === "working" && <Spinner className="mt-8" label="Confirmando…" />}
       {state.status === "done" && (
         <>
-          <AuthNotice tone="ok">Tudo certo! Sua conta está ativa.</AuthNotice>
-          <Link to="/login" className="mt-6 inline-flex h-11 items-center justify-center rounded-md bg-accent px-5 text-[14.5px] font-[560] text-accent-ink hover:brightness-110">
-            Entrar
-          </Link>
+          {state.data?.pendingApproval ? (
+            <AuthNotice tone="ok">E-mail confirmado! Agora sua conta passa por uma liberação. Você recebe um e-mail assim que ela for aprovada.</AuthNotice>
+          ) : (
+            <>
+              <AuthNotice tone="ok">Tudo certo! Sua conta está ativa.</AuthNotice>
+              <Link to="/login" className="mt-6 inline-flex h-11 items-center justify-center rounded-md bg-accent px-5 text-[14.5px] font-[560] text-accent-ink hover:brightness-110">
+                Entrar
+              </Link>
+            </>
+          )}
         </>
       )}
       {state.status === "error" && (

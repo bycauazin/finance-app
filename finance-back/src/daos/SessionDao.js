@@ -8,6 +8,7 @@ const SESSION_USER_FIELDS = {
   onboardingCompletedAt: true,
   twoFactorEnabledAt: true,
   createdAt: true,
+  demoExpiresAt: true,
   budgetNeedsPct: true,
   budgetWantsPct: true,
   budgetSavingsPct: true,

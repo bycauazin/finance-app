@@ -1,5 +1,6 @@
-import { CircleHelp, CreditCard, Gauge, HandCoins, History, Repeat, ShieldCheck, Tags, UserRound, Wallet } from "lucide-react";
+import { CircleHelp, CreditCard, Gauge, HandCoins, History, Repeat, ShieldCheck, Tags, UserRound, Users, Wallet } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
+import { useAuth } from "@/auth/AuthProvider";
 import { cn } from "@/lib/cn";
 
 /** Set-up screens: things you register once and touch now and then. */
@@ -15,7 +16,12 @@ const TABS = [
   { to: "/configuracoes/historico", label: "Histórico", icon: History },
 ];
 
+/** Admins only: new sign-ups wait here to be let in. */
+const ADMIN_TABS = [{ to: "/configuracoes/usuarios", label: "Usuários", icon: Users }];
+
 export function SettingsLayout() {
+  const { user } = useAuth();
+  const tabs = user?.role === "ADMIN" && !user?.demo ? [...TABS, ...ADMIN_TABS] : TABS;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -29,7 +35,7 @@ export function SettingsLayout() {
       </div>
       <nav aria-label="Seções de configurações" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <ul className="flex w-max gap-1 rounded-[12px] bg-sunk p-1 sm:w-auto sm:flex-wrap">
-          {TABS.map((tab) => (
+          {tabs.map((tab) => (
             <li key={tab.to}>
               <NavLink
                 to={tab.to}

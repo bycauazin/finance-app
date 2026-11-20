@@ -33,6 +33,12 @@ model User {
   /// Set when the user opens the confirmation link (or resets the password by e-mail).
   /// Login is refused while null.
   emailVerifiedAt       DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  /// Set when an admin lets a public sign-up in (accounts created by the
+  /// `user:create` script start approved). Login is refused while null.
+  approvedAt            DateTime? @map("approved_at") @db.Timestamptz(3)
+  /// Only on demonstration accounts (one per visitor, fictional data): when
+  /// it stops working and is deleted. Null on every real account.
+  demoExpiresAt         DateTime? @map("demo_expires_at") @db.Timestamptz(3)
   /// Two-step verification (authenticator app, TOTP). The secret is stored
   /// encrypted (AES-256-GCM, key derived from AUTH_SECRET); it is set while
   /// the user sets it up, and 2FA is on only once `twoFactorEnabledAt` is set.
@@ -69,6 +75,7 @@ model User {
 
   history HistoryAction[]
 
+  @@index([demoExpiresAt])
   @@map("users")
 }
 

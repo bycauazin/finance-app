@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import UserDao from "../daos/UserDao.js";
-import { DEMO_EMAIL, DEMO_NAME } from "../shared/constants.js";
+import { DEMO_EMAIL_DOMAIN, DEMO_LIFETIME_HOURS, DEMO_MAX_ACCOUNTS, DEMO_NAME } from "../shared/constants.js";
 import { addMonthsToYearMonth, currentYearMonth, dueDateIn, monthRange, todayIn } from "../utils/dateUtils.js";
 import AccountService from "./AccountService.js";
 import CardService from "./CardService.js";
@@ -47,22 +47,44 @@ const MARKET = { [-3]: [[4, 31_240], [19, 18_790]], [-2]: [[3, 28_910], [17, 21_
 const POWER_BILL = { [-3]: 15_890, [-2]: 17_240, [-1]: 16_120 };
 
 /**
- * The demonstration account: a fictional person with a few months of history,
- * so the app can be shown (an interview, a friend) without anyone's real
- * numbers. Rebuilt from scratch every time an admin opens it, through the same
- * services as the real app, so every rule holds.
+ * Demonstration accounts: a fictional person with a few months of history, so
+ * anyone can try the app from the login screen without signing up. Each
+ * visitor gets their own copy (nobody sees what another visitor typed), built
+ * through the same services as the real app so every rule holds. A copy is
+ * deleted when the visitor leaves it or after DEMO_LIFETIME_HOURS.
  */
 class DemoService {
   isDemo(user) {
-    return user?.email === DEMO_EMAIL;
+    return Boolean(user?.demoExpiresAt);
   }
 
-  /** Deletes the demo account (if any) and builds it again. Returns the user id. */
-  async reset() {
-    const started = Date.now();
-    const existing = await UserDao.findByEmail(DEMO_EMAIL);
-    if (existing) await UserDao.deleteById(existing.id);
+  /** Deletes the demo if `user` is one (leaving it: nothing of it is kept). */
+  async discard(user) {
+    if (!this.isDemo(user)) return;
+    await UserDao.deleteById(user.id).catch(() => {}); // already gone: fine
+  }
 
+  /** Builds a new demo account. Returns `{ userId, expiresAt }`. */
+  async create() {
+    const started = Date.now();
+    const pruned = await UserDao.pruneDemos(DEMO_MAX_ACCOUNTS - 1);
+    if (pruned) logger.info("Old demo accounts removed", { count: pruned });
+    const expiresAt = new Date(Date.now() + DEMO_LIFETIME_HOURS * 3_600_000);
+    const email = `demo-${randomBytes(9).toString("base64url").toLowerCase()}@${DEMO_EMAIL_DOMAIN}`;
+    try {
+      const userId = await this.build(email, expiresAt);
+      logger.info("Demo account created", { ms: Date.now() - started });
+      return { userId, expiresAt };
+    } catch (error) {
+      // Half-built: remove it rather than leave a broken demo behind.
+      const partial = await UserDao.findByEmail(email).catch(() => null);
+      if (partial) await UserDao.deleteById(partial.id).catch(() => {});
+      throw error;
+    }
+  }
+
+  /** The fictional person, month by month. Returns the user id. */
+  async build(email, expiresAt) {
     const current = currentYearMonth();
     const today = todayIn();
     const first = addMonthsToYearMonth(current, -HISTORY_MONTHS);
@@ -71,7 +93,7 @@ class DemoService {
     const dateIn = (ym, day) => dueDateIn(ym, day);
     const happened = (date) => date <= today;
 
-    const { id: userId } = await UserService.create({ email: DEMO_EMAIL, name: DEMO_NAME, password: randomBytes(32).toString("base64url") });
+    const { id: userId } = await UserService.create({ email, name: DEMO_NAME, password: randomBytes(32).toString("base64url"), demoExpiresAt: expiresAt });
     // Started using the app a few months ago (reports begin there), onboarding done.
     await UserDao.updateById(userId, { createdAt: new Date(`${firstDay}T12:00:00Z`), onboardingCompletedAt: new Date() });
 
@@ -171,7 +193,6 @@ class DemoService {
       }
     }
 
-    logger.info("Demo account rebuilt", { ms: Date.now() - started });
     return userId;
   }
 }

@@ -11,13 +11,18 @@ class UserService {
    * Creates a user with settings and default categories, atomically.
    * `verified: true` (the `user:create` script) can sign in right away;
    * the public sign-up passes `false` and waits for the e-mail confirmation.
-   * @param {{ email: string, name: string, password: string, role?: "ADMIN" | "USER", verified?: boolean }} input (validated)
+   * The public sign-up also passes `approved: false`: an admin lets it in.
+   * @param {{ email: string, name: string, password: string, role?: "ADMIN" | "USER", verified?: boolean, approved?: boolean, demoExpiresAt?: Date }} input (validated)
    */
-  async create({ email, name, password, role = "USER", verified = true }) {
+  async create({ email, name, password, role = "USER", verified = true, approved = true, demoExpiresAt = null }) {
     const passwordHash = await PasswordService.hash(password);
+    const now = new Date();
     try {
       return await withTransaction(async (tx) => {
-        const user = await UserDao.createWithSettings({ email, name, passwordHash, role, emailVerifiedAt: verified ? new Date() : null }, { tx });
+        const user = await UserDao.createWithSettings(
+          { email, name, passwordHash, role, emailVerifiedAt: verified ? now : null, approvedAt: approved ? now : null, demoExpiresAt },
+          { tx },
+        );
         await CategoryDao.createTreeForUser(user.id, DEFAULT_CATEGORIES, { tx });
         await AuditService.record({ userId: user.id, action: "user.created", entityType: "user", entityId: user.id }, { tx });
         return { id: user.id, email: user.email, name: user.name, role: user.role };

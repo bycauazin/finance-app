@@ -9,6 +9,7 @@ class AuthController extends BaseController {
       login: "/auth/login",
       loginTwoFactor: "/auth/login/two-factor",
       logout: "/auth/logout",
+      demo: "/auth/demo",
       me: "/auth/me",
       register: "/auth/register",
       verifyEmail: "/auth/verify-email",
@@ -39,8 +40,7 @@ class AuthController extends BaseController {
 
   verifyEmail() {
     return async (req, res) => {
-      await AuthService.verifyEmail(req.validated.body.token);
-      this.noContent(res);
+      this.ok(res, await AuthService.verifyEmail(req.validated.body.token));
     };
   }
 
@@ -100,9 +100,16 @@ class AuthController extends BaseController {
 
   logout() {
     return async (req, res) => {
-      if (req.auth) await AuthService.logout(req.auth.sessionId);
+      if (req.auth) await AuthService.logout(req.auth.sessionId, req.auth.user);
       res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
       this.noContent(res);
+    };
+  }
+
+  /** "Ver demonstração": a demo account just for this visitor, signed in on this device. */
+  openDemo() {
+    return async (req, res) => {
+      this.signIn(res, await AuthService.openDemo(req.auth, this.meta(req)));
     };
   }
 

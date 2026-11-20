@@ -147,3 +147,28 @@ export function passwordChanged({ name }) {
     }),
   };
 }
+
+/** To each admin: someone confirmed their e-mail and is waiting to be let in. */
+export function approvalRequested({ name, applicantName, applicantEmail }) {
+  return {
+    subject: `${applicantName} quer entrar no Finance`,
+    ...layout({
+      name,
+      paragraphs: [`${applicantName} (${applicantEmail}) criou uma conta e confirmou o e-mail. Ela só consegue entrar depois que você liberar.`],
+      button: { label: "Ver pedidos", href: appLink("/configuracoes/usuarios") },
+      note: "Se você não conhece essa pessoa, recuse o pedido: a conta é excluída.",
+    }),
+  };
+}
+
+/** The account was let in by an admin. */
+export function accountApproved({ name }) {
+  return {
+    subject: "Sua conta do Finance foi liberada",
+    ...layout({
+      name,
+      paragraphs: ["Boa notícia: sua conta foi aprovada. Já dá para entrar e começar a organizar o seu mês."],
+      button: { label: "Entrar no Finance", href: appLink("/login") },
+    }),
+  };
+}

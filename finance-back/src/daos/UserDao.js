@@ -41,6 +41,39 @@ class UserDao {
   deleteById(id, options = {}) {
     return this.db(options).user.delete({ where: { id } });
   }
+
+  // ───── Admin ─────
+
+  /** Real accounts (no demos), waiting for approval first, then newest. No secrets. */
+  listReal(options = {}) {
+    return this.db(options).user.findMany({
+      where: { demoExpiresAt: null },
+      orderBy: [{ approvedAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
+      select: { id: true, name: true, email: true, role: true, createdAt: true, emailVerifiedAt: true, approvedAt: true, twoFactorEnabledAt: true },
+    });
+  }
+
+  /** Admins who get the "someone is waiting for approval" e-mail. */
+  listAdmins(options = {}) {
+    return this.db(options).user.findMany({ where: { role: "ADMIN", demoExpiresAt: null, approvedAt: { not: null } }, select: { email: true, name: true } });
+  }
+
+  /** Lets a waiting account in. Returns null when it does not exist or was already approved. */
+  async approve(id, options = {}) {
+    const { count } = await this.db(options).user.updateMany({ where: { id, approvedAt: null, demoExpiresAt: null }, data: { approvedAt: new Date() } });
+    return count === 1 ? this.findById(id, options) : null;
+  }
+
+  // ───── Demonstration accounts ─────
+
+  /** Removes demos past their time, then the oldest ones beyond `keep`. Returns how many went. */
+  async pruneDemos(keep, options = {}) {
+    const db = this.db(options);
+    const expired = await db.user.deleteMany({ where: { demoExpiresAt: { lte: new Date() } } });
+    const extra = await db.user.findMany({ where: { demoExpiresAt: { not: null } }, orderBy: { demoExpiresAt: "desc" }, skip: keep, select: { id: true } });
+    const over = extra.length ? await db.user.deleteMany({ where: { id: { in: extra.map((u) => u.id) } } }) : { count: 0 };
+    return expired.count + over.count;
+  }
 }
 
 export default new UserDao();

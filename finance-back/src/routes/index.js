@@ -1,5 +1,6 @@
 import { Router } from "express";
 import accounts from "./accounts.js";
+import admin from "./admin.js";
 import auth from "./auth.js";
 import cards from "./cards.js";
 import categories from "./categories.js";
@@ -16,6 +17,7 @@ const router = Router();
 
 router.use(auth);
 router.use(security);
+router.use(admin);
 router.use(history);
 // From here on, every request that changes money data goes to the Histórico (login/security above do not).
 router.use(recordHistory);

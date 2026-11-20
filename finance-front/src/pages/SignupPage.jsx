@@ -25,7 +25,7 @@ const schema = z
   .refine((d) => d.password === d.confirmPassword, { path: ["confirmPassword"], message: "As senhas não conferem." });
 
 /** After signing up: check the inbox; a new link can be asked for. */
-export function CheckInbox({ email, what = "ativar sua conta" }) {
+export function CheckInbox({ email, what = "ativar sua conta", note }) {
   const [state, setState] = useState("idle"); // idle | sending | sent
   const toast = useToast();
 
@@ -45,6 +45,7 @@ export function CheckInbox({ email, what = "ativar sua conta" }) {
       <AuthNotice tone="mail">
         Enviamos um link para <strong className="font-[600] break-all">{email}</strong>. Abra o e-mail para {what}.
       </AuthNotice>
+      {note && <p className="mt-4 text-[13.5px] text-ink-2">{note}</p>}
       <p className="mt-4 text-[13.5px] text-muted">
         Não chegou? Confira o spam ou{" "}
         {state === "sent" ? (
@@ -90,7 +91,7 @@ export function SignupPage() {
   if (sentTo) {
     return (
       <AuthShell eyebrow="quase lá" title="Confira seu e-mail">
-        <CheckInbox email={sentTo} />
+        <CheckInbox email={sentTo} what="confirmar seu e-mail" note="Depois de confirmar, sua conta passa por uma liberação. Você recebe um e-mail assim que ela for aprovada." />
       </AuthShell>
     );
   }

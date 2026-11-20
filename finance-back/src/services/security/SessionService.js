@@ -29,9 +29,11 @@ class SessionService {
   }
 
   /** @param {string} userId @param {{ userAgent?: string | null, ipAddress?: string | null }} [meta] */
-  async create(userId, meta = {}) {
+  /** `until` shortens the session (a demonstration account ends with it). */
+  async create(userId, meta = {}, { until } = {}) {
     const token = this.generateToken();
-    const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * DAY_MS);
+    const regular = Date.now() + SESSION_TTL_DAYS * DAY_MS;
+    const expiresAt = new Date(until ? Math.min(regular, until.getTime()) : regular);
     await SessionDao.create({
       id: this.hashToken(token),
       userId,

@@ -24,7 +24,8 @@ function tokenFromMail(to) {
 }
 
 describe("sign-up", () => {
-  it("creates the account, e-mails a link and only lets in after the confirmation", async () => {
+  it("creates the account, e-mails a link and only lets in after the confirmation and an admin's approval", async () => {
+    const admin = await UserService.create({ email: "admin@example.com", name: "Admin", password: "senha-super-segura-123", role: "ADMIN" });
     const res = await post("/auth/register", person);
     expect(res.status).toBe(202);
     expect(MailService.outbox).toHaveLength(1);
@@ -35,10 +36,20 @@ describe("sign-up", () => {
     expect(before.body.code).toBe("EMAIL_NOT_VERIFIED");
 
     const token = tokenFromMail(person.email);
-    expect((await post("/auth/verify-email", { token })).status).toBe(204);
+    const verified = await post("/auth/verify-email", { token });
+    expect(verified.status).toBe(200);
+    expect(verified.body.data).toEqual({ pendingApproval: true });
     // A link works once.
     expect((await post("/auth/verify-email", { token })).status).toBe(400);
+    // The admin is told someone is waiting.
+    expect(MailService.outbox.some((m) => m.to === admin.email && /quer entrar no Finance/.test(m.subject))).toBe(true);
 
+    const waiting = await login(person.email, person.password);
+    expect(waiting.status).toBe(403);
+    expect(waiting.body.code).toBe("ACCOUNT_PENDING");
+
+    const user = await prisma.user.findUnique({ where: { email: person.email } });
+    await prisma.user.update({ where: { id: user.id }, data: { approvedAt: new Date() } });
     const after = await login(person.email, person.password);
     expect(after.status).toBe(200);
     // Default categories come with the account, like user:create.
@@ -72,7 +83,7 @@ describe("sign-up", () => {
     const second = tokenFromMail(person.email);
     expect(second).not.toBe(first);
     expect((await post("/auth/verify-email", { token: first })).status).toBe(400);
-    expect((await post("/auth/verify-email", { token: second })).status).toBe(204);
+    expect((await post("/auth/verify-email", { token: second })).status).toBe(200);
     // Unknown address: same answer, nothing sent.
     const count = MailService.outbox.length;
     expect((await post("/auth/resend-verification", { email: "ninguem@example.com" })).status).toBe(204);
@@ -81,7 +92,7 @@ describe("sign-up", () => {
 
   it("tells the login screen whether sign-up is open", async () => {
     const res = await request(app).get("/api/v1/auth/options");
-    expect(res.body.data).toEqual({ signupEnabled: true });
+    expect(res.body.data).toEqual({ signupEnabled: true, demoEnabled: true });
   });
 });
 

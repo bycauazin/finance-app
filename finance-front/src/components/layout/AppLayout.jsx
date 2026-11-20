@@ -2,12 +2,8 @@ import { CircleHelp, Compass, Globe, LogOut, Presentation, Settings } from "luci
 import { useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
-import { Button } from "@/components/ui/Button";
-import { Dialog } from "@/components/ui/Dialog";
 import { Menu } from "@/components/ui/Menu";
-import { useToast } from "@/components/ui/Toast";
 import { HelpLauncher, TourProvider, useTour } from "@/features/tour/Tour";
-import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { usePrivacy } from "@/lib/privacy";
 import { useTheme } from "@/lib/theme";
@@ -16,80 +12,14 @@ import { NAV_ITEMS } from "./navigation";
 import { PrivacyToggle } from "./PrivacyToggle";
 import { ThemeToggle } from "./ThemeToggle";
 
-/** E-mail of the admin who opened the demo on this device, to fill the login when going back. */
-const DEMO_RETURN_KEY = "finance-demo-return";
-
-function rememberReturn(email) {
-  try {
-    sessionStorage.setItem(DEMO_RETURN_KEY, email);
-  } catch {
-    /* private mode: the login just starts empty */
-  }
-}
-
-function returnEmail() {
-  try {
-    return sessionStorage.getItem(DEMO_RETURN_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-/** Leaving the demo: sign out of it and sign back in with the password. */
+/** Leaving the demo: it is deleted, and the visitor goes back to the login screen. */
 function useLeaveDemo() {
   const { logout } = useAuth();
   const navigate = useNavigate();
   return async () => {
     await logout();
-    navigate("/login", { replace: true, state: { email: returnEmail(), notice: "Você saiu da conta de demonstração. Entre com sua senha para voltar à sua conta." } });
+    navigate("/login", { replace: true, state: { notice: "Você saiu da demonstração e ela foi apagada. Volte quando quiser." } });
   };
-}
-
-/** Admin only: rebuilds the fictional account and switches this device to it. */
-function OpenDemoDialog({ onClose }) {
-  const { user, setUser } = useAuth();
-  const toast = useToast();
-  const [loading, setLoading] = useState(false);
-
-  async function open() {
-    setLoading(true);
-    try {
-      rememberReturn(user.email);
-      const res = await api("/me/demo", { method: "POST" });
-      setUser(res.data.user);
-      // Full reload: nothing from the real account stays in memory.
-      window.location.assign("/mes");
-    } catch (error) {
-      toast.error(error.message);
-      setLoading(false);
-    }
-  }
-
-  return (
-    <Dialog
-      open
-      onClose={loading ? () => {} : onClose}
-      title="Abrir a conta de demonstração"
-      size="sm"
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={loading}>
-            Cancelar
-          </Button>
-          <Button onClick={open} loading={loading}>
-            <Presentation className="size-4" aria-hidden /> Abrir demonstração
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3 text-sm text-ink-2">
-        <p>Uma conta com dados fictícios e alguns meses de histórico, para mostrar o Finance sem expor os seus números. Ela é recriada do zero a cada vez.</p>
-        <p className="rounded-[8px] bg-warn-soft px-3 py-2 text-warn">
-          Você sai da sua conta neste aparelho. Para voltar, toque em “Voltar para minha conta” e entre com a sua senha. Assim, quem estiver com o celular não chega aos seus dados.
-        </p>
-      </div>
-    </Dialog>
-  );
 }
 
 /** Shown on every screen of the demo account. */
@@ -102,7 +32,7 @@ function DemoBanner() {
           <Presentation className="size-4 shrink-0" aria-hidden /> Conta de demonstração · dados fictícios
         </span>
         <button type="button" onClick={leave} className="font-[620] underline underline-offset-2 hover:no-underline">
-          Voltar para minha conta
+          Sair da demonstração
         </button>
       </div>
     </div>
@@ -113,7 +43,6 @@ function UserMenu() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const leaveDemo = useLeaveDemo();
-  const [demoDialog, setDemoDialog] = useState(false);
   const tour = useTour();
   const initials = user?.name?.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   const items = [
@@ -121,9 +50,8 @@ function UserMenu() {
     { label: "Como usar", icon: CircleHelp, onSelect: () => navigate("/ajuda") },
     { label: "Configurações", icon: Settings, onSelect: () => navigate("/configuracoes") },
     { label: "Página de apresentação", icon: Globe, onSelect: () => navigate("/") },
-    ...(user?.role === "ADMIN" && !user?.demo ? [{ label: "Conta de demonstração", icon: Presentation, onSelect: () => setDemoDialog(true) }] : []),
     user?.demo
-      ? { label: "Voltar para minha conta", icon: LogOut, danger: true, onSelect: leaveDemo }
+      ? { label: "Sair da demonstração", icon: LogOut, danger: true, onSelect: leaveDemo }
       : {
           label: "Sair",
           icon: LogOut,
@@ -136,7 +64,6 @@ function UserMenu() {
   ];
   return (
     <>
-      {demoDialog && <OpenDemoDialog onClose={() => setDemoDialog(false)} />}
       <UserMenuButton items={items} initials={initials} name={user?.name} />
     </>
   );

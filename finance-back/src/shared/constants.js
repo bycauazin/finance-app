@@ -15,13 +15,23 @@ export const SESSION_MAX_LIFETIME_DAYS = 90;
 export const SESSION_TOUCH_MINUTES = 60;
 
 /**
- * The demonstration account (fictional data, reset each time an admin opens
- * it). `.invalid` is a reserved domain: no e-mail can ever reach it, and the
- * account has a random password nobody knows, so it is only reachable from
- * an admin's menu.
+ * Demonstration accounts: anyone can open one from the login screen. Each
+ * visitor gets their own copy of a fictional person, deleted when they leave
+ * or after DEMO_LIFETIME_HOURS. `.invalid` is a reserved domain (no e-mail can
+ * reach it) and the password is random, so a demo is never signed in to with
+ * a password.
  */
-export const DEMO_EMAIL = "demo@finance.invalid";
+export const DEMO_EMAIL_DOMAIN = "finance.invalid";
 export const DEMO_NAME = "Júlia Andrade";
+export const DEMO_LIFETIME_HOURS = 24;
+/** Demos alive at once; opening one more removes the oldest. */
+export const DEMO_MAX_ACCOUNTS = 30;
+/** Demos one IP can open per window. */
+export const DEMO_MAX_PER_IP = 6;
+export const DEMO_WINDOW_MINUTES = 60;
+
+/** True for the address of a demonstration account. */
+export const isDemoEmail = (email) => typeof email === "string" && email.endsWith(`@${DEMO_EMAIL_DOMAIN}`);
 
 /** Requests per client IP per minute across the whole API. */
 export const API_RATE_LIMIT_PER_MINUTE = 120;

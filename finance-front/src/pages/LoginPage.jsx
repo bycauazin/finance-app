@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Presentation } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
@@ -44,6 +44,41 @@ function NotVerified({ email }) {
       )}
       {state === "error" && <span className="mt-1 block text-late">{error}</span>}
     </AuthNotice>
+  );
+}
+
+/**
+ * "Ver demonstração": a fictional account just for this visitor, no sign-up.
+ * It is deleted when they leave it (or after a day).
+ */
+function DemoEntry() {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function open() {
+    setLoading(true);
+    setError(null);
+    try {
+      await api("/auth/demo", { method: "POST" });
+      // Full reload: the app starts fresh in the demo account.
+      window.location.assign("/mes");
+    } catch (e) {
+      setError(e.message);
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="mt-6 flex flex-col gap-2">
+      <div className="flex items-center gap-3 text-[12px] text-faint" aria-hidden>
+        <span className="h-px flex-1 bg-rule" /> ou <span className="h-px flex-1 bg-rule" />
+      </div>
+      <Button variant="secondary" size="lg" onClick={open} loading={loading}>
+        <Presentation className="size-4" aria-hidden /> Ver demonstração
+      </Button>
+      <p className="text-center text-[12.5px] text-muted">Uma conta com dados fictícios, sem cadastro. Ela é apagada quando você sai.</p>
+      {error && <p className="text-center text-[12.5px] text-late">{error}</p>}
+    </div>
   );
 }
 
@@ -125,6 +160,7 @@ export function LoginPage() {
   const options = useApi("/auth/options");
   const [formError, setFormError] = useState(null);
   const [unverified, setUnverified] = useState(null);
+  const [pending, setPending] = useState(null);
   const [ticket, setTicket] = useState(null);
   const {
     register,
@@ -139,12 +175,14 @@ export function LoginPage() {
   async function onSubmit({ email, password }) {
     setFormError(null);
     setUnverified(null);
+    setPending(null);
     try {
       const result = await login(email, password);
       if (result.twoFactorRequired) setTicket(result.ticket);
       else goIn();
     } catch (error) {
       if (error.code === "EMAIL_NOT_VERIFIED") setUnverified(email.trim().toLowerCase());
+      else if (error.code === "ACCOUNT_PENDING") setPending(error.message);
       else setFormError(error.message);
     }
   }
@@ -171,6 +209,8 @@ export function LoginPage() {
     <AuthShell eyebrow="sua conta" title="Entrar">
       {unverified ? (
         <NotVerified email={unverified} />
+      ) : pending ? (
+        <AuthNotice tone="warn">{pending}</AuthNotice>
       ) : formError ? (
         <AuthNotice>{formError}</AuthNotice>
       ) : notice ? (
@@ -196,6 +236,8 @@ export function LoginPage() {
           <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
         </Button>
       </form>
+
+      {options.data?.demoEnabled && <DemoEntry />}
 
       {options.data?.signupEnabled && (
         <AuthFooter>

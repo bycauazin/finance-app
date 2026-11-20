@@ -5,7 +5,8 @@ import UserDao from "../daos/UserDao.js";
 import { withTransaction } from "../database/transaction.js";
 import { AppError, ConflictError, ForbiddenError, isUniqueViolation, RateLimitError, ValidationError } from "../shared/errors.js";
 import {
-  DEMO_EMAIL,
+  DEMO_MAX_PER_IP,
+  DEMO_WINDOW_MINUTES,
   EMAIL_ACTION_MAX_PER_ADDRESS,
   EMAIL_ACTION_MAX_PER_IP,
   EMAIL_ACTION_WINDOW_MINUTES,
@@ -18,10 +19,12 @@ import {
   SIGNUP_MAX_PER_IP,
   SIGNUP_WINDOW_MINUTES,
   TWO_FACTOR_LOGIN_TTL_MINUTES,
+  isDemoEmail,
 } from "../shared/constants.js";
 import { todayIn, yearMonthOf } from "../utils/dateUtils.js";
 import { keepAlive } from "../utils/keepAlive.js";
 import AuditService from "./AuditService.js";
+import DemoService from "./DemoService.js";
 import logger from "./logger.js";
 import MailService from "./mail/MailService.js";
 import * as mails from "./mail/templates.js";
@@ -45,8 +48,8 @@ class AuthService {
       role: user.role,
       onboardingCompletedAt: user.onboardingCompletedAt,
       twoFactorEnabled: Boolean(user.twoFactorEnabledAt),
-      /** The demonstration account (fictional data, opened from an admin's menu). */
-      demo: user.email === DEMO_EMAIL,
+      /** A demonstration account (fictional data, one per visitor, opened from the login screen). */
+      demo: Boolean(user.demoExpiresAt),
       /** Month the user started using the app: reports start here (no history before it). */
       startMonth: user.createdAt ? yearMonthOf(todayIn(undefined, user.createdAt)) : null,
       /** Budget goals (% of income) and emergency reserve goal (months). */
@@ -61,7 +64,7 @@ class AuthService {
 
   /** What the login screen needs to know before anyone signs in. */
   options() {
-    return { signupEnabled: env.SIGNUP_ENABLED };
+    return { signupEnabled: env.SIGNUP_ENABLED, demoEnabled: true };
   }
 
   /** Throws 429 after too many failures for this e-mail or IP in the window. */
@@ -97,8 +100,9 @@ class AuthService {
     const ipAddress = meta.ipAddress ?? null;
     await this.assertNotRateLimited(email, ipAddress);
 
-    // The demonstration account never signs in with a password (only from an admin's menu).
-    const user = email === DEMO_EMAIL ? null : await UserDao.findByEmail(email);
+    // Demonstration accounts never sign in with a password (only from "Ver demonstração").
+    const found = isDemoEmail(email) ? null : await UserDao.findByEmail(email);
+    const user = found?.demoExpiresAt ? null : found;
     const { valid, needsRehash } = user
       ? await PasswordService.check(user.passwordHash, password)
       : { ...(await PasswordService.check(await PasswordService.dummyHash(), password)), valid: false };
@@ -113,6 +117,9 @@ class AuthService {
     // Only said after the right password, so it reveals nothing to strangers.
     if (!user.emailVerifiedAt) {
       throw new AppError("EMAIL_NOT_VERIFIED", "Confirme seu e-mail para entrar. Procure o link que enviamos quando você criou a conta.", 403);
+    }
+    if (!user.approvedAt) {
+      throw new AppError("ACCOUNT_PENDING", "Sua conta está aguardando liberação. Você recebe um e-mail assim que ela for aprovada.", 403);
     }
     // Two-step verification: no session yet, only a short-lived ticket for the code step.
     if (TwoFactorService.isEnabled(user)) {
@@ -148,8 +155,25 @@ class AuthService {
     this.sendInBackground(user.email, mails.recoveryCodeUsed({ name: user.name, left }));
   }
 
-  logout(sessionId) {
-    return SessionService.invalidate(sessionId);
+  /** Ends this session. Leaving a demonstration account deletes it. */
+  async logout(sessionId, user) {
+    await SessionService.invalidate(sessionId);
+    await DemoService.discard(user);
+  }
+
+  /**
+   * "Ver demonstração" on the login screen: builds a demo account just for
+   * this visitor and signs this device in to it. Whoever was signed in on
+   * this device is signed out first.
+   */
+  async openDemo(currentAuth, meta) {
+    if (meta.ipAddress) {
+      await RateLimitService.hit(`demo-ip:${meta.ipAddress}`, DEMO_MAX_PER_IP, DEMO_WINDOW_MINUTES, "Muitas demonstrações abertas daqui. Tente de novo mais tarde.");
+    }
+    if (currentAuth) await this.logout(currentAuth.sessionId, currentAuth.user);
+    const { userId, expiresAt } = await DemoService.create();
+    const session = await SessionService.create(userId, meta, { until: expiresAt });
+    return { ...session, user: this.toPublicUser(await UserDao.findById(userId)) };
   }
 
   /**
@@ -165,8 +189,8 @@ class AuthService {
     }
     await RateLimitService.hit(`register:${email}`, EMAIL_ACTION_MAX_PER_ADDRESS, EMAIL_ACTION_WINDOW_MINUTES, `Muitos pedidos seguidos. Aguarde ${EMAIL_ACTION_WINDOW_MINUTES} minutos e tente novamente.`);
 
+    if (isDemoEmail(email)) return { email };
     const existing = await UserDao.findByEmail(email);
-    if (email === DEMO_EMAIL) return { email };
     if (existing) {
       await PasswordService.hash(password); // same time as a real sign-up
       this.sendInBackground(email, mails.accountExists({ name: existing.name }));
@@ -175,7 +199,7 @@ class AuthService {
 
     let user;
     try {
-      user = await UserService.create({ email, name, password, verified: false });
+      user = await UserService.create({ email, name, password, verified: false, approved: false });
     } catch (error) {
       // Two sign-ups for the same address at once: answer like any other.
       if (error instanceof ConflictError) return { email };
@@ -186,14 +210,23 @@ class AuthService {
     return { email };
   }
 
-  /** Opens the confirmation link: the account can now sign in. */
+  /**
+   * Opens the confirmation link. An account still waiting for approval makes
+   * the admins get an e-mail to let it in. Returns `{ pendingApproval }`.
+   */
   async verifyEmail(token) {
-    await withTransaction(async (tx) => {
+    const user = await withTransaction(async (tx) => {
       const record = await AuthTokenService.consume(token, "EMAIL_VERIFY", { tx });
-      const user = await UserDao.findById(record.userId, { tx });
-      if (!user.emailVerifiedAt) await UserDao.updateById(user.id, { emailVerifiedAt: new Date() }, { tx });
-      await AuditService.record({ userId: user.id, action: "auth.email_verified", entityType: "user", entityId: user.id }, { tx });
+      const current = await UserDao.findById(record.userId, { tx });
+      if (!current.emailVerifiedAt) await UserDao.updateById(current.id, { emailVerifiedAt: new Date() }, { tx });
+      await AuditService.record({ userId: current.id, action: "auth.email_verified", entityType: "user", entityId: current.id }, { tx });
+      return current;
     });
+    if (user.approvedAt) return { pendingApproval: false };
+    for (const admin of await UserDao.listAdmins()) {
+      this.sendInBackground(admin.email, mails.approvalRequested({ name: admin.name, applicantName: user.name, applicantEmail: user.email }));
+    }
+    return { pendingApproval: true };
   }
 
   /** Sends a new confirmation link. Same answer whatever the e-mail is. */
@@ -208,8 +241,8 @@ class AuthService {
   /** "Esqueci minha senha": e-mails a reset link if the account exists. Same answer either way. */
   async forgotPassword(email, { ipAddress = null } = {}) {
     await this.limitEmailAction("reset", email, ipAddress);
-    const user = email === DEMO_EMAIL ? null : await UserDao.findByEmail(email);
-    if (!user) return;
+    const user = isDemoEmail(email) ? null : await UserDao.findByEmail(email);
+    if (!user || user.demoExpiresAt) return;
     const token = await AuthTokenService.issue(user.id, "PASSWORD_RESET", PASSWORD_RESET_TTL_MINUTES);
     this.sendInBackground(email, mails.resetPassword({ name: user.name, token }));
   }

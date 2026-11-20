@@ -2,7 +2,6 @@ import UserDao from "../daos/UserDao.js";
 import UserDataDao from "../daos/UserDataDao.js";
 import { ConflictError, ValidationError } from "../shared/errors.js";
 import AuthService from "./AuthService.js";
-import DemoService from "./DemoService.js";
 import logger from "./logger.js";
 import * as mails from "./mail/templates.js";
 import SessionService from "./security/SessionService.js";
@@ -60,16 +59,6 @@ class AccountSecurityService {
     const user = await UserDao.findById(userId);
     await AuthService.assertCurrentPassword(user, currentPassword);
     return TwoFactorService.regenerateRecoveryCodes(user, code);
-  }
-
-  // ───── Demonstration account ─────
-
-  /** Rebuilds the demo account and swaps this device's session to it. */
-  async openDemo(currentSessionId, meta) {
-    const demoId = await DemoService.reset();
-    await SessionService.invalidate(currentSessionId);
-    const session = await SessionService.create(demoId, meta);
-    return { ...session, user: AuthService.toPublicUser(await UserDao.findById(demoId)) };
   }
 
   // ───── Your data (LGPD) ─────

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import SecurityController from "../controllers/SecurityController.js";
 import forms from "../forms/index.js";
-import { blockDemo, requireAdmin, requireAuth } from "../middlewares/auth.js";
+import { blockDemo, requireAuth } from "../middlewares/auth.js";
 
 const router = Router();
 const { routes } = SecurityController;
@@ -18,8 +18,6 @@ router.post(routes.recoveryCodes, requireAuth, blockDemo, forms.security.Passwor
 
 router.get(routes.exportData, requireAuth, SecurityController.exportData());
 
-// Admin only: opens the demonstration account (rebuilt with fictional data) on this device.
-router.post(routes.demo, requireAuth, requireAdmin, SecurityController.openDemo());
 router.delete(routes.account, requireAuth, blockDemo, forms.security.DeleteAccount.validate, SecurityController.deleteAccount());
 
 export default router;

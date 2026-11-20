@@ -1,15 +1,18 @@
 import { SESSION_COOKIE } from "../config/session.js";
 import SessionService from "../services/security/SessionService.js";
-import { DEMO_EMAIL } from "../shared/constants.js";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "../shared/errors.js";
 
 /**
  * Loads the session from the cookie (if any) into `req.auth`
  * (`{ sessionId, expiresAt, user }` or null). Never rejects by itself.
+ * A demonstration account past its time no longer counts as signed in (it
+ * is deleted the next time someone opens a demo).
  */
 export async function loadSession(req, _res, next) {
   const token = req.cookies?.[SESSION_COOKIE];
-  req.auth = token ? await SessionService.validate(token) : null;
+  const auth = token ? await SessionService.validate(token) : null;
+  const demoOver = auth?.user.demoExpiresAt && auth.user.demoExpiresAt <= new Date();
+  req.auth = demoOver ? null : auth;
   next();
 }
 
@@ -27,6 +30,6 @@ export function requireAdmin(req, _res, next) {
 
 /** Account settings that make no sense in the demonstration account (password, e-mail, 2FA, deleting it). */
 export function blockDemo(req, _res, next) {
-  if (req.auth?.user.email === DEMO_EMAIL) return next(new ForbiddenError("Isso não está disponível na conta de demonstração."));
+  if (req.auth?.user.demoExpiresAt) return next(new ForbiddenError("Isso não está disponível na conta de demonstração."));
   next();
 }
