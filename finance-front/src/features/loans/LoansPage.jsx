@@ -48,6 +48,8 @@ function LoanRow({ loan, onEdit, onPayoff, onDelete, onPrepay, onUndoPrepay }) {
         <div className="text-right">
           <p className={cn("num text-[14.5px]", loan.isFinished && "text-faint")}>{formatBRL(loan.remainingCents)}</p>
           <p className="text-[11.5px] text-faint">saldo devedor</p>
+          {/* progress on phones (the bar column is hidden there) */}
+          {!loan.isFinished && <p className="text-[11.5px] text-muted tabular-nums sm:hidden">{loan.paidCount}/{loan.installmentCount} pagas</p>}
         </div>
         <Menu
           items={[

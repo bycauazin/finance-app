@@ -107,6 +107,8 @@ function PurchaseRow({ card, purchase, onEdit, onDelete, onPrepay, onUndoPrepay 
         <div className="text-right">
           <p className={cn("num text-[14px]", purchase.isFinished && "text-faint")}>{formatBRL(purchase.remainingCents)}</p>
           <p className="text-[11.5px] text-faint">{purchase.isFinished ? "nada a pagar" : "falta pagar"}</p>
+          {/* progress on phones (the bar column is hidden there) */}
+          {!purchase.isFinished && <p className="text-[11.5px] text-muted tabular-nums sm:hidden">{purchase.paidCount}/{purchase.installmentCount} pagas</p>}
         </div>
         <RowMenu
           label={`Ações para ${purchase.description}`}

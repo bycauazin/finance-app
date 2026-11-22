@@ -100,10 +100,7 @@ function Hero() {
               </span>
             </h1>
             <p className="mt-6 max-w-[470px] text-[16px] leading-relaxed text-[#f4ede0]/80 animate-[fade-up_700ms_ease_650ms_backwards] sm:mt-7 sm:text-[17px]">
-              <span className="sm:hidden">Suas contas do mês num lugar só. Gastou? Manda no Telegram.</span>
-              <span className="hidden sm:inline">
-                Contas fixas, cartão, salário e cada gasto do dia num lugar só. E para lançar um gasto, basta mandar uma mensagem no Telegram.
-              </span>
+              Contas fixas, cartão, salário e cada gasto do dia num lugar só. E para lançar um gasto, basta mandar uma mensagem no Telegram.
             </p>
             <div className="mt-7 flex flex-row flex-wrap items-center gap-2.5 animate-[fade-up_700ms_ease_800ms_backwards] sm:mt-9 sm:gap-3">
               <StartButton compact />
@@ -207,7 +204,7 @@ function Telegram() {
           <SectionTitle kicker="Lançar pelo Telegram">
             Mandou uma mensagem, <em className="accent-word">tá lançado.</em>
           </SectionTitle>
-          <p data-reveal className="mt-5 hidden max-w-[520px] text-[16.5px] leading-relaxed text-ink-2 sm:block" style={{ "--reveal-delay": "80ms" }}>
+          <p data-reveal className="mt-5 max-w-[520px] text-[15.5px] leading-relaxed text-ink-2 sm:text-[16.5px]" style={{ "--reveal-delay": "80ms" }}>
             Nada de abrir app e preencher formulário na fila do mercado. Escreva como falaria com alguém: o bot entende valor, data, parcelas e cartão, e lança
             no Finance.
           </p>
@@ -222,7 +219,7 @@ function Telegram() {
                 <span className="feature-num font-mono text-[13px] text-faint transition-colors">{n}</span>
                 <span>
                   <span className="block text-[16px] font-[600] sm:text-[17px]">{title}</span>
-                  <span className="mt-1 hidden text-[14.5px] leading-relaxed text-muted sm:block">{text}</span>
+                  <span className="mt-1 block text-[14px] leading-relaxed text-muted sm:text-[14.5px]">{text}</span>
                 </span>
               </li>
             ))}
@@ -366,7 +363,7 @@ function Charts() {
         <SectionTitle kicker="Relatórios">
           Gráficos que mostram <em className="accent-word">para onde foi</em> o dinheiro.
         </SectionTitle>
-        <p data-reveal className="hidden max-w-[340px] text-[15px] leading-relaxed text-muted sm:block">
+        <p data-reveal className="max-w-[340px] text-[15px] leading-relaxed text-muted">
           Exemplo de um salário de R$ {brlShort(MONTH.income)}: categorias, mês a mês e quanto sobrou.
         </p>
       </div>
@@ -374,7 +371,7 @@ function Charts() {
       {/* Phone: the three charts side by side, swiped one at a time. From sm up: the mosaic. */}
       <p className="mt-3 text-[13px] text-muted sm:hidden">Deslize para ver os gráficos →</p>
       <div className="-mx-5 mt-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:mt-12 sm:grid sm:snap-none sm:overflow-visible sm:px-0 sm:pb-0 md:grid-cols-6 [&::-webkit-scrollbar]:hidden">
-        <div data-reveal className="hidden grid-cols-3 gap-3 sm:grid md:col-span-6">
+        <div data-reveal className="grid w-[86%] shrink-0 snap-center grid-cols-1 content-center gap-3 sm:w-auto sm:grid-cols-3 md:col-span-6">
           <Kpi icon={TrendingDown} label="Gasto em outubro" value={`R$ ${brl(OCT_SPENT)}`} className="py-4" />
           <Kpi icon={Wallet} label="Do salário foi embora" value={`${last.share}%`} tone="ink" className="py-4" />
           <Kpi
@@ -400,7 +397,7 @@ function Charts() {
           <RadialTicks items={CATEGORIES} total={`R$ ${brlShort(OCT_SPENT)}`} caption="em 5 categorias" className="mx-auto my-3 w-full max-w-[230px]" />
         </figure>
 
-        <figure data-reveal className="hidden rounded-[18px] border border-rule bg-paper p-5 sm:block md:col-span-3" style={{ "--reveal-delay": "60ms" }}>
+        <figure data-reveal className="w-[86%] shrink-0 snap-center rounded-[18px] border border-rule bg-paper p-5 sm:w-auto md:col-span-3" style={{ "--reveal-delay": "60ms" }}>
           <figcaption className="mb-4 text-[15px] font-[620]">Categorias que mais pesaram</figcaption>
           <CategoryLegend items={CATEGORIES} />
         </figure>
@@ -436,10 +433,10 @@ function Features() {
           <SectionTitle kicker="Recursos">
             Do salário à <em className="accent-word">última parcela.</em>
           </SectionTitle>
-          <p data-reveal className="mt-5 hidden max-w-[380px] text-[15.5px] leading-relaxed text-muted sm:block">
+          <p data-reveal className="mt-5 max-w-[380px] text-[15.5px] leading-relaxed text-muted">
             Você vê o que já foi, o que falta e quanto sobra, sem montar fórmula.
           </p>
-          <div data-reveal className="mt-8 hidden sm:block" style={{ "--reveal-delay": "100ms" }}>
+          <div data-reveal className="mt-6 sm:mt-8" style={{ "--reveal-delay": "100ms" }}>
             <StartButton label="Começar pelo mês de hoje" />
           </div>
         </div>
@@ -448,7 +445,7 @@ function Features() {
             <li key={title} data-reveal className="feature-row border-t border-rule py-4 sm:py-6" style={{ "--reveal-delay": `${(i % 2) * 80}ms` }}>
               <span className="feature-num font-mono text-[12.5px] text-faint transition-colors">{String(i + 1).padStart(2, "0")}</span>
               <p className="mt-2 text-[15px] leading-snug font-[600] sm:mt-3 sm:text-[18px]">{title}</p>
-              <p className="mt-1.5 hidden text-[14.5px] leading-relaxed text-muted sm:block">{text}</p>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted sm:text-[14.5px]">{text}</p>
             </li>
           ))}
         </ol>
@@ -481,7 +478,7 @@ function Security() {
               <Icon className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
               <span>
                 <span className="block text-[14px] leading-snug font-[600] sm:text-[15.5px]">{title}</span>
-                <span className="mt-1 hidden text-[13.5px] leading-relaxed text-muted sm:block">{text}</span>
+                <span className="mt-1 block text-[12.5px] leading-relaxed text-muted sm:text-[13.5px]">{text}</span>
               </span>
             </li>
           ))}

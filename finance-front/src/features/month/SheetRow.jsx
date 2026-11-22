@@ -268,7 +268,9 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
           {/* status under the amount on phones */}
           <span className="md:hidden">
             {paid ? (
-              <Stamp fresh={fresh}>{income ? "recebido" : "pago"}</Stamp>
+              <Stamp fresh={fresh}>
+                {income ? "recebido" : "pago"} {item.paidAt?.slice(8, 10)}/{item.paidAt?.slice(5, 7)}
+              </Stamp>
             ) : skipped ? (
               <span className="text-[11px] text-faint">não houve</span>
             ) : (
