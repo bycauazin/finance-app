@@ -11,7 +11,7 @@ const EXPENSE_RULES = [
   ["Dívidas e empréstimos", /\b(pago a|empr[eé]stimo|d[ií]vida|adiantamento)\b/],
   [["Uber e 99", "Transporte por app", "Uber"], /\b(uber|99 ?pop|99|cabify|t[aá]xi|indrive)\b/],
   ["Assinaturas", /(netflix|spotify|prime video|amazon prime|disney|hbo|\bmax\b|youtube|deezer|claude|chatgpt|openai|icloud|google one|globoplay|crunchyroll|assinatura|apple tv|paramount)/],
-  ["Lanches e delivery", /(ifood|rappi|delivery|lanche|pastel|hot ?dog|burger|hamb[uú]rguer|pizza|a[cç]a[ií]|padaria|caf[eé]|sorvete|salgad|gourmet|restaurante|bebida|cerveja|distribuidora|mc ?donald|bk\b|subway|marmita|quentinha)/],
+  ["Lanches e delivery", /(ifood|rappi|delivery|lanche|pastel|hot ?dog|burger|hamb[uú]rguer|pizza|a[cç]a[ií]|padaria|caf[eé]|sorvete|salgad|gourmet|restaurante|bebida|cerveja|distribuidora|mc ?donald|bk\b|subway|marmita|quentinha|almo[cç]o|janta)/],
   ["Mercado", /(supermercado|mercado(?! ?(livre|pago))|atacad|assa[ií]|carrefour|guanabara|prezunic|feira|hortifruti|tempero|a[cç]ougue|comida)/],
   ["Moradia", /(aluguel|condom[ií]nio|iptu)/],
   ["Contas da casa", /(internet|celular|\bluz\b|energia|enel|light\b|[aá]gua|cedae|sabesp|\bg[aá]s\b|telefone|\bclaro\b|\bvivo\b|\btim\b|\boi\b)/],

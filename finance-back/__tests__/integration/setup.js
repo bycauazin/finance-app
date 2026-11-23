@@ -9,3 +9,9 @@ process.env.APP_ORIGIN = "http://localhost:5173";
 delete process.env.AUTH_SECRET;
 process.env.MAIL_PROVIDER = "console";
 process.env.SIGNUP_ENABLED = "true";
+// The Telegram bot runs against a fake API in tests (telegramApi is mocked); never the real bot or the AI.
+process.env.TELEGRAM_BOT_TOKEN = "test-token";
+process.env.TELEGRAM_BOT_USERNAME = "test_finance_bot";
+process.env.TELEGRAM_WEBHOOK_SECRET = "test-webhook-secret-0123456789abcdef";
+delete process.env.ANTHROPIC_API_KEY;
+delete process.env.GEMINI_API_KEY;

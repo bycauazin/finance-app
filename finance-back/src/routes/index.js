@@ -11,12 +11,14 @@ import loans from "./loans.js";
 import months from "./months.js";
 import recurring from "./recurring.js";
 import security from "./security.js";
+import telegram from "./telegram.js";
 
 /** All /api/v1 routes. Each file only connects auth → Form → Controller. */
 const router = Router();
 
 router.use(auth);
 router.use(security);
+router.use(telegram);
 router.use(admin);
 router.use(history);
 // From here on, every request that changes money data goes to the Histórico (login/security above do not).

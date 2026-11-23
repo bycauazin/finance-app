@@ -16,3 +16,4 @@ coverage/
 Thumbs.db
 .vscode/settings.json
 .vscode/*.code-workspace
+.vercel

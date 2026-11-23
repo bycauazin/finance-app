@@ -1,0 +1,191 @@
+import request from "supertest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Fake Telegram API: records what the bot would send.
+const sent = vi.hoisted(() => []);
+vi.mock("../../src/services/telegram/telegramApi.js", () => {
+  let nextId = 100;
+  const record = (type) => async (...args) => {
+    sent.push({ type, args });
+    return { message_id: nextId++ };
+  };
+  return {
+    telegramApi: {
+      sendMessage: record("send"),
+      editMessage: record("edit"),
+      answerCallback: record("answer"),
+      setWebhook: record("setWebhook"),
+      setCommands: record("setCommands"),
+      getWebhookInfo: record("info"),
+    },
+  };
+});
+
+const { prisma } = await import("../../src/database/prisma.js");
+const { todayIn } = await import("../../src/utils/dateUtils.js");
+const { ORIGIN, app, createLoggedInUser, resetDatabase, sampleAccount } = await import("./helpers.js");
+
+const SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
+const CHAT = 555_000_111;
+let updateId = 1;
+
+const hook = (update, secret = SECRET) => request(app).post("/api/telegram/webhook").set("X-Telegram-Bot-Api-Secret-Token", secret).send({ update_id: updateId++, ...update });
+const say = (text, chatId = CHAT) => hook({ message: { message_id: updateId, chat: { id: chatId, type: "private" }, from: { id: chatId, username: "caua" }, text } });
+const tap = (data, chatId = CHAT) => hook({ callback_query: { id: `cb${updateId}`, data, message: { message_id: 42, chat: { id: chatId, type: "private" } } } });
+
+const lastText = () => {
+  const m = [...sent].reverse().find((s) => s.type === "send" || s.type === "edit");
+  return m.type === "send" ? m.args[1] : m.args[2];
+};
+const lastButtons = () => {
+  const m = [...sent].reverse().find((s) => s.type === "send" || s.type === "edit");
+  return (m.type === "send" ? m.args[2] : m.args[3]) ?? [];
+};
+const buttonData = (prefix) => lastButtons().flat().find((b) => b.data.startsWith(prefix))?.data;
+
+beforeEach(async () => {
+  sent.length = 0;
+  await resetDatabase();
+});
+afterAll(() => prisma.$disconnect());
+
+async function linkedUser() {
+  const ctx = await createLoggedInUser({ name: "Cauã Santana" });
+  const post = (path, body) => ctx.agent.post(`/api/v1${path}`).set("Origin", ORIGIN).send(body);
+  const get = (path) => ctx.agent.get(`/api/v1${path}`);
+  const account = (await post("/accounts", sampleAccount({ name: "Nubank conta", initialBalanceDate: "2026-01-01" }))).body.data;
+  const { url } = (await post("/telegram/link")).body.data;
+  await say(`/start ${url.split("start=")[1]}`);
+  return { ...ctx, post, get, account };
+}
+
+describe("Telegram bot", () => {
+  it("rejects webhook calls without the secret", async () => {
+    expect((await hook({ message: { chat: { id: 1, type: "private" }, text: "oi" } }, "wrong")).status).toBe(401);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("links a chat with the one-time link, and the link works only once", async () => {
+    const ctx = await createLoggedInUser({ name: "Cauã Santana" });
+    const post = (path) => ctx.agent.post(`/api/v1${path}`).set("Origin", ORIGIN).send({});
+    expect((await ctx.agent.get("/api/v1/telegram")).body.data).toMatchObject({ enabled: true, linked: false, botUsername: "test_finance_bot" });
+
+    const { url } = (await post("/telegram/link")).body.data;
+    expect(url).toMatch(/^https:\/\/t\.me\/test_finance_bot\?start=[A-Za-z0-9_-]{43}$/);
+    const token = url.split("start=")[1];
+
+    await say(`/start ${token}`);
+    expect(lastText()).toContain("Pronto, Cauã");
+    expect((await ctx.agent.get("/api/v1/telegram")).body.data).toMatchObject({ linked: true, username: "caua" });
+
+    await say(`/start ${token}`, 999);
+    expect(lastText()).toContain("inválido ou expirou");
+  });
+
+  it("ignores chats that are not linked", async () => {
+    await say("gastei 35 no almoço", 123);
+    expect(lastText()).toContain("ainda não está ligado");
+  });
+
+  it("expense: summary first, saved only on Salvar, once, from the primary account", async () => {
+    const t = await linkedUser();
+    const before = (await t.get("/accounts")).body.meta.totalBalanceCents;
+    const historyBefore = await prisma.historyAction.count({ where: { userId: t.user.id } });
+
+    await say("gastei 35 no almoço");
+    expect(lastText()).toContain("Saída · R$ 35,00");
+    expect(lastText()).toContain("Almoço");
+    expect(lastText()).toContain("Da conta Nubank conta");
+    expect(await prisma.monthItem.count()).toBe(0);
+
+    const save = buttonData("save:");
+    await tap(save);
+    expect(lastText()).toContain("Salvo!");
+    await tap(save); // double tap
+    const items = await prisma.monthItem.findMany({ where: { source: "ONE_OFF" } });
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ name: "Almoço", amountCents: 3500, status: "PAID", kind: "EXPENSE", accountId: t.account.id, icon: "utensils" });
+    expect((await t.get("/accounts")).body.meta.totalBalanceCents).toBe(before - 3500);
+    // It is in the Histórico, so it can be undone from the app.
+    expect(await prisma.historyAction.count({ where: { userId: t.user.id } })).toBe(historyBefore + 1);
+  });
+
+  it("Cancelar does not save", async () => {
+    await linkedUser();
+    await say("uber 22");
+    await tap(buttonData("cancel:"));
+    expect(lastText()).toContain("Cancelado");
+    expect(await prisma.monthItem.count({ where: { source: "ONE_OFF" } })).toBe(0);
+  });
+
+  it("extra income goes into the account", async () => {
+    const t = await linkedUser();
+    await say("recebi 200 do freela");
+    expect(lastText()).toContain("Entrada · R$ 200,00");
+    await tap(buttonData("save:"));
+    const item = await prisma.monthItem.findFirst({ where: { kind: "EXTRA_INCOME" } });
+    expect(item).toMatchObject({ name: "Freela", amountCents: 20_000, status: "PAID", accountId: t.account.id });
+  });
+
+  it("card purchase in installments: picks the card when there are two", async () => {
+    const t = await linkedUser();
+    const card = { icon: "credit-card", color: "#8b6fd1", closingDay: 3, dueDay: 10, startMonth: "2026-01" };
+    await t.post("/cards", { name: "Nubank", ...card });
+    await t.post("/cards", { name: "Inter", ...card });
+
+    await say("tênis 450 em 3x no cartão");
+    expect(lastText()).toContain("em qual cartão?");
+    const inter = lastButtons().flat().find((b) => b.text === "Inter").data;
+    await tap(inter);
+    expect(lastText()).toContain("Cartão Inter · R$ 450,00");
+    expect(lastText()).toContain("3x de R$ 150,00");
+    await tap(buttonData("save:"));
+    expect(lastText()).toContain("Salvo!");
+
+    const purchase = await prisma.cardPurchase.findFirst({ include: { card: true } });
+    expect(purchase).toMatchObject({ description: "Tênis", totalCents: 45_000, installmentCount: 3 });
+    expect(purchase.card.name).toBe("Inter");
+  });
+
+  it("answers: spent today, income today and balance", async () => {
+    const t = await linkedUser();
+    const today = todayIn();
+    await t.post("/cards", { name: "Nubank", icon: "credit-card", color: "#8b6fd1", closingDay: 3, dueDay: 10, startMonth: "2026-01" });
+
+    await say("/hoje");
+    expect(lastText()).toContain("ainda não gastou nada");
+
+    for (const text of ["gastei 35 no almoço", "fone 100 no cartão", "geladeira 3000 em 10x no cartão", "recebi 200 do freela"]) {
+      await say(text);
+      await tap(buttonData("save:"));
+    }
+
+    await say("quanto gastei hoje?");
+    const spent = lastText();
+    expect(spent).toContain(`Hoje (${today.slice(8, 10)}/${today.slice(5, 7)}) você gastou R$ 135,00`);
+    expect(spent).toContain("Almoço — R$ 35,00");
+    expect(spent).toContain("Fone — R$ 100,00 💳");
+    expect(spent).toContain("Geladeira — R$ 3.000,00 em 10x de R$ 300,00 (Nubank)");
+
+    await say("quanto entrou hoje");
+    expect(lastText()).toContain("entrou R$ 200,00");
+
+    await say("/saldo");
+    expect(lastText()).toContain("Nubank conta");
+  });
+
+  it("does not understand: says how to write it", async () => {
+    await linkedUser();
+    await say("bom dia");
+    expect(lastText()).toContain("Não entendi");
+    await say("gastei 35");
+    expect(lastText()).toContain("R$ 35,00 em quê?");
+  });
+
+  it("unlinking from the app stops the bot for that chat", async () => {
+    const t = await linkedUser();
+    await t.agent.delete("/api/v1/telegram/link").set("Origin", ORIGIN);
+    await say("gastei 10 no café");
+    expect(lastText()).toContain("ainda não está ligado");
+  });
+});

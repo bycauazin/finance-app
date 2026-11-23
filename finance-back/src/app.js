@@ -8,6 +8,7 @@ import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 import { noStore } from "./middlewares/noStore.js";
 import { apiRateLimit } from "./middlewares/rateLimit.js";
 import routes from "./routes/index.js";
+import TelegramController from "./controllers/TelegramController.js";
 
 /** Builds the Express app without listening (tests drive it with supertest). */
 export function createApp() {
@@ -30,6 +31,8 @@ export function createApp() {
   app.use(cookieParser());
 
   app.get("/api/health", (_req, res) => res.json({ meta: { success: true }, data: { status: "ok" } }));
+  // Called by Telegram's servers (secret header, no session or CSRF): see TelegramController.webhook.
+  app.post("/api/telegram/webhook", TelegramController.webhook());
   app.use("/api/v1", noStore, apiRateLimit, csrfProtection, loadSession, routes);
 
   app.use(notFoundHandler);

@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { parseMessage } from "../../src/services/telegram/parser.js";
+
+const today = "2026-11-22";
+const cards = [{ id: "card-nu", name: "Nubank" }, { id: "card-inter", name: "Inter" }];
+const accounts = [{ id: "acc-nu", name: "Nubank" }, { id: "acc-caixa", name: "Caixa" }];
+const parse = (text) => parseMessage(text, { today, cards, accounts });
+
+describe("Telegram parser: entries", () => {
+  it.each([
+    ["gastei 35 no almoço", { kind: "EXPENSE", amountCents: 3500, description: "Almoço", date: today, method: "account", installments: 1 }],
+    ["paguei 22 de uber ontem", { kind: "EXPENSE", amountCents: 2200, description: "Uber", date: "2026-11-21", method: "account" }],
+    ["recebi 200 do freela", { kind: "EXTRA_INCOME", amountCents: 20000, description: "Freela", method: "account" }],
+    ["mercado 152,90", { kind: "EXPENSE", amountCents: 15290, description: "Mercado" }],
+    ["R$ 1.200,50 aluguel", { amountCents: 120050, description: "Aluguel" }],
+    ["gastei 12.5 no café", { amountCents: 1250, description: "Café" }],
+    ["recebi 2 mil do projeto", { kind: "EXTRA_INCOME", amountCents: 200000, description: "Projeto" }],
+    ["farmácia 40 anteontem", { amountCents: 4000, description: "Farmácia", date: "2026-11-20" }],
+    ["gasolina 100 dia 20", { amountCents: 10000, description: "Gasolina", date: "2026-11-20" }],
+    ["pizza 60 dia 25", { description: "Pizza", date: "2026-10-25" }],
+    ["lanche 18 em 05/11", { amountCents: 1800, description: "Lanche", date: "2026-11-05" }],
+  ])("%s", (text, expected) => {
+    expect(parse(text)).toMatchObject({ type: "entry", ...expected });
+  });
+
+  it("card purchase in installments, with the card named", () => {
+    expect(parse("comprei um tênis de 450 em 3x no nubank")).toMatchObject({
+      type: "entry", kind: "EXPENSE", amountCents: 45000, description: "Tênis", method: "card", cardId: "card-nu", installments: 3,
+    });
+  });
+
+  it("card purchase without naming the card", () => {
+    expect(parse("fone 200 no cartão")).toMatchObject({ method: "card", cardId: null, installments: 1, description: "Fone" });
+    expect(parse("geladeira 3000 parcelado em 10")).toMatchObject({ method: "card", installments: 10, amountCents: 300000 });
+    expect(parse("mouse 120 em 12 vezes")).toMatchObject({ method: "card", installments: 12, amountCents: 12000 });
+  });
+
+  it("pix from a named account is not the card with the same name", () => {
+    expect(parse("gastei 50 no mercado no pix do nubank")).toMatchObject({ method: "account", accountId: "acc-nu", cardId: null, description: "Mercado" });
+    expect(parse("padaria 15 no débito da caixa")).toMatchObject({ method: "account", accountId: "acc-caixa", description: "Padaria" });
+  });
+
+  it("numbers inside names are not amounts", () => {
+    expect(parse("99pop 23")).toMatchObject({ amountCents: 2300 });
+  });
+
+  it("asks again when only the amount is there", () => {
+    expect(parse("gastei 35")).toMatchObject({ type: "unknown", reason: "no_description", amountCents: 3500 });
+  });
+});
+
+describe("Telegram parser: questions", () => {
+  it.each([
+    ["quanto gastei hoje?", "spent_today"],
+    ["/hoje", "spent_today"],
+    ["gastos de hoje", "spent_today"],
+    ["quanto entrou hoje", "income_today"],
+    ["/entradas", "income_today"],
+    ["saldo", "balance"],
+    ["/saldo", "balance"],
+    ["qual meu saldo?", "balance"],
+    ["quanto tenho", "balance"],
+    ["/ajuda", "help"],
+  ])("%s", (text, query) => {
+    expect(parse(text)).toEqual({ type: "query", query });
+  });
+
+  it("anything else is unknown", () => {
+    expect(parse("bom dia")).toEqual({ type: "unknown", reason: "no_amount" });
+    expect(parse("   ")).toEqual({ type: "unknown", reason: "empty" });
+  });
+});
+
+describe("Telegram parser: likely typos", () => {
+  it.each(["gatei 35 no amoço", "almoço 35 no catão", "recibi 200 do freela", "gastie 20 uber"])("%s is marked suspect", (text) => {
+    expect(parse(text)).toMatchObject({ type: "entry", suspect: true });
+  });
+
+  it.each(["gastei 35 no almoço", "carro 300 oficina", "padaria 15", "tênis 450 em 3x no nubank"])("%s is not suspect", (text) => {
+    expect(parse(text)).toMatchObject({ type: "entry", suspect: false });
+  });
+});

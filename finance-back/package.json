@@ -19,6 +19,8 @@
     "db:status:prod": "node --env-file=.env.production scripts/migration-status.js",
     "db:changes:prod": "node --env-file=.env.production scripts/recent-changes.js",
     "db:pull:prod": "node --env-file=.env.production scripts/pull-prod.js",
+    "telegram:setup": "node --env-file=.env.production scripts/telegram-setup.js",
+    "telegram:ai-try": "node --env-file-if-exists=.env scripts/telegram-ai-try.js",
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
     "db:copy": "node --env-file-if-exists=.env scripts/copy-data.js",
@@ -29,6 +31,8 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.12.0",
+    "@google/genai": "^3.6.1",
     "@node-rs/argon2": "2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
