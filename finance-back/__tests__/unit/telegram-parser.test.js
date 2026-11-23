@@ -77,6 +77,8 @@ describe("Telegram parser: questions", () => {
     ["quanto tem na conta?", "balance"],
     ["quanto de dinheiro eu tenho", "balance"],
     ["como funciona?", "help"],
+    ["minhas faturas", "invoices"],
+    ["qual o valor da minha fatura?", "invoices"],
     ["o que falta pagar esse mês?", "to_pay"],
     ["quais contas faltam pagar", "to_pay"],
     ["contas a pagar", "to_pay"],

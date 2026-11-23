@@ -33,6 +33,8 @@ const INCOME = String.raw`(entrou|entraram|recebi|ganhei|caiu|entrada|entradas|r
 const TODAY = String.raw`(hoje|do dia|de hoje|ontem|anteontem|dia \d{1,2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)`;
 const QUERIES = [
   ["help", /^\/?(ajuda|help|comandos|menu|exemplos?)\b|^\/start$|\bo que (voce|vc) (faz|sabe)\b|\bcomo (te )?(uso|usar|funciona)\b/],
+  // "minhas faturas", "qual o valor da fatura?" (paying one is "paguei a fatura…", handled as a bill)
+  ["invoices", /^(?!.*\b(paguei|pago|paga|quitei|pagar)\b).*\bfaturas?\b/],
   ["to_pay", /\b(falta|faltam)\b.*\bpagar\b|\bcontas? (a|pra|para) pagar\b|\bo que (eu )?(tenho|preciso) (que |de )?pagar\b|\b(proximas|proximos) (contas|vencimentos)\b|\bvencimentos?\b|\bcontas? em aberto\b|\bo que (vence|ta vencendo)\b/],
   ["can_spend", /\b(posso|da pra|consigo|pode) gastar\b|\b(quanto|qnto|qto) (me )?sobra\b|\bsobra (do|no|esse|este) mes\b|\bcomo (ta|esta|estou) (o )?(meu )?mes\b|\bvai sobrar\b/],
   ["spent_on", new RegExp(String.raw`^\/(hoje|gastos)\b|\b${SPENT}\b.*\b${TODAY}\b|\b${TODAY}\b.*\b${SPENT}\b`)],

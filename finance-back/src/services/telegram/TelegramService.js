@@ -174,6 +174,10 @@ class TelegramService {
     if (query === "income_on") return msg.incomeOn(await TelegramDao.incomeOn(user.id, date), date, today);
     if (query === "to_pay") return msg.toPay({ bills: await this.openBills(user.id) }, today);
     if (query === "can_spend") return msg.canSpend(await this.monthLeft(user.id));
+    if (query === "invoices") {
+      const month = await MonthService.get(user.id, currentYearMonth());
+      return msg.invoices([...month.carryOver, ...month.items].filter((i) => i.source === "CARD_INVOICE" && i.status !== "SKIPPED"), today);
+    }
     return msg.balance(await AccountService.list(user.id, {}));
   }
 

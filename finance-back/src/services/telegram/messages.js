@@ -21,7 +21,7 @@ export function dayLabel(date, today) {
 
 export const EXAMPLES = ["gastei 35 no almoço", "uber 22 ontem", "tênis 450 em 3x no nubank", "recebi 200 do freela", "paguei a internet", "paguei 45 da professora de inglês"];
 /** Shown as examples, not as the only way to ask: any similar sentence works. */
-export const QUESTION_EXAMPLES = ["Quanto eu gastei hoje?", "O que falta pagar esse mês?", "Quanto ainda posso gastar?", "Qual o saldo das minhas contas?"];
+export const QUESTION_EXAMPLES = ["Quanto eu gastei hoje?", "O que falta pagar esse mês?", "Quanto ainda posso gastar?", "Minhas faturas", "Qual o saldo das minhas contas?"];
 
 export function help(name) {
   return [
@@ -215,4 +215,17 @@ export function canSpend({ availableCents, toReceiveCents, toPayCents, leftCents
   out.push(`− Contas a pagar: ${formatBRL(toPayCents)}`);
   out.push("", leftCents >= 0 ? "É o que dá para gastar sem atrasar nenhuma conta." : "As contas do mês passam do que você tem e vai receber.");
   return out.join("\n");
+}
+
+/** Every card's bill of the month and the total (what is still to pay). */
+export function invoices(lines, today) {
+  if (lines.length === 0) return "💳 Nenhuma fatura de cartão este mês.";
+  const left = (i) => (i.status === "PAID" ? 0 : Math.max(0, i.amountCents - (i.advancedCents ?? 0)));
+  const rows = lines.map((i) => {
+    const state = i.status === "PAID" ? "✅ paga" : i.dueDate ? `${i.dueDate < today ? "⚠️ venceu" : "vence"} ${ddmm(i.dueDate)}` : "em aberto";
+    return `• ${esc(i.name)} — ${formatBRL(i.amountCents)} · ${state}${i.advancedCents && i.status !== "PAID" ? ` (falta ${formatBRL(left(i))})` : ""}`;
+  });
+  const total = lines.reduce((t, i) => t + i.amountCents, 0);
+  const open = lines.reduce((t, i) => t + left(i), 0);
+  return [`💳 <b>Faturas do mês: ${formatBRL(total)}</b>`, open !== total ? `Falta pagar: ${formatBRL(open)}` : null, "", ...rows].filter((l) => l !== null).join("\n");
 }
