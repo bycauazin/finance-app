@@ -77,6 +77,13 @@ describe("Telegram parser: questions", () => {
     ["quanto tem na conta?", "balance"],
     ["quanto de dinheiro eu tenho", "balance"],
     ["como funciona?", "help"],
+    ["o que falta pagar esse mês?", "to_pay"],
+    ["quais contas faltam pagar", "to_pay"],
+    ["contas a pagar", "to_pay"],
+    ["próximos vencimentos", "to_pay"],
+    ["quanto ainda posso gastar?", "can_spend"],
+    ["quanto sobra esse mês", "can_spend"],
+    ["como tá meu mês?", "can_spend"],
     ["o que você faz?", "help"],
   ])("%s", (text, query) => {
     expect(parse(text)).toMatchObject({ type: "query", query });

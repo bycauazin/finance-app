@@ -9,8 +9,8 @@ import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
-const EXAMPLES = ["gastei 35 no almoço", "uber 22 ontem", "tênis 450 em 3x no nubank", "recebi 200 do freela"];
-const QUESTIONS = ["Quanto eu gastei hoje?", "Quanto entrou hoje?", "Qual o saldo das minhas contas?"];
+const EXAMPLES = ["gastei 35 no almoço", "uber 22 ontem", "tênis 450 em 3x no nubank", "recebi 200 do freela", "paguei a internet", "paguei 45 da professora de inglês"];
+const QUESTIONS = ["Quanto eu gastei hoje?", "O que falta pagar esse mês?", "Quanto ainda posso gastar?", "Qual o saldo das minhas contas?"];
 
 /** Configurações → Telegram: link this account to the bot and see how to use it. */
 export function TelegramSettings() {
@@ -131,7 +131,8 @@ export function TelegramSettings() {
               ))}
             </ul>
             <p className="mt-3 text-[13px] text-muted">
-              Sem dizer a conta, sai da conta principal. Com “no cartão”, “3x” ou o nome do cartão, vira compra no cartão, na fatura certa.
+              Sem dizer a conta, sai da conta principal. Com “no cartão”, “3x” ou o nome do cartão, vira compra no cartão, na fatura certa. Se for uma conta do mês
+              (“paguei a internet”), ele marca como paga; com um valor menor, paga só uma parte.
             </p>
           </div>
           <div>

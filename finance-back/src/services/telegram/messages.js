@@ -19,9 +19,9 @@ export function dayLabel(date, today) {
   return ddmm(date);
 }
 
-export const EXAMPLES = ["gastei 35 no almoço", "uber 22 ontem", "tênis 450 em 3x no nubank", "recebi 200 do freela"];
+export const EXAMPLES = ["gastei 35 no almoço", "uber 22 ontem", "tênis 450 em 3x no nubank", "recebi 200 do freela", "paguei a internet", "paguei 45 da professora de inglês"];
 /** Shown as examples, not as the only way to ask: any similar sentence works. */
-export const QUESTION_EXAMPLES = ["Quanto eu gastei hoje?", "Quanto entrou hoje?", "Qual o saldo das minhas contas?"];
+export const QUESTION_EXAMPLES = ["Quanto eu gastei hoje?", "O que falta pagar esse mês?", "Quanto ainda posso gastar?", "Qual o saldo das minhas contas?"];
 
 export function help(name) {
   return [
@@ -146,5 +146,73 @@ export function balance({ items, totals }) {
     else out.push("");
     out.push(...accounts.map((a) => line(a.name, a.currentBalanceCents)));
   }
+  return out.join("\n");
+}
+
+// ── Paying bills of the month ──
+
+const billIcon = (b) => (b.source === "CARD_INVOICE" ? "💳" : b.source === "LOAN" ? "🏦" : "🧾");
+const billTitle = (b) => (b.source === "CARD_INVOICE" ? `fatura ${esc(b.name)}` : esc(b.name));
+const dueLabel = (b) => (b.dueDate ? `vence ${ddmm(b.dueDate)}` : null);
+
+/**
+ * Summary before paying a bill (all of it or a part).
+ * @param {{ bill: object, plan: { mode: string, payCents: number, totalCents: number, leftAfterCents: number }, date: string, accountName: string | null }} d
+ */
+export function billSummary({ bill, plan, date, accountName }, today) {
+  const from = `${accountName ? `Da conta ${esc(accountName)}` : "Sem conta ligada"} · ${dayLabel(date, today)}`;
+  const paidBefore = bill.advancedCents ?? 0;
+  if (plan.mode === "part") {
+    return [
+      `${billIcon(bill)} <b>Pagar parte · ${billTitle(bill)}</b>`,
+      `${formatBRL(plan.payCents)} de ${formatBRL(plan.totalCents)}${paidBefore ? ` (já pago ${formatBRL(paidBefore)})` : ""} · fica faltando <b>${formatBRL(plan.leftAfterCents)}</b>`,
+      from,
+    ].join("\n");
+  }
+  return [
+    `${billIcon(bill)} <b>Pagar ${billTitle(bill)} · ${formatBRL(plan.payCents)}</b>`,
+    [paidBefore ? `já pago antes ${formatBRL(paidBefore)}, fecha os ${formatBRL(plan.totalCents)}` : null, plan.totalCents !== bill.amountCents ? `o valor era ${formatBRL(bill.amountCents)}` : null, dueLabel(bill)]
+      .filter(Boolean)
+      .join(" · ") || "conta do mês",
+    from,
+  ].join("\n");
+}
+
+export const billPaid = (summary, plan) =>
+  `${summary}\n\n✅ <b>${plan.mode === "part" ? "Parte paga!" : "Paga!"}</b>${plan.mode === "part" ? ` Ainda falta ${formatBRL(plan.leftAfterCents)}.` : ""} Dá para desfazer no app, em Configurações → Histórico.`;
+
+export const billPick = (bills) => `Qual conta você pagou?\n\n${bills.map((b) => `${billIcon(b)} ${billTitle(b)} · ${formatBRL(Math.max(0, b.amountCents - (b.advancedCents ?? 0)))}`).join("\n")}`;
+
+/** A part of a card invoice or a loan installment: the bot points to the site. */
+export function siteOnly(bill, url) {
+  const where = bill.source === "CARD_INVOICE" ? "abra o Início, toque na fatura e use <b>Adiantar parte da fatura</b>" : "vá em Configurações → Empréstimos e use <b>Adiantar parcelas</b>";
+  return `Pagar só uma parte ${bill.source === "CARD_INVOICE" ? "da fatura" : "da parcela"} é melhor pelo site: ${where}.\n\n<a href="${url}">Abrir o Finance</a>\n\nSe pagou tudo, mande sem o valor, por exemplo: <i>paguei a ${bill.source === "CARD_INVOICE" ? `fatura do ${esc(bill.name)}` : `parcela do ${esc(bill.name)}`}</i>.`;
+}
+
+// ── Month questions ──
+
+/** @param {{ bills: object[], today: string }} data open bills (this month and earlier ones still open) */
+export function toPay({ bills }, today) {
+  if (bills.length === 0) return "✅ Nenhuma conta em aberto este mês. Tudo pago!";
+  const left = (b) => Math.max(0, b.amountCents - (b.advancedCents ?? 0));
+  const total = bills.reduce((t, b) => t + left(b), 0);
+  const lines = bills.map((b) => {
+    const late = b.dueDate && b.dueDate < today;
+    const part = b.advancedCents ? ` (pago ${formatBRL(b.advancedCents)} de ${formatBRL(b.amountCents)})` : "";
+    return `• ${billTitle(b)} — ${formatBRL(left(b))}${part}${b.dueDate ? ` · ${late ? "⚠️ venceu" : "vence"} ${ddmm(b.dueDate)}` : ""}`;
+  });
+  return [`📋 <b>Falta pagar ${formatBRL(total)}</b>`, "", ...lines].join("\n");
+}
+
+/** Same numbers as the "Sobra no mês" on the Início screen. */
+export function canSpend({ availableCents, toReceiveCents, toPayCents, leftCents }) {
+  const out = [
+    leftCents >= 0 ? `🟢 <b>Sobram ${formatBRL(leftCents)} no mês</b>` : `🔴 <b>Faltam ${formatBRL(-leftCents)} no mês</b>`,
+    "",
+    `Na conta hoje: ${formatBRL(availableCents)}`,
+  ];
+  if (toReceiveCents > 0) out.push(`+ Salário a receber: ${formatBRL(toReceiveCents)}`);
+  out.push(`− Contas a pagar: ${formatBRL(toPayCents)}`);
+  out.push("", leftCents >= 0 ? "É o que dá para gastar sem atrasar nenhuma conta." : "As contas do mês passam do que você tem e vai receber.");
   return out.join("\n");
 }

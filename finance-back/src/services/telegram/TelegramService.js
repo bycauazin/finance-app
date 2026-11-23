@@ -9,7 +9,7 @@ import { AppError } from "../../shared/errors.js";
 import { changesOf, runWithHistory } from "../../shared/history.js";
 import { colorForIcon, suggestCategory, suggestIcon } from "../../shared/suggestions.js";
 import { invoiceMonthFor } from "../../utils/cardUtils.js";
-import { todayIn } from "../../utils/dateUtils.js";
+import { currentYearMonth, todayIn } from "../../utils/dateUtils.js";
 import AccountService from "../AccountService.js";
 import CardService from "../CardService.js";
 import HistoryService from "../HistoryService.js";
@@ -17,7 +17,8 @@ import logger from "../logger.js";
 import MonthService from "../MonthService.js";
 import AuthTokenService from "../security/AuthTokenService.js";
 import * as msg from "./messages.js";
-import { parseMessage } from "./parser.js";
+import { paymentDetails, parseMessage } from "./parser.js";
+import { matchBills, paymentPlan } from "./bills.js";
 import { aiEnabled, interpret } from "./ai.js";
 import { telegramApi } from "./telegramApi.js";
 
@@ -98,6 +99,14 @@ class TelegramService {
     const [cards, accounts] = await Promise.all([CreditCardDao.list(user.id).then((cs) => cs.filter((c) => c.isActive)), AccountDao.list(user.id)]);
     const ctx = { today, cards, accounts };
     let parsed = parseMessage(text.replace(/^\/\w+@\w+/, (c) => c.split("@")[0]), ctx);
+    if (parsed.type === "query") return telegramApi.sendMessage(chatId, await this.answer(user, parsed, today));
+
+    // "Paguei a internet", "paguei 45 da professora", "paguei a fatura do nubank": a bill of the month, not a new expense.
+    const mayPayBill = (parsed.type === "entry" && parsed.kind === "EXPENSE") || (parsed.type === "unknown" && parsed.reason !== "empty");
+    if (mayPayBill && !text.startsWith("/")) {
+      const handled = await this.tryBill(chatId, user, text, parsed.type === "entry" ? parsed : null, ctx);
+      if (handled) return handled;
+    }
 
     // Decided on its own, no button: the rules did not understand, or probably misread
     // (a typo like "gatei"/"catão", or too many words left over), so the AI reads it.
@@ -107,7 +116,14 @@ class TelegramService {
       const reading = await this.askAI(user.id, text, ctx);
       if (reading?.type === "limit") {
         if (parsed.type === "unknown") return telegramApi.sendMessage(chatId, msg.aiLimit());
-      } else if (reading) parsed = reading;
+      } else if (reading) {
+        parsed = reading;
+        // The AI's cleaner description may name a bill the typo hid ("profesora de ingles").
+        if (parsed.type === "entry" && parsed.kind === "EXPENSE") {
+          const handled = await this.tryBill(chatId, user, parsed.description, parsed, ctx, text);
+          if (handled) return handled;
+        }
+      }
     }
 
     if (parsed.type === "query") return telegramApi.sendMessage(chatId, await this.answer(user, parsed, today));
@@ -156,7 +172,92 @@ class TelegramService {
       );
     }
     if (query === "income_on") return msg.incomeOn(await TelegramDao.incomeOn(user.id, date), date, today);
+    if (query === "to_pay") return msg.toPay({ bills: await this.openBills(user.id) }, today);
+    if (query === "can_spend") return msg.canSpend(await this.monthLeft(user.id));
     return msg.balance(await AccountService.list(user.id, {}));
+  }
+
+  // ── Bills of the month ──
+
+  /** Open bills to pay: this month's and the ones left open from earlier months, by due date. */
+  async openBills(userId) {
+    const month = await MonthService.get(userId, currentYearMonth());
+    const seen = new Set();
+    return [...month.carryOver, ...month.items]
+      .filter((i) => i.kind === "EXPENSE" && i.status === "PENDING" && !seen.has(i.id) && seen.add(i.id))
+      .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
+  }
+
+  /** The "Sobra no mês" of the Início screen: everyday accounts + salary to come − bills to pay. */
+  async monthLeft(userId) {
+    const [accounts, month] = await Promise.all([AccountService.list(userId, {}), MonthService.get(userId, currentYearMonth())]);
+    const availableCents = accounts.items.filter((a) => a.isActive && a.group === "available").reduce((t, a) => t + a.currentBalanceCents, 0);
+    const toReceiveCents = Math.max(0, month.summary.salary.plannedCents - month.summary.salary.receivedCents);
+    const carryCents = month.carryOver
+      .filter((i) => i.kind === "EXPENSE" && i.status === "PENDING")
+      .reduce((t, i) => t + Math.max(0, i.amountCents - (i.advancedCents ?? 0)), 0);
+    const toPayCents = month.summary.expenses.remainingCents + carryCents;
+    return { availableCents, toReceiveCents, toPayCents, leftCents: availableCents + toReceiveCents - toPayCents };
+  }
+
+  /**
+   * When the message pays an open bill, shows the summary (or asks which one)
+   * and returns truthy; otherwise returns null and the message goes on as usual.
+   * `fallback` is the new-expense reading, offered by "Não, é um gasto novo".
+   */
+  async tryBill(chatId, user, matchText, fallback, ctx, originalText = matchText) {
+    const bills = await this.openBills(user.id);
+    if (bills.length === 0) return null;
+    const matches = matchBills(matchText, bills);
+    if (matches.length === 0) return null;
+    const details = paymentDetails(originalText, ctx);
+    if (fallback?.type === "entry") details.amountCents = fallback.amountCents;
+    const top = matches.filter((m) => m.score === matches[0].score).map((m) => m.bill);
+    if (top.length > 1) {
+      const row = await this.saveDraft(user.id, { type: "billpick", candidates: top.slice(0, 6), details, fallback });
+      const buttons = top.slice(0, 6).map((b, i) => [{ text: b.source === "CARD_INVOICE" ? `Fatura ${b.name}` : b.name, data: `bill:${row.id}:${i}` }]);
+      buttons.push([{ text: "✖️ Cancelar", data: `cancel:${row.id}` }]);
+      return telegramApi.sendMessage(chatId, msg.billPick(top), buttons);
+    }
+    return this.showBill(chatId, null, user.id, top[0], details, fallback, ctx);
+  }
+
+  /** Summary of paying `bill` (all or a part) with Confirmar / Cancelar. */
+  async showBill(chatId, messageId, userId, bill, details, fallback, { today, accounts }) {
+    const plan = paymentPlan(bill, details.amountCents);
+    if (plan.mode === "site") {
+      const text = msg.siteOnly(bill, `${env.APP_ORIGIN}/mes`);
+      return messageId ? telegramApi.editMessage(chatId, messageId, text) : telegramApi.sendMessage(chatId, text);
+    }
+    const account = details.accountId ? accounts.find((a) => a.id === details.accountId) : accounts.find((a) => a.isPrimary);
+    const draft = {
+      type: "bill",
+      bill: { id: bill.id, name: bill.name, source: bill.source, amountCents: bill.amountCents, advancedCents: bill.advancedCents ?? 0, dueDate: bill.dueDate },
+      plan,
+      date: details.date,
+      accountId: account?.id ?? null,
+      accountName: account?.name ?? null,
+      fallback: fallback?.type === "entry" ? fallback : null,
+    };
+    const row = await this.saveDraft(userId, draft);
+    const buttons = [[{ text: plan.mode === "part" ? "✅ Pagar parte" : "✅ Confirmar pagamento", data: `billpay:${row.id}` }, { text: "✖️ Cancelar", data: `cancel:${row.id}` }]];
+    if (draft.fallback) buttons.push([{ text: "📝 Não, é um gasto novo", data: `asnew:${row.id}` }]);
+    const text = msg.billSummary(draft, today);
+    return messageId ? telegramApi.editMessage(chatId, messageId, text, buttons) : telegramApi.sendMessage(chatId, text, buttons);
+  }
+
+  /** Pays the bill (or a part) through the same service as the screens, recorded in the Histórico. */
+  payBill(userId, d) {
+    return runWithHistory(async (context) => {
+      const accountId = d.accountId ?? undefined;
+      if (d.plan.mode === "part") {
+        await MonthService.addAdvance(userId, d.bill.id, { amountCents: d.plan.payCents, date: d.date, accountId });
+      } else {
+        const amountCents = d.plan.totalCents !== d.bill.amountCents ? d.plan.totalCents : undefined;
+        await MonthService.pay(userId, d.bill.id, { amountCents, paidAt: d.date, accountId });
+      }
+      await HistoryService.save(userId, changesOf(context)).catch((error) => logger.error("History not saved (Telegram)", { userId, error }));
+    });
   }
 
   // ── Draft → confirm → save ──
@@ -238,13 +339,46 @@ class TelegramService {
       return this.showDraft(chatId, messageId, user.id, this.withCard({ ...draft, cardId: card.id }, cards), today);
     }
 
+    if (action === "bill" && draft.type === "billpick") {
+      const bill = draft.candidates[Number(extra)];
+      await TelegramDao.deleteDraft(user.id, row.id);
+      await telegramApi.answerCallback(query.id);
+      if (!bill) return telegramApi.editMessage(chatId, messageId, msg.expired());
+      const accounts = await AccountDao.list(user.id);
+      return this.showBill(chatId, messageId, user.id, bill, draft.details, draft.fallback, { today, accounts });
+    }
+
+    if (action === "billpay" && draft.type === "bill") {
+      if ((await TelegramDao.deleteDraft(user.id, row.id)) !== 1) return telegramApi.answerCallback(query.id);
+      const summary = msg.billSummary(draft, today);
+      try {
+        await this.payBill(user.id, draft);
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+        await telegramApi.answerCallback(query.id, "Não deu para pagar");
+        return telegramApi.editMessage(chatId, messageId, `${summary}\n\n⚠️ Não paguei: ${msg.esc(error.message)}`);
+      }
+      await telegramApi.answerCallback(query.id, draft.plan.mode === "part" ? "Parte paga!" : "Paga!");
+      return telegramApi.editMessage(chatId, messageId, msg.billPaid(summary, draft.plan));
+    }
+
+    if (action === "asnew" && draft.type === "bill" && draft.fallback) {
+      await TelegramDao.deleteDraft(user.id, row.id);
+      await telegramApi.answerCallback(query.id);
+      await telegramApi.editMessage(chatId, messageId, "Certo, lanço como um gasto novo 👇");
+      const [cards, accounts] = await Promise.all([CreditCardDao.list(user.id), AccountDao.list(user.id)]);
+      return this.proposeEntry(chatId, user, draft.fallback, { today, cards, accounts });
+    }
+
     if (action === "cancel") {
       await TelegramDao.deleteDraft(user.id, row.id);
       await telegramApi.answerCallback(query.id, "Cancelado");
+      if (draft.type === "billpick") return telegramApi.editMessage(chatId, messageId, "Cancelado.");
+      if (draft.type === "bill") return telegramApi.editMessage(chatId, messageId, msg.cancelled(msg.billSummary(draft, today)));
       return telegramApi.editMessage(chatId, messageId, draft.method === "card" && !draft.cardName ? "Cancelado." : msg.cancelled(msg.draftSummary(draft, today)));
     }
 
-    if (action === "save") {
+    if (action === "save" && draft.type !== "bill" && draft.type !== "billpick") {
       // The delete decides who saves when "Salvar" is tapped twice.
       if ((await TelegramDao.deleteDraft(user.id, row.id)) !== 1) return telegramApi.answerCallback(query.id);
       try {

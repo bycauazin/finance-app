@@ -9,7 +9,7 @@ import { addDays, isCivilDate, parseCivilDate, toCivilDate } from "../../utils/d
  *
  * Result:
  *   { type: "query", query: "spent_on" | "income_on", date } (the day asked about: hoje, ontem, dia 20, 20/11)
- *   { type: "query", query: "balance" | "help" }
+ *   { type: "query", query: "balance" | "to_pay" | "can_spend" | "help" }
  *   { type: "entry", kind: "EXPENSE" | "EXTRA_INCOME", amountCents, description,
  *     date, method: "account" | "card", cardId, accountId, installments }
  *   { type: "unknown", reason }
@@ -33,6 +33,8 @@ const INCOME = String.raw`(entrou|entraram|recebi|ganhei|caiu|entrada|entradas|r
 const TODAY = String.raw`(hoje|do dia|de hoje|ontem|anteontem|dia \d{1,2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)`;
 const QUERIES = [
   ["help", /^\/?(ajuda|help|comandos|menu|exemplos?)\b|^\/start$|\bo que (voce|vc) (faz|sabe)\b|\bcomo (te )?(uso|usar|funciona)\b/],
+  ["to_pay", /\b(falta|faltam)\b.*\bpagar\b|\bcontas? (a|pra|para) pagar\b|\bo que (eu )?(tenho|preciso) (que |de )?pagar\b|\b(proximas|proximos) (contas|vencimentos)\b|\bvencimentos?\b|\bcontas? em aberto\b|\bo que (vence|ta vencendo)\b/],
+  ["can_spend", /\b(posso|da pra|consigo|pode) gastar\b|\b(quanto|qnto|qto) (me )?sobra\b|\bsobra (do|no|esse|este) mes\b|\bcomo (ta|esta|estou) (o )?(meu )?mes\b|\bvai sobrar\b/],
   ["spent_on", new RegExp(String.raw`^\/(hoje|gastos)\b|\b${SPENT}\b.*\b${TODAY}\b|\b${TODAY}\b.*\b${SPENT}\b`)],
   ["income_on", new RegExp(String.raw`^\/entradas\b|\b${INCOME}\b.*\b${TODAY}\b|\b${TODAY}\b.*\b${INCOME}\b`)],
   ["balance", /^\/saldo\b|\bsaldos?\b|\bquanto (eu )?tenho\b|\bquanto (tem|ta|esta) na conta\b|\bquanto de dinheiro\b|\bdinheiro (eu )?tenho\b/],
@@ -209,5 +211,20 @@ export function parseMessage(message, { today, cards = [], accounts = [] }) {
     cardId: method === "card" ? (card?.item.id ?? null) : null,
     accountId: method === "account" ? (account?.item.id ?? null) : null,
     installments: method === "card" ? installments.count : 1,
+  };
+}
+
+/**
+ * Amount (or null), date and named account of a message that pays a bill
+ * ("paguei a internet", "paguei 45 da professora ontem no pix do nubank").
+ * @param {string} message
+ * @param {{ today: string, accounts?: { id: string, name: string }[] }} ctx
+ */
+export function paymentDetails(message, { today, accounts = [] }) {
+  const t = strip(String(message ?? "")).replace(/\s+/g, " ");
+  return {
+    amountCents: findAmount(t)?.cents ?? null,
+    date: findDate(t, today).date,
+    accountId: findNamed(t, accounts)?.item.id ?? null,
   };
 }

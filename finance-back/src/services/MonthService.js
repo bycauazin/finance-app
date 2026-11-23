@@ -92,26 +92,28 @@ class MonthService {
   async enrich(userId, items) {
     const cardIds = [...new Set(items.filter((i) => i.cardId).map((i) => i.cardId))];
     const loanIds = [...new Set(items.filter((i) => i.loanId).map((i) => i.loanId))];
-    const invoiceIds = items.filter((i) => i.source === "CARD_INVOICE").map((i) => i.id);
+    const partIds = items.filter((i) => this.allowsParts(i)).map((i) => i.id);
     const [purchases, subscriptions, loans, advances] = await Promise.all([
       cardIds.length ? CardPurchaseDao.listByCards(userId, cardIds) : [],
       cardIds.length ? RecurringItemDao.listByCards(userId, cardIds) : [],
       loanIds.length ? LoanDao.findAllOwned(userId, { where: { id: { in: loanIds } }, select: { id: true, installmentCount: true } }) : [],
-      AccountEntryDao.listInvoiceAdvances(userId, invoiceIds),
+      AccountEntryDao.listInvoiceAdvances(userId, partIds),
     ]);
     const countByLoan = new Map(loans.map((l) => [l.id, l.installmentCount]));
+    const partsOf = (item) => {
+      const paidAhead = advances
+        .filter((a) => a.invoiceItemId === item.id)
+        .map((a) => ({ id: a.id, accountId: a.accountId, amountCents: -a.amountCents, date: dbToCivilDate(a.date) }));
+      /** Parts already paid (card invoice paid ahead, or a bill paid in parts), and their total. */
+      return { advances: paidAhead, advancedCents: paidAhead.reduce((t, a) => t + a.amountCents, 0) };
+    };
     return items.map((item) => {
       if (item.cardId) {
         const breakdown = CardService.breakdown(purchases.filter((p) => p.cardId === item.cardId), item.month);
         const subs = CardService.subscriptionsIn(subscriptions.filter((s) => s.cardId === item.cardId), item.month);
-        const paidAhead = advances
-          .filter((a) => a.invoiceItemId === item.id)
-          .map((a) => ({ id: a.id, accountId: a.accountId, amountCents: -a.amountCents, date: dbToCivilDate(a.date) }));
         return {
           ...item,
-          /** Parts of this invoice paid ahead of time, and their total. */
-          advances: paidAhead,
-          advancedCents: paidAhead.reduce((t, a) => t + a.amountCents, 0),
+          ...partsOf(item),
           invoice: {
             installments: breakdown,
             installmentsCents: breakdown.reduce((t, r) => t + r.amountCents, 0),
@@ -122,8 +124,18 @@ class MonthService {
         };
       }
       if (item.loanId) return { ...item, installment: { number: item.installmentNumber, count: countByLoan.get(item.loanId) ?? null } };
-      return item;
+      return this.allowsParts(item) ? { ...item, ...partsOf(item) } : item;
     });
+  }
+
+  /**
+   * Lines that can be paid in parts: bills to pay (fixed, one-off) and card
+   * invoices. The money of each part leaves the account when it is paid; the
+   * line keeps its total and, when marked paid, only the rest leaves. Loan
+   * installments have their own "adiantar parcelas" instead.
+   */
+  allowsParts(item) {
+    return item.kind === "EXPENSE" && (item.source === "CARD_INVOICE" || item.source === "RECURRING" || item.source === "ONE_OFF");
   }
 
   /** What the app knows is charged in the invoice of `item` (installments + subscriptions). */
@@ -142,7 +154,7 @@ class MonthService {
     return { month: ym, timing: timingOf(ym, current), items, summary: summarizeMonth(items, todayIn(), advancesOut), carryOver, advancesOut };
   }
 
-  /** Invoice advances whose money left in month `ym` (they show in that month's "Saiu"). */
+  /** Parts paid (invoice advances and bills paid in parts) whose money left in month `ym` (they show in that month's "Saiu"). */
   async advancesIn(userId, ym) {
     const rows = await AccountEntryDao.listInvoiceAdvancesBetween(userId, yearMonthToDb(ym), yearMonthToDb(addMonthsToYearMonth(ym, 1)));
     return rows.map((e) => ({
@@ -152,6 +164,8 @@ class MonthService {
       date: dbToCivilDate(e.date),
       invoiceItemId: e.invoiceItemId,
       invoiceName: e.invoiceItem?.name ?? "Fatura",
+      /** false = a bill paid in parts ("Parte paga · Inglês"). */
+      isInvoice: (e.invoiceItem?.source ?? "CARD_INVOICE") === "CARD_INVOICE",
       invoiceMonth: e.invoiceItem ? dbToYearMonth(e.invoiceItem.month) : null,
       icon: e.invoiceItem?.icon ?? "credit-card",
       color: e.invoiceItem?.color ?? "#8b6fd1",
@@ -164,16 +178,16 @@ class MonthService {
     if (months.length > MAX_REPORT_MONTHS) throw new ValidationError(`Consulte no máximo ${MAX_REPORT_MONTHS} meses por vez.`);
     for (const ym of months) await this.materialize(userId, ym);
     const rows = await MonthItemDao.listInRange(userId, yearMonthToDb(from), yearMonthToDb(to));
-    // Open invoices paid ahead in parts: what is left to pay is what counts (same as GET /months/:ym).
+    // Open lines paid in parts: what is left to pay is what counts (same as GET /months/:ym).
     const advances = await AccountEntryDao.listInvoiceAdvances(
       userId,
-      rows.filter((r) => r.source === "CARD_INVOICE" && r.status === "PENDING").map((r) => r.id),
+      rows.filter((r) => this.allowsParts(r) && r.status === "PENDING").map((r) => r.id),
     );
     const advancedOf = (id) => advances.filter((a) => a.invoiceItemId === id).reduce((t, a) => t - a.amountCents, 0);
     const byMonth = new Map(months.map((m) => [m, []]));
     for (const row of rows) {
       const dto = this.toItemDto(row);
-      if (row.source === "CARD_INVOICE" && row.status === "PENDING") dto.advancedCents = advancedOf(row.id);
+      if (this.allowsParts(row) && row.status === "PENDING") dto.advancedCents = advancedOf(row.id);
       byMonth.get(dbToYearMonth(row.month))?.push(dto);
     }
     const today = todayIn();
@@ -254,9 +268,9 @@ class MonthService {
         }
         data.extraCents = Math.max(0, input.amountCents - charges);
       }
-      const advanced = item.source === "CARD_INVOICE" ? await AccountEntryDao.sumInvoiceAdvances(userId, id, { tx }) : 0;
+      const advanced = this.allowsParts(item) ? await AccountEntryDao.sumInvoiceAdvances(userId, id, { tx }) : 0;
       if (input.amountCents !== undefined && input.amountCents < advanced) {
-        throw new ValidationError("A fatura não pode ficar menor que o que já foi adiantado.", { amountCents: `Já foram adiantados ${formatBRL(advanced)}.` });
+        throw new ValidationError("O valor não pode ficar menor que o que já foi pago.", { amountCents: `Já foram pagos ${formatBRL(advanced)}.` });
       }
 
       const updated = await MonthItemDao.updateOwned(userId, id, data, { tx });
@@ -282,10 +296,10 @@ class MonthService {
         if (item.source === "RECURRING" || item.source === "LOAN") data.isOverridden = true;
         if (item.source === "CARD_INVOICE") data.extraCents = Math.max(0, input.amountCents - (await this.invoiceCharges(userId, item, { tx })));
       }
-      // A card invoice paid ahead in parts: only what is left leaves the account now.
-      const advanced = item.source === "CARD_INVOICE" ? await AccountEntryDao.sumInvoiceAdvances(userId, id, { tx }) : 0;
+      // Paid in parts before: only what is left leaves the account now.
+      const advanced = this.allowsParts(item) ? await AccountEntryDao.sumInvoiceAdvances(userId, id, { tx }) : 0;
       if ((data.amountCents ?? item.amountCents) < advanced) {
-        throw new ValidationError("O total da fatura não pode ser menor que o que já foi adiantado.", { amountCents: `Já foram adiantados ${formatBRL(advanced)}.` });
+        throw new ValidationError("O total não pode ser menor que o que já foi pago.", { amountCents: `Já foram pagos ${formatBRL(advanced)}.` });
       }
       const updated = await MonthItemDao.updateOwned(userId, id, data, { tx });
       await LedgerService.recordItemEntry(updated, paidAt, { tx }, advanced);
@@ -294,15 +308,17 @@ class MonthService {
   }
 
   /**
-   * Pays part of a card invoice ahead of time: the money leaves the account
-   * now, the invoice keeps its total and, when paid, only the rest leaves.
+   * Pays part of a line: a card invoice ahead of time, or a bill in parts
+   * ("paguei 45 dos 90 da professora"). The money leaves the account now, the
+   * line keeps its total and shows what is left; when paid, only the rest leaves.
    */
   async addAdvance(userId, id, input) {
     await withTransaction(async (tx) => {
       const item = await this.findItemOrThrow(userId, id, { tx });
-      if (item.source !== "CARD_INVOICE") throw new ConflictError("Só dá para adiantar parte de uma fatura de cartão.");
-      if (item.status === "PAID") throw new ConflictError("Esta fatura já está paga.");
-      if (item.status === "SKIPPED") throw new ConflictError("Esta fatura foi marcada como “não houve”.");
+      const invoice = item.source === "CARD_INVOICE";
+      if (!this.allowsParts(item)) throw new ConflictError("Só dá para pagar em partes contas a pagar e faturas de cartão.");
+      if (item.status === "PAID") throw new ConflictError(invoice ? "Esta fatura já está paga." : "Esta conta já está paga.");
+      if (item.status === "SKIPPED") throw new ConflictError(invoice ? "Esta fatura foi marcada como “não houve”." : "Esta conta foi marcada como “não houve”.");
       const date = input.date ?? todayIn();
       if (date > todayIn()) throw new ValidationError("A data não pode ser no futuro.", { date: "Escolha hoje ou um dia anterior." });
       const accountId = await AccountService.resolvePaymentAccount(userId, input.accountId, { tx });
@@ -312,13 +328,18 @@ class MonthService {
       const advanced = await AccountEntryDao.sumInvoiceAdvances(userId, id, { tx });
       const left = item.amountCents - advanced;
       if (input.amountCents > left) {
-        throw new ValidationError("O adiantamento passa do que falta na fatura.", { amountCents: `Falta ${formatBRL(Math.max(left, 0))} nesta fatura.` });
+        throw new ValidationError(invoice ? "O adiantamento passa do que falta na fatura." : "O valor passa do que falta nesta conta.", {
+          amountCents: `Falta ${formatBRL(Math.max(left, 0))}.`,
+        });
       }
+      const ym = formatMonthShort(dbToYearMonth(item.month));
       const entry = await LedgerService.recordInvoiceAdvance(
         userId,
-        { accountId, amountCents: input.amountCents, date, invoiceItemId: id, description: `Adiantamento da fatura ${item.name} (${formatMonthShort(dbToYearMonth(item.month))})` },
+        { accountId, amountCents: input.amountCents, date, invoiceItemId: id, description: invoice ? `Adiantamento da fatura ${item.name} (${ym})` : `Parte de ${item.name} (${ym})` },
         { tx },
       );
+      // A fixed bill paid in parts stops following its rule (a new value "daqui pra frente" won't change it).
+      if (item.source === "RECURRING" && !item.isOverridden) await MonthItemDao.updateOwned(userId, id, { isOverridden: true }, { tx });
       await AuditService.record(
         { userId, action: "invoice.advance_added", entityType: "month_item", entityId: id, metadata: { entryId: entry.id, amountCents: input.amountCents, accountId, date } },
         { tx },
@@ -331,9 +352,9 @@ class MonthService {
   async removeAdvance(userId, id, entryId) {
     await withTransaction(async (tx) => {
       const item = await this.findItemOrThrow(userId, id, { tx });
-      if (item.status === "PAID") throw new ConflictError("Esta fatura já está paga: desfaça o pagamento antes de desfazer um adiantamento.");
+      if (item.status === "PAID") throw new ConflictError("Já está pago: desfaça o pagamento antes de desfazer uma parte.");
       const entry = await AccountEntryDao.findInvoiceAdvance(userId, id, entryId, { tx });
-      if (!entry) throw new NotFoundError("Adiantamento não encontrado.");
+      if (!entry) throw new NotFoundError("Parte paga não encontrada.");
       await AccountEntryDao.deleteById(entry.id, { tx });
       await AuditService.record(
         { userId, action: "invoice.advance_removed", entityType: "month_item", entityId: id, metadata: { amountCents: -entry.amountCents, accountId: entry.accountId, date: dbToCivilDate(entry.date) } },
@@ -372,6 +393,9 @@ class MonthService {
     return withTransaction(async (tx) => {
       const item = await this.findItemOrThrow(userId, id, { tx });
       if (item.status === "PAID") throw new ConflictError("Desfaça o pagamento antes de marcar como “não houve”.");
+      if (this.allowsParts(item) && (await AccountEntryDao.sumInvoiceAdvances(userId, id, { tx })) > 0) {
+        throw new ConflictError("Já tem parte paga: desfaça as partes antes de marcar como “não houve”.");
+      }
       return this.toItemDto(await MonthItemDao.updateOwned(userId, id, { status: "SKIPPED" }, { tx }));
     });
   }
@@ -396,6 +420,9 @@ class MonthService {
       if (prepayment) {
         const latest = await PrepaymentDao.latestFor(userId, { loanId: prepayment.loanId }, { tx });
         if (latest.id !== prepayment.id) throw new ConflictError("Desfaça primeiro o adiantamento mais recente deste empréstimo.");
+      }
+      if ((await AccountEntryDao.sumInvoiceAdvances(userId, id, { tx })) > 0) {
+        throw new ConflictError("Já tem parte paga: desfaça as partes antes de excluir.");
       }
       await LedgerService.removeItemEntry(userId, id, { tx });
       await MonthItemDao.deleteOwned(userId, id, { tx });

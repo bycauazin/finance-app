@@ -89,8 +89,9 @@ describe("card invoice paid ahead in parts", () => {
     const payLower = await t.post(`/month-items/${invoice.id}/pay`, { amountCents: 90_000 });
     expect(payLower.status).toBe(422);
 
-    const line = (await t.post("/months/2026-12/items", { kind: "EXPENSE", name: "Aluguel", amountCents: 50_000, icon: "home", color: "#578cff" })).body.data;
-    expect((await t.post(`/month-items/${line.id}/advances`, { amountCents: 10_000 })).status).toBe(409);
+    // Money in can't be "paid in parts" (bills and invoices can: see bill-parts.test.js).
+    const extra = (await t.post("/months/2026-12/items", { kind: "EXTRA_INCOME", name: "Freela", amountCents: 50_000, icon: "laptop", color: "#3fae74" })).body.data;
+    expect((await t.post(`/month-items/${extra.id}/advances`, { amountCents: 10_000 })).status).toBe(409);
   });
 
   it("an advance can be undone while the invoice is open; a card with advances can't be deleted", async () => {

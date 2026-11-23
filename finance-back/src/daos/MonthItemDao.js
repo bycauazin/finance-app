@@ -47,7 +47,8 @@ class MonthItemDao extends BaseDao {
 
   /** Removes not-paid occurrences of a rule from `fromDate` on. */
   deleteUnpaidOccurrences(userId, recurringItemId, fromDate, options = {}) {
-    return this.deleteManyOwned(userId, { recurringItemId, month: { gte: fromDate }, status: { not: "PAID" } }, options);
+    // Lines with parts already paid stay (their money left the account): only untouched open lines go.
+    return this.deleteManyOwned(userId, { recurringItemId, month: { gte: fromDate }, status: { not: "PAID" }, advances: { none: {} } }, options);
   }
 
   /** First paid occurrence of a rule from `fromDate` on (or null). */

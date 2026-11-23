@@ -24,7 +24,7 @@ import logger from "../logger.js";
 const TIMEOUT_MS = 12_000;
 
 const Reading = z.object({
-  intent: z.enum(["entry", "spent", "income", "balance", "none"]),
+  intent: z.enum(["entry", "spent", "income", "balance", "to_pay", "can_spend", "none"]),
   kind: z.enum(["EXPENSE", "EXTRA_INCOME"]),
   amount_reais: z.number(),
   description: z.string(),
@@ -39,7 +39,7 @@ const Reading = z.object({
 const READING_JSON_SCHEMA = {
   type: "object",
   properties: {
-    intent: { type: "string", enum: ["entry", "spent", "income", "balance", "none"] },
+    intent: { type: "string", enum: ["entry", "spent", "income", "balance", "to_pay", "can_spend", "none"] },
     kind: { type: "string", enum: ["EXPENSE", "EXTRA_INCOME"] },
     amount_reais: { type: "number" },
     description: { type: "string" },
@@ -59,6 +59,8 @@ intent:
 - "spent": a question about how much was spent on one day (today, yesterday, "dia 20", "segunda"...). Put that day in "date".
 - "income": a question about how much came in on one day. Put that day in "date".
 - "balance": a question about the account balances.
+- "to_pay": a question about which bills are still to pay this month.
+- "can_spend": a question about how much is left to spend this month.
 - Questions about a whole week or month are "none" (not supported yet).
 - "none": anything else (greetings, unclear text, several different purchases in one message, no amount). Never guess an amount.
 
@@ -89,7 +91,7 @@ const byName = (items, name) => (name ? (items.find((i) => strip(i.name) === str
 export function toParsed(r, { today, cards = [], accounts = [] }) {
   if (!r) return null;
   const validDay = (d) => (isCivilDate(d) && d <= today && d >= addDays(today, -366) ? d : null);
-  if (r.intent === "balance") return { type: "query", query: "balance", viaAI: true };
+  if (r.intent === "balance" || r.intent === "to_pay" || r.intent === "can_spend") return { type: "query", query: r.intent, viaAI: true };
   if (r.intent === "spent" || r.intent === "income") {
     const date = validDay(r.date);
     return date ? { type: "query", query: r.intent === "spent" ? "spent_on" : "income_on", date, viaAI: true } : null;

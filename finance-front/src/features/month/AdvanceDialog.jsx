@@ -11,10 +11,10 @@ import { formatBRL } from "@/lib/money";
 import { monthShort } from "@/lib/months";
 
 /**
- * Pays part of a card invoice ahead of time ("adiantar a fatura"): the money
- * leaves the account now, the invoice keeps its total and, when it is paid,
- * only what is left leaves. Lists the advances already made, each one undoable
- * while the invoice is open.
+ * Pays part of a line: a card invoice ahead of time ("adiantar a fatura") or a
+ * bill in parts ("paguei 45 dos 90 da professora"). The money leaves the
+ * account now, the line keeps its total and, when it is paid, only what is
+ * left leaves. Lists the parts already paid, each one undoable while it is open.
  */
 export function AdvanceDialog({ open, onClose, onSaved, item, accounts }) {
   const toast = useToast();
@@ -42,6 +42,8 @@ export function AdvanceDialog({ open, onClose, onSaved, item, accounts }) {
   const advanced = current.advancedCents ?? 0;
   const left = Math.max(0, current.amountCents - advanced);
   const paid = current.status === "PAID";
+  const invoice = current.source === "CARD_INVOICE";
+  const what = invoice ? "fatura" : "conta";
 
   async function submit(e) {
     e.preventDefault();
@@ -51,7 +53,7 @@ export function AdvanceDialog({ open, onClose, onSaved, item, accounts }) {
       const res = await api(`/month-items/${current.id}/advances`, { method: "POST", body: { amountCents: amount, accountId, date } });
       setCurrent(res.data);
       setAmount(0);
-      toast.success(`${formatBRL(amount)} adiantados na fatura de ${monthShort(current.month)}.`);
+      toast.success(invoice ? `${formatBRL(amount)} adiantados na fatura de ${monthShort(current.month)}.` : `${formatBRL(amount)} pagos de ${current.name}. Falta ${formatBRL(Math.max(0, left - amount))}.`);
       onSaved();
     } catch (error) {
       if (error.fields && Object.keys(error.fields).length) setErrors(error.fields);
@@ -66,7 +68,7 @@ export function AdvanceDialog({ open, onClose, onSaved, item, accounts }) {
     try {
       const res = await api(`/month-items/${current.id}/advances/${advance.id}`, { method: "DELETE" });
       setCurrent(res.data);
-      toast.success(`Adiantamento desfeito: ${formatBRL(advance.amountCents)} voltaram para ${name(advance.accountId)}.`);
+      toast.success(`${invoice ? "Adiantamento desfeito" : "Parte desfeita"}: ${formatBRL(advance.amountCents)} voltaram para ${name(advance.accountId)}.`);
       onSaved();
     } catch (error) {
       toast.error(error.message);
@@ -80,8 +82,12 @@ export function AdvanceDialog({ open, onClose, onSaved, item, accounts }) {
       open={open}
       onClose={onClose}
       size="sm"
-      title={`Adiantar fatura ${current.name}`}
-      description={`Fatura de ${monthShort(current.month)}: ${formatBRL(current.amountCents)}. O dinheiro sai da conta agora; a fatura continua com o total e, ao pagar, sai só o que falta.`}
+      title={invoice ? `Adiantar fatura ${current.name}` : `Pagar parte de ${current.name}`}
+      description={
+        invoice
+          ? `Fatura de ${monthShort(current.month)}: ${formatBRL(current.amountCents)}. O dinheiro sai da conta agora; a fatura continua com o total e, ao pagar, sai só o que falta.`
+          : `${current.name} de ${monthShort(current.month)}: ${formatBRL(current.amountCents)}. O que você pagar agora sai da conta e abate do valor; o resto fica a pagar até você quitar.`
+      }
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={saving}>
@@ -89,7 +95,7 @@ export function AdvanceDialog({ open, onClose, onSaved, item, accounts }) {
           </Button>
           {!paid && (
             <Button type="submit" form="advance-form" loading={saving} disabled={amount <= 0 || !accountId || left <= 0}>
-              Adiantar
+              {invoice ? "Adiantar" : "Pagar parte"}
             </Button>
           )}
         </>
@@ -98,8 +104,8 @@ export function AdvanceDialog({ open, onClose, onSaved, item, accounts }) {
       <div className="flex flex-col gap-5">
         <div className="grid grid-cols-3 gap-px overflow-hidden rounded-[12px] border border-rule bg-rule text-[13px]">
           {[
-            ["Fatura", current.amountCents, "text-ink"],
-            ["Adiantado", advanced, "text-paid"],
+            [invoice ? "Fatura" : "Total", current.amountCents, "text-ink"],
+            [invoice ? "Adiantado" : "Já pago", advanced, "text-paid"],
             ["Falta", left, "text-ink"],
           ].map(([label, cents, tone]) => (
             <div key={label} className="bg-paper px-3 py-2.5">
@@ -131,12 +137,12 @@ export function AdvanceDialog({ open, onClose, onSaved, item, accounts }) {
         )}
 
         {paid ? (
-          <p className="text-[13px] text-muted">Esta fatura já está paga. Para desfazer um adiantamento, desfaça o pagamento antes.</p>
+          <p className="text-[13px] text-muted">Esta {what} já está paga. Para desfazer uma parte, desfaça o pagamento antes.</p>
         ) : left <= 0 ? (
-          <p className="text-[13px] text-muted">Já foi adiantado o total desta fatura.</p>
+          <p className="text-[13px] text-muted">{invoice ? "Já foi adiantado o total desta fatura." : "Já foi pago o total. Marque como paga para fechar."}</p>
         ) : (
           <form id="advance-form" onSubmit={submit} className="flex flex-col gap-5">
-            <Field label="Quanto adiantou" error={errors.amountCents} hint={`Falta ${formatBRL(left)} nesta fatura.`}>
+            <Field label={invoice ? "Quanto adiantou" : "Quanto pagou agora"} error={errors.amountCents} hint={`Falta ${formatBRL(left)} nesta ${what}.`}>
               {(a11y) => <MoneyInput {...a11y} value={amount} onChange={setAmount} autoFocus />}
             </Field>
             <Field label="Saiu de" error={errors.accountId}>

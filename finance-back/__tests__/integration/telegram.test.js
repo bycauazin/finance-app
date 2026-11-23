@@ -189,3 +189,118 @@ describe("Telegram bot", () => {
     expect(lastText()).toContain("ainda não está ligado");
   });
 });
+
+describe("Telegram bot: paying bills of the month", () => {
+  const { currentYearMonth } = { currentYearMonth: () => todayIn().slice(0, 7) };
+  const fixed = (name, amountCents, dayOfMonth = 28) => ({ kind: "EXPENSE", name, amountCents, dayOfMonth, startMonth: "2026-01", icon: "receipt", color: "#d4a03f" });
+  const lineOf = async (t, name) => (await t.get(`/months/${currentYearMonth()}`)).body.data.items.find((i) => i.name === name);
+  const balance = async (t) => (await t.get("/accounts")).body.meta.totalBalanceCents;
+
+  it("'paguei a professora de inglês' marks the fixed bill paid (no new line)", async () => {
+    const t = await linkedUser();
+    await t.post("/recurring", fixed("Inglês", 9_000));
+    const before = await balance(t);
+
+    await say("paguei a professora de inglês");
+    expect(lastText()).toContain("Pagar Inglês · R$ 90,00");
+    await tap(buttonData("billpay:"));
+    expect(lastText()).toContain("Paga!");
+
+    expect(await lineOf(t, "Inglês")).toMatchObject({ status: "PAID", amountCents: 9_000 });
+    expect(await prisma.monthItem.count({ where: { source: "ONE_OFF" } })).toBe(0);
+    expect(await balance(t)).toBe(before - 9_000);
+  });
+
+  it("45 of 90: pays a part, the rest stays; later the rest closes it", async () => {
+    const t = await linkedUser();
+    await t.post("/recurring", fixed("Inglês", 9_000));
+    const before = await balance(t);
+
+    await say("paguei 45 da professora de inglês");
+    expect(lastText()).toContain("Pagar parte · Inglês");
+    expect(lastText()).toContain("fica faltando <b>R$ 45,00</b>");
+    await tap(buttonData("billpay:"));
+    expect(lastText()).toContain("Ainda falta R$ 45,00");
+    expect(await lineOf(t, "Inglês")).toMatchObject({ status: "PENDING", advancedCents: 4_500 });
+    expect(await balance(t)).toBe(before - 4_500);
+
+    // The freela came in: pays the rest.
+    await say("paguei a professora de inglês");
+    expect(lastText()).toContain("Pagar Inglês · R$ 45,00");
+    expect(lastText()).toContain("já pago antes R$ 45,00, fecha os R$ 90,00");
+    await tap(buttonData("billpay:"));
+    expect(await lineOf(t, "Inglês")).toMatchObject({ status: "PAID", amountCents: 9_000 });
+    expect(await balance(t)).toBe(before - 9_000);
+  });
+
+  it("'cortei o cabelo 40' takes a part off the R$ 120 haircut bill", async () => {
+    const t = await linkedUser();
+    await t.post("/recurring", fixed("Corte de cabelo", 12_000));
+    await say("cortei o cabelo 40 reais");
+    expect(lastText()).toContain("Pagar parte · Corte de cabelo");
+    expect(lastText()).toContain("fica faltando <b>R$ 80,00</b>");
+  });
+
+  it("'Não, é um gasto novo' records it as a new expense instead", async () => {
+    const t = await linkedUser();
+    await t.post("/recurring", fixed("Corte de cabelo", 12_000));
+    await say("corte de cabelo 40");
+    await tap(buttonData("asnew:"));
+    expect(lastText()).toContain("Saída · R$ 40,00");
+    await tap(buttonData("save:"));
+    expect(await prisma.monthItem.count({ where: { source: "ONE_OFF", name: "Corte cabelo" } })).toBe(1);
+    expect(await lineOf(t, "Corte de cabelo")).toMatchObject({ status: "PENDING", advancedCents: 0 });
+  });
+
+  it("a part of a card invoice is done on the site; the whole invoice is paid by the bot", async () => {
+    const t = await linkedUser();
+    const card = (await t.post("/cards", { name: "Nubank", icon: "credit-card", color: "#8b6fd1", closingDay: 3, dueDay: 28, startMonth: "2026-01" })).body.data;
+    await t.agent.patch(`/api/v1/month-items/${(await lineOf(t, "Nubank")).id}`).set("Origin", ORIGIN).send({ amountCents: 80_000 });
+
+    await say("paguei 300 da fatura do nubank");
+    expect(lastText()).toContain("é melhor pelo site");
+    expect(lastButtons()).toEqual([]);
+
+    await say("paguei a fatura do nubank");
+    expect(lastText()).toContain("Pagar fatura Nubank · R$ 800,00");
+    await tap(buttonData("billpay:"));
+    expect((await lineOf(t, "Nubank")).status).toBe("PAID");
+    expect(card.id).toBeDefined();
+  });
+
+  it("two bills with the same name: asks which one", async () => {
+    const t = await linkedUser();
+    await t.post("/recurring", fixed("Inglês", 9_000));
+    await t.post(`/months/${currentYearMonth()}/items`, { kind: "EXPENSE", name: "Inglês", amountCents: 5_000, icon: "languages", color: "#7b8cde" });
+    await say("paguei o inglês");
+    expect(lastText()).toContain("Qual conta você pagou?");
+    expect(lastButtons().flat().filter((b) => b.data.startsWith("bill:"))).toHaveLength(2);
+    await tap(lastButtons().flat().find((b) => b.data.startsWith("bill:")).data);
+    expect(lastText()).toMatch(/Pagar Inglês · R\$ (90|50),00/);
+  });
+
+  it("a purchase that names no bill is a new expense, as before", async () => {
+    const t = await linkedUser();
+    await t.post("/recurring", fixed("Inglês", 9_000));
+    await say("gastei 35 no almoço");
+    expect(lastText()).toContain("Saída · R$ 35,00");
+  });
+
+  it("answers what is left to pay and how much is left to spend", async () => {
+    const t = await linkedUser();
+    await t.post("/recurring", fixed("Inglês", 9_000, 28));
+    await t.post("/recurring", fixed("Internet", 11_000, 28));
+    const inglês = await lineOf(t, "Inglês");
+    await t.post(`/month-items/${inglês.id}/advances`, { amountCents: 4_500 });
+
+    await say("o que falta pagar esse mês?");
+    expect(lastText()).toContain("Falta pagar R$ 155,00");
+    expect(lastText()).toContain("Inglês — R$ 45,00 (pago R$ 45,00 de R$ 90,00)");
+    expect(lastText()).toContain("Internet — R$ 110,00");
+
+    const available = await balance(t);
+    await say("quanto ainda posso gastar?");
+    expect(lastText()).toContain(`Na conta hoje: R$ ${(available / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`);
+    expect(lastText()).toContain("Contas a pagar: R$ 155,00");
+  });
+});

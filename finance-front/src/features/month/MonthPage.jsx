@@ -182,18 +182,24 @@ function AdvanceLine({ advance, account, onOpen }) {
         <span className="hidden md:block" aria-hidden />
         <FastForward className="size-[18px] text-paid" aria-hidden />
         <span className="min-w-0">
-          <span className="block truncate text-[14.5px] font-[500] text-ink">Adiantamento · fatura {advance.invoiceName}</span>
+          <span className="block truncate text-[14.5px] font-[500] text-ink">
+            {advance.isInvoice === false ? `Parte paga · ${advance.invoiceName}` : `Adiantamento · fatura ${advance.invoiceName}`}
+          </span>
           <span className="block truncate text-[12px] text-faint">
-            {advance.invoiceMonth ? `fatura de ${monthShort(advance.invoiceMonth)}` : "fatura"}
+            {advance.isInvoice === false
+              ? `conta de ${advance.invoiceMonth ? monthShort(advance.invoiceMonth) : "outro mês"}`
+              : advance.invoiceMonth
+                ? `fatura de ${monthShort(advance.invoiceMonth)}`
+                : "fatura"}
             {/* the account only when it is not the card itself ("fatura Nubank · de Nubank" repeated) */}
-            {account && account.name !== advance.invoiceName ? ` · saiu do ${account.name}` : ""} · ver a fatura →
+            {account && account.name !== advance.invoiceName ? ` · saiu do ${account.name}` : ""} · {advance.isInvoice === false ? "ver a conta →" : "ver a fatura →"}
           </span>
         </span>
         <span className="hidden text-[13px] text-muted tabular-nums md:block">
           {advance.date.slice(8, 10)}/{advance.date.slice(5, 7)}
         </span>
         <span className="num pr-2 text-right text-[14.5px] text-muted">{formatBRL(advance.amountCents)}</span>
-        <span className="hidden text-[12.5px] font-[540] text-paid md:block">adiantado</span>
+        <span className="hidden text-[12.5px] font-[540] text-paid md:block">{advance.isInvoice === false ? "pago em parte" : "adiantado"}</span>
         <span className="hidden md:block" aria-hidden />
       </button>
     </li>
@@ -628,7 +634,7 @@ export function MonthPage() {
                       {advancesOut.length > 0 && (
                         <>
                           <SectionHead
-                            title="Adiantamentos de fatura"
+                            title={advancesOut.some((a) => a.isInvoice === false) ? "Pagos em partes" : "Adiantamentos de fatura"}
                             note="saíram da conta neste mês"
                             aside={<span className="num text-[13px] text-muted">{formatBRL(advancesOut.reduce((t, a) => t + a.amountCents, 0))}</span>}
                           />
@@ -679,7 +685,7 @@ export function MonthPage() {
                     <TotalLine label={monthLeftover(s) < 0 ? "Falta no mês" : "Sobra no mês"} cents={monthLeftover(s)} strong tone={monthLeftover(s) < 0 ? "late" : "paid"} />
                     {s.expenses.advancedCents > 0 && (
                       <p className="px-4 pt-1 text-[12px] text-muted md:pl-[52px]">
-                        {formatBRL(s.expenses.advancedCents)} de fatura já foram adiantados antes, por isso não entram aqui.
+                        {formatBRL(s.expenses.advancedCents)} já foram pagos antes (em partes ou adiantados), por isso não entram aqui.
                       </p>
                     )}
                     {s.resultCents !== s.balanceCents && (

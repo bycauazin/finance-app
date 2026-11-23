@@ -126,6 +126,9 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
   const skipped = item.status === "SKIPPED";
   const income = item.kind !== "EXPENSE";
   const recurring = item.source === "RECURRING" && item.recurringItemId;
+  // Bills to pay can be paid in parts (cards have "adiantar a fatura"; loans, "adiantar parcelas").
+  const billParts = !income && (item.source === "RECURRING" || item.source === "ONE_OFF");
+  const partlyPaid = !paid && !skipped && item.advancedCents > 0;
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(item.amountCents);
@@ -265,6 +268,12 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
               {formatBRL(choosing || saving ? draft : shownAmount(item))}
             </button>
           )}
+          {/* paid in parts: what is left above, how much of the total was paid below */}
+          {partlyPaid && !card && (
+            <span className="text-[11px] font-[540] text-paid tabular-nums">
+              pago {formatBRL(item.advancedCents)} de {formatBRL(item.amountCents)}
+            </span>
+          )}
           {/* status under the amount on phones */}
           <span className="md:hidden">
             {paid ? (
@@ -306,6 +315,12 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
             { label: "Editar só este mês", icon: Pencil, onSelect: () => onEdit(item), hidden: skipped },
             { label: item.kind === "SALARY" ? "Alterar salário (daqui pra frente)" : "Alterar conta fixa (daqui pra frente)", icon: Repeat, onSelect: () => onEditRule(item), hidden: !recurring },
             { label: "Adiantar parte da fatura", icon: FastForward, onSelect: () => onAdvance?.(item), hidden: !card || skipped || !onAdvance || (paid && !item.advancedCents) },
+            {
+              label: item.advancedCents > 0 ? "Partes pagas…" : "Pagar uma parte",
+              icon: FastForward,
+              onSelect: () => onAdvance?.(item),
+              hidden: !billParts || skipped || !onAdvance || (paid && !item.advancedCents),
+            },
             { label: "Lançar compra parcelada", icon: Plus, onSelect: () => onAddPurchase?.(item.cardId), hidden: !card || !onAddPurchase },
             { label: card ? "Ver cartão" : "Ver empréstimo", icon: ExternalLink, onSelect: () => onOpenSource?.(item), hidden: !(card || loan) || !onOpenSource },
             { label: "Não houve este mês", icon: Ban, onSelect: () => onSkip(item), hidden: paid || skipped || item.source === "ONE_OFF" },

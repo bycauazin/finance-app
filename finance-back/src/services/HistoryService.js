@@ -52,6 +52,10 @@ class HistoryService {
     const advance = entries.find((c) => c.after?.kind === "INVOICE_ADVANCE" || c.before?.kind === "INVOICE_ADVANCE");
     if (advance) {
       const row = advance.after ?? advance.before;
+      if (!row.description?.startsWith("Adiantamento da fatura ")) {
+        // A bill paid in parts ("Parte de Inglês (nov/26)").
+        return `${created(advance) ? "Pagou parte" : "Desfez a parte paga"} de ${formatBRL(-row.amountCents)} em ${row.description.replace(/^Parte de /, "")}`;
+      }
       return `${created(advance) ? "Adiantou" : "Desfez adiantamento de"} ${formatBRL(-row.amountCents)} na fatura ${row.description.replace(/^Adiantamento da fatura /, "")}`;
     }
 

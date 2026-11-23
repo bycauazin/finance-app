@@ -50,7 +50,7 @@ class AccountEntryDao extends BaseDao {
   listInvoiceAdvancesBetween(userId, from, to, options = {}) {
     return this.findAllOwned(
       userId,
-      { where: { kind: "INVOICE_ADVANCE", date: { gte: from, lt: to } }, include: { invoiceItem: { select: { id: true, name: true, month: true, icon: true, color: true } } }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] },
+      { where: { kind: "INVOICE_ADVANCE", date: { gte: from, lt: to } }, include: { invoiceItem: { select: { id: true, name: true, month: true, icon: true, color: true, source: true } } }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] },
       options,
     );
   }

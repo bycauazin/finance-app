@@ -83,7 +83,7 @@ export function PayDialog({ open, onClose, onSaved, item, accounts, onAdvance })
         >
           {(a11y) => <MoneyInput {...a11y} value={amount} onChange={setAmount} />}
         </Field>
-        {invoice && onAdvance && (
+        {onAdvance && !income && (invoice || item.source === "RECURRING" || item.source === "ONE_OFF") && (
           <button
             type="button"
             onClick={() => {
@@ -92,7 +92,7 @@ export function PayDialog({ open, onClose, onSaved, item, accounts, onAdvance })
             }}
             className="-mt-3 self-start text-[13px] font-[540] text-accent hover:underline"
           >
-            Adiantar só uma parte →
+            {invoice ? "Adiantar só uma parte →" : "Pagar só uma parte agora →"}
           </button>
         )}
         <Field label={income ? "Recebido em" : "Pago em"}>{(a11y) => <Input {...a11y} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
