@@ -21,10 +21,17 @@ import logger from "../logger.js";
  * the user still confirms the summary with "Salvar".
  */
 
-const TIMEOUT_MS = 12_000;
+/**
+ * One try, no automatic retries: the webhook runs on Vercel with a 30 s limit,
+ * and a slow AI must not get the function killed (Telegram would then resend
+ * the same message and hold the next ones). Past this, "não entendi" stands.
+ */
+const TIMEOUT_MS = 10_000;
+
+const INTENTS = ["entry", "spent", "spent_month", "income", "balance", "to_pay", "can_spend", "invoices", "none"];
 
 const Reading = z.object({
-  intent: z.enum(["entry", "spent", "income", "balance", "to_pay", "can_spend", "invoices", "none"]),
+  intent: z.enum(INTENTS),
   kind: z.enum(["EXPENSE", "EXTRA_INCOME"]),
   amount_reais: z.number(),
   description: z.string(),
@@ -39,7 +46,7 @@ const Reading = z.object({
 const READING_JSON_SCHEMA = {
   type: "object",
   properties: {
-    intent: { type: "string", enum: ["entry", "spent", "income", "balance", "to_pay", "can_spend", "invoices", "none"] },
+    intent: { type: "string", enum: INTENTS },
     kind: { type: "string", enum: ["EXPENSE", "EXTRA_INCOME"] },
     amount_reais: { type: "number" },
     description: { type: "string" },
@@ -62,7 +69,8 @@ intent:
 - "to_pay": a question about which bills are still to pay this month.
 - "can_spend": a question about how much is left to spend this month.
 - "invoices": a question about credit card bills ("qual o valor da minha fatura?", "quanto tá o cartão?"): the answer lists every card's bill and the total.
-- Questions about a whole week or month are "none" (not supported yet).
+- "spent_month": a question about how much was spent in a whole month ("quanto gastei no mês?", "gastos de outubro", "quanto foi de avulsos?"). Put any day of that month in "date" (this month when none is named).
+- Questions about a whole week are "none" (not supported yet).
 - "none": anything else (greetings, unclear text, several different purchases in one message, no amount). Never guess an amount.
 
 For "entry":
@@ -74,7 +82,7 @@ For "entry":
 - card_name / account_name: copy the exact name from the user's lists when the message refers to one, else null.
 - installments: number of installments for card purchases, 1 when not said.
 
-For other intents fill the entry fields with neutral values: kind "EXPENSE", amount_reais 0, description "", method "account", names null, installments 1, and date = the day asked about for "spent"/"income", today otherwise.
+For other intents fill the entry fields with neutral values: kind "EXPENSE", amount_reais 0, description "", method "account", names null, installments 1, and date = the day asked about for "spent"/"income", a day of the month asked about for "spent_month", today otherwise.
 
 Answer only with the JSON object.`;
 
@@ -97,6 +105,8 @@ export function toParsed(r, { today, cards = [], accounts = [] }) {
     const date = validDay(r.date);
     return date ? { type: "query", query: r.intent === "spent" ? "spent_on" : "income_on", date, viaAI: true } : null;
   }
+  // The part of the spending asked about (avulsos, cartão, contas) is read from the message by the rules.
+  if (r.intent === "spent_month") return { type: "query", query: "spent_month", month: (validDay(r.date) ?? today).slice(0, 7), viaAI: true };
   if (r.intent !== "entry") return null;
 
   const amountCents = Math.round(r.amount_reais * 100);
@@ -139,7 +149,7 @@ async function readWithGemini(prompt) {
       response_format: { type: "text", mime_type: "application/json", schema: READING_JSON_SCHEMA },
       generation_config: { thinking_level: "minimal", max_output_tokens: 1024 },
     },
-    { timeout_ms: TIMEOUT_MS },
+    { timeout_ms: TIMEOUT_MS, retries: { strategy: "none" } },
   );
   if (!interaction.output_text) {
     logger.warn("Telegram AI (Gemini) gave no text", { status: interaction.status });
@@ -155,7 +165,7 @@ async function readWithGemini(prompt) {
 
 let anthropic;
 async function readWithClaude(prompt) {
-  anthropic ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: TIMEOUT_MS, maxRetries: 1 });
+  anthropic ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: TIMEOUT_MS, maxRetries: 0 });
   const response = await anthropic.messages.parse({
     model: env.ANTHROPIC_MODEL || "claude-haiku-5-5",
     max_tokens: 2048,
@@ -190,7 +200,13 @@ export async function interpret(text, ctx) {
     `<message>${String(text).slice(0, 300)}</message>`,
   ].join("\n");
   try {
-    const reading = provider === "gemini" ? await readWithGemini(prompt) : await readWithClaude(prompt);
+    // Hard stop on top of the SDK timeouts, whatever the SDK does inside.
+    let timer;
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Object.assign(new Error("AI deadline"), { name: "TimeoutError" })), TIMEOUT_MS + 1_000);
+    });
+    const call = provider === "gemini" ? readWithGemini(prompt) : readWithClaude(prompt);
+    const reading = await Promise.race([call, deadline]).finally(() => clearTimeout(timer));
     return toParsed(reading, ctx);
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) logger.error("Telegram AI: invalid ANTHROPIC_API_KEY");

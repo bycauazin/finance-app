@@ -58,7 +58,8 @@ export function CategoryFormDialog({ open, onClose, kind, parent, category, onSa
     }
   }
 
-  const title = editing ? "Editar categoria" : parent ? `Nova subcategoria de ${parent.name}` : kind === "INCOME" ? "Nova categoria de receita" : "Nova categoria de despesa";
+  const kindLabel = { INCOME: "receita", EXPENSE: "despesa", WISH: "desejos" }[kind];
+  const title = editing ? "Editar categoria" : parent ? `Nova subcategoria de ${parent.name}` : `Nova categoria de ${kindLabel}`;
 
   return (
     <Dialog

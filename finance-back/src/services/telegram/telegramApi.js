@@ -32,6 +32,10 @@ export const telegramApi = {
   editMessage(chatId, messageId, text, buttons) {
     return call("editMessageText", { chat_id: chatId, message_id: messageId, text, parse_mode: "HTML", ...keyboard(buttons ?? []) });
   },
+  /** "digitando…" under the chat name for a few seconds. */
+  sendChatAction(chatId, action) {
+    return call("sendChatAction", { chat_id: chatId, action });
+  },
   answerCallback(callbackQueryId, text) {
     return call("answerCallbackQuery", { callback_query_id: callbackQueryId, ...(text ? { text } : {}) });
   },

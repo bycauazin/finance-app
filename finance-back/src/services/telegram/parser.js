@@ -9,6 +9,7 @@ import { addDays, isCivilDate, parseCivilDate, toCivilDate } from "../../utils/d
  *
  * Result:
  *   { type: "query", query: "spent_on" | "income_on", date } (the day asked about: hoje, ontem, dia 20, 20/11)
+ *   { type: "query", query: "spent_month", month: "YYYY-MM", filter: "one_off" | "card" | "bills" | null }
  *   { type: "query", query: "balance" | "to_pay" | "can_spend" | "help" }
  *   { type: "entry", kind: "EXPENSE" | "EXTRA_INCOME", amountCents, description,
  *     date, method: "account" | "card", cardId, accountId, installments }
@@ -31,12 +32,38 @@ const SPENT = String.raw`(gastei|gastou|gastamos|gasto|gastos|saiu|sairam|paguei
 const INCOME = String.raw`(entrou|entraram|recebi|ganhei|caiu|entrada|entradas|recebimento|recebimentos)`;
 // The day a question is about. Also "dia 20" and "20/11" (no amount in a question, so they are dates).
 const TODAY = String.raw`(hoje|do dia|de hoje|ontem|anteontem|dia \d{1,2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)`;
+// The month a question is about: "esse mês", "mês passado", "em outubro".
+const MONTH_NAMES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const MONTH_WORD = String.raw`(mes|${MONTH_NAMES.join("|")})`;
+const SPENDING_FILTERS = [
+  ["one_off", /\b(avulsos?|pix|debito|dinheiro)\b/],
+  ["card", /\b(cartao|cartoes|credito)\b/],
+  ["bills", /\b(contas?|fix[ao]s|boletos?)\b/],
+];
+
+/** "avulsos", "cartão" or "contas" in a month question: what part of the spending to list (null = all). */
+export function spendingFilter(text) {
+  const t = strip(String(text ?? ""));
+  return SPENDING_FILTERS.find(([, re]) => re.test(t))?.[0] ?? null;
+}
+
+/** "YYYY-MM" the question is about: the named month (last time it happened), "mês passado", or this month. */
+export function monthAsked(t, today) {
+  const [year, month] = today.split("-").map(Number);
+  if (/\bmes passado\b/.test(t)) return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`;
+  const named = MONTH_NAMES.findIndex((name) => new RegExp(String.raw`\b${name}\b`).test(t)) + 1;
+  if (named) return `${named > month ? year - 1 : year}-${String(named).padStart(2, "0")}`;
+  return today.slice(0, 7);
+}
+
 const QUERIES = [
   ["help", /^\/?(ajuda|help|comandos|menu|exemplos?)\b|^\/start$|\bo que (voce|vc) (faz|sabe)\b|\bcomo (te )?(uso|usar|funciona)\b/],
   // "minhas faturas", "qual o valor da fatura?" (paying one is "paguei a fatura…", handled as a bill)
   ["invoices", /^(?!.*\b(paguei|pago|paga|quitei|pagar)\b).*\bfaturas?\b/],
   ["to_pay", /\b(falta|faltam)\b.*\bpagar\b|\bcontas? (a|pra|para) pagar\b|\bo que (eu )?(tenho|preciso) (que |de )?pagar\b|\b(proximas|proximos) (contas|vencimentos)\b|\bvencimentos?\b|\bcontas? em aberto\b|\bo que (vence|ta vencendo)\b/],
   ["can_spend", /\b(posso|da pra|consigo|pode) gastar\b|\b(quanto|qnto|qto) (me )?sobra\b|\bsobra (do|no|esse|este) mes\b|\bcomo (ta|esta|estou) (o )?(meu )?mes\b|\bvai sobrar\b/],
+  // "quanto gastei no mês?", "gastos de outubro", "quanto gastei com avulsos" (no day named = the month)
+  ["spent_month", new RegExp(String.raw`^\/mes\b|\b${SPENT}\b.*\b(${MONTH_WORD}|avulsos?)\b|\b${MONTH_WORD}\b.*\b${SPENT}\b`)],
   ["spent_on", new RegExp(String.raw`^\/(hoje|gastos)\b|\b${SPENT}\b.*\b${TODAY}\b|\b${TODAY}\b.*\b${SPENT}\b`)],
   ["income_on", new RegExp(String.raw`^\/entradas\b|\b${INCOME}\b.*\b${TODAY}\b|\b${TODAY}\b.*\b${INCOME}\b`)],
   ["balance", /^\/saldo\b|\bsaldos?\b|\bquanto (eu )?tenho\b|\bquanto (tem|ta|esta) na conta\b|\bquanto de dinheiro\b|\bdinheiro (eu )?tenho\b/],
@@ -73,6 +100,30 @@ function findAmount(t) {
     if (cents && cents > 0) return { cents, text: m[0] };
   }
   return null;
+}
+
+// "quero comprar um ps5 de 4000", "desejo: alexa", "lista de desejos saco de pancadas 350"
+const WISH_RE = /^(?:quero comprar|vou querer comprar|preciso comprar|desejo:|lista de desejos:?|adicionar? (?:na|à|a) lista(?: de desejos)?:?|add desejo:?)\s+(.+)$/i;
+
+/** A wish to add to the list: { type: "wish", name, estimatedCents } (estimate null when no amount). */
+function parseWish(original) {
+  const m = original.match(WISH_RE);
+  if (!m) return null;
+  let rest = m[1].trim();
+  const amount = findAmount(rest.toLowerCase());
+  if (amount) {
+    const at = rest.toLowerCase().indexOf(amount.text);
+    rest = `${rest.slice(0, at)} ${rest.slice(at + amount.text.length)}`;
+  }
+  let name = rest.replace(/\br\$\s*/gi, " ").replace(/^\s*(?:um|uma|uns|umas|o|a|os|as)\s+/i, "").replace(/\s+/g, " ").trim();
+  // Leftovers around the removed amount: "por R$ 349 reais", "de uns 4000".
+  for (let before = ""; before !== name; ) {
+    before = name;
+    name = name.replace(/\s+(?:de|por|tipo|uns|umas|mais ou menos|reais|conto|contos|pila|r\$)$/i, "").trim();
+  }
+  name = name.slice(0, 60);
+  if (!name) return null;
+  return { type: "wish", name: name.charAt(0).toUpperCase() + name.slice(1), estimatedCents: amount?.cents ?? null };
 }
 
 function findInstallments(t) {
@@ -167,10 +218,14 @@ export function parseMessage(message, { today, cards = [], accounts = [] }) {
   const t = strip(original).replace(/\s+/g, " ");
   if (!t) return { type: "unknown", reason: "empty" };
 
+  const wish = parseWish(original);
+  if (wish) return wish;
+
   const amount = findAmount(t);
   if (!amount) {
     for (const [query, re] of QUERIES) {
       if (!re.test(t)) continue;
+      if (query === "spent_month") return { type: "query", query, month: monthAsked(t, today), filter: spendingFilter(t) };
       return query === "spent_on" || query === "income_on" ? { type: "query", query, date: findDate(t, today).date } : { type: "query", query };
     }
     return { type: "unknown", reason: "no_amount" };

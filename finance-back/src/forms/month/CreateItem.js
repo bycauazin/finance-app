@@ -21,6 +21,10 @@ export default class CreateItem extends BaseForm {
         paid: z.boolean().optional(),
         paidAt: civilDateSchema.optional(),
         accountId: z.uuid().nullable().optional(),
+        wishId: z.uuid().optional(),
+      }).refine((data) => !data.wishId || (data.kind === "EXPENSE" && data.paid === true), {
+        path: ["wishId"],
+        error: "O desejo só pode ser vinculado a uma saída paga.",
       }),
     };
   }

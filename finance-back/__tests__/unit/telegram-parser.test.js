@@ -138,3 +138,24 @@ describe("Telegram parser: likely typos", () => {
     expect(parse(text)).toMatchObject({ type: "entry", suspect: false });
   });
 });
+
+describe("Telegram parser: spending of a month", () => {
+  it.each([
+    ["quanto gastei no mês com avulsos", { month: "2026-11", filter: "one_off" }],
+    ["quanto gastei esse mês?", { month: "2026-11", filter: null }],
+    ["quanto gastei com avulsos", { month: "2026-11", filter: "one_off" }],
+    ["gastos de outubro no cartão", { month: "2026-10", filter: "card" }],
+    ["quanto gastei mês passado", { month: "2026-10", filter: null }],
+    ["quanto gastei em dezembro", { month: "2025-12", filter: null }],
+    ["quais contas paguei esse mês", { month: "2026-11", filter: "bills" }],
+    ["/mes", { month: "2026-11", filter: null }],
+  ])("%s", (text, expected) => {
+    expect(parse(text)).toEqual({ type: "query", query: "spent_month", ...expected });
+  });
+
+  it("a day or 'posso gastar' is still its own question", () => {
+    expect(parse("quanto gastei hoje")).toMatchObject({ query: "spent_on" });
+    expect(parse("quanto posso gastar esse mês")).toMatchObject({ query: "can_spend" });
+    expect(parse("gastei 30 no mercado esse mês")).toMatchObject({ type: "entry", amountCents: 3000 });
+  });
+});

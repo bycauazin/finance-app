@@ -5,6 +5,7 @@ import MonthItemDao from "../daos/MonthItemDao.js";
 import PrepaymentDao from "../daos/PrepaymentDao.js";
 import RecurringItemDao from "../daos/RecurringItemDao.js";
 import { withTransaction } from "../database/transaction.js";
+import WishService from "./WishService.js";
 import { ConflictError, NotFoundError, ValidationError, isUniqueViolation } from "../shared/errors.js";
 import { installmentIn, installmentSchedule, invoiceMonthFor, lastInstallmentMonth, prepaidFrom } from "../utils/cardUtils.js";
 import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, dbToCivilDate, dbToYearMonth, dueDateIn, todayIn, yearMonthToDb } from "../utils/dateUtils.js";
@@ -398,6 +399,9 @@ class CardService {
       const data = this.purchaseValues(card, { ...input, categoryId: await CategoryService.resolveFor(userId, input.categoryId, "EXPENSE", { tx }) });
       await this.assertInvoicesOpen(userId, card, installmentSchedule({ ...data, firstMonth: dbToYearMonth(data.firstMonth) }), { tx });
       const purchase = await CardPurchaseDao.create(userId, { ...data, cardId }, { tx });
+      if (input.wishId) {
+        await WishService.recordPurchase(userId, input.wishId, { date: input.purchaseDate, actualCents: purchase.totalCents, paymentMethod: "CREDIT" }, { tx });
+      }
       await this.refreshInvoices(userId, cardId, { tx });
       const lines = this.linesByMonth(await MonthItemDao.listByCard(userId, cardId, {}, { tx }));
       return this.purchaseDto(card, purchase, lines);

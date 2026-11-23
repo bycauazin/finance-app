@@ -90,7 +90,7 @@ export const ACCOUNT_GROUP = Object.freeze({
 
 // ───────────── Categories ─────────────
 
-export const CATEGORY_KINDS = ["INCOME", "EXPENSE"];
+export const CATEGORY_KINDS = ["INCOME", "EXPENSE", "WISH"];
 
 /**
  * Categories created for every new user, in groups (a group may have
@@ -136,6 +136,15 @@ export const DEFAULT_CATEGORIES = Object.freeze([
   { kind: "EXPENSE", name: "Família", icon: "user-round", color: "#c98a5a" },
   { kind: "EXPENSE", name: "Dívidas e empréstimos", icon: "hand-coins", color: "#8b6fd1" },
   { kind: "EXPENSE", name: "Outros", icon: "circle-ellipsis", color: "#8a93a6" },
+  { kind: "WISH", name: "Casa", icon: "house", color: "#c77d4f" },
+  { kind: "WISH", name: "Utilidade", icon: "wrench", color: "#578cff" },
+  { kind: "WISH", name: "Saúde", icon: "heart-pulse", color: "#2ba39a" },
+  { kind: "WISH", name: "Esporte", icon: "dumbbell", color: "#4f9d7e" },
+  { kind: "WISH", name: "Tecnologia", icon: "laptop", color: "#5b8fd1" },
+  { kind: "WISH", name: "Lazer", icon: "party-popper", color: "#d16fa8" },
+  { kind: "WISH", name: "Educação", icon: "graduation-cap", color: "#7b8cde" },
+  { kind: "WISH", name: "Viagem", icon: "plane", color: "#4fa3a3" },
+  { kind: "WISH", name: "Outros", icon: "circle-ellipsis", color: "#8a93a6" },
 ]);
 
 // ───────────── Monthly sheet ─────────────

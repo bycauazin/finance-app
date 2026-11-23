@@ -1,5 +1,6 @@
 import { Archive, ArchiveRestore, CornerDownRight, Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { Badge, Card } from "@/components/ui/Layout";
@@ -16,6 +17,7 @@ import { CategoryFormDialog } from "./CategoryFormDialog";
 const KINDS = [
   { value: "EXPENSE", label: "Despesas" },
   { value: "INCOME", label: "Receitas" },
+  { value: "WISH", label: "Desejos" },
 ];
 
 function CategoryActions({ category, isChild, onAddChild, onEdit, onArchive, onDelete }) {
@@ -47,7 +49,14 @@ function CategoryActions({ category, isChild, onAddChild, onEdit, onArchive, onD
 
 export function CategoriesSettings() {
   const toast = useToast();
-  const [kind, setKind] = useState("EXPENSE");
+  const [params, setParams] = useSearchParams();
+  const kind = params.get("tipo") === "desejos" ? "WISH" : params.get("tipo") === "receitas" ? "INCOME" : "EXPENSE";
+  function selectKind(value) {
+    const next = new URLSearchParams(params);
+    if (value === "EXPENSE") next.delete("tipo");
+    else next.set("tipo", value === "WISH" ? "desejos" : "receitas");
+    setParams(next, { replace: true });
+  }
   const [showArchived, setShowArchived] = useState(false);
   const { data: categories, error, loading, reload } = useApi("/categories", { kind, includeArchived: showArchived });
   const [form, setForm] = useState({ open: false, parent: null, category: null });
@@ -107,7 +116,7 @@ export function CategoriesSettings() {
               role="tab"
               type="button"
               aria-selected={kind === k.value}
-              onClick={() => setKind(k.value)}
+              onClick={() => selectKind(k.value)}
               className={cn("px-4 py-2 text-sm transition-colors", kind === k.value ? "bg-accent-soft text-fg" : "text-muted hover:text-fg")}
             >
               {k.label}
@@ -126,7 +135,9 @@ export function CategoriesSettings() {
       </div>
 
       <p className="text-[13px] text-subtle">
-        Categorias em uso não podem ser excluídas — arquive-as para escondê-las de novos lançamentos sem alterar o histórico.
+        {kind === "WISH"
+          ? "Use estas categorias para organizar a Lista de desejos. Ao arquivar uma, ela continua nos desejos que já a usam."
+          : "Categorias em uso não podem ser excluídas — arquive-as para escondê-las de novos lançamentos sem alterar o histórico."}
       </p>
 
       <Card>

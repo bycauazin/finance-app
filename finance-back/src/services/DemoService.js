@@ -9,9 +9,12 @@ import logger from "./logger.js";
 import MonthService from "./MonthService.js";
 import RecurringService from "./RecurringService.js";
 import UserService from "./UserService.js";
+import WishService from "./WishService.js";
 
 /** How many closed months the demo shows before the current one. */
 const HISTORY_MONTHS = 3;
+
+const RUNNING_SHOES = "Tênis de corrida";
 
 /** Card purchases by month offset (0 = current month): [day, description, cents, installments, category, icon, color]. */
 const PURCHASES = {
@@ -22,7 +25,7 @@ const PURCHASES = {
     [22, "Uber", 3_420, 1, "Uber e 99", "car", "#4fb3c8"],
   ],
   [-2]: [
-    [6, "Tênis de corrida", 45_000, 3, "Compras", "shopping-bag", "#d16570"],
+    [6, RUNNING_SHOES, 45_000, 3, "Compras", "shopping-bag", "#d16570"],
     [11, "iFood", 8_940, 1, "Lanches e delivery", "utensils", "#e0843c"],
     [18, "Uber", 2_860, 1, "Uber e 99", "car", "#4fb3c8"],
     [25, "Cinema", 7_200, 1, "Lazer", "party-popper", "#d16570"],
@@ -39,6 +42,14 @@ const PURCHASES = {
     [12, "Presente de aniversário", 15_000, 1, "Família", "gift", "#c98a5a"],
   ],
 };
+
+const PLANNED_WISHES = [
+  { name: "Bica para o banheiro", categoryName: "Casa", priority: "HIGH", estimatedCents: 12_990 },
+  { name: "Armário de banheiro com espelho", categoryName: "Casa", priority: "HIGH", estimatedCents: 45_990 },
+  { name: "Saco de pancadas", categoryName: "Esporte", priority: "MEDIUM", estimatedCents: 34_990 },
+  { name: "Alexa", categoryName: "Tecnologia", priority: "LOW", estimatedCents: 29_990 },
+  { name: "PS5", categoryName: "Lazer", priority: "LOW", estimatedCents: 379_990 },
+];
 
 /** Market paid with the meal benefit card (Caju), by month offset: [day, cents]. */
 const MARKET = { [-3]: [[4, 31_240], [19, 18_790]], [-2]: [[3, 28_910], [17, 21_350]], [-1]: [[5, 33_480], [21, 16_220]], 0: [[6, 26_420]] };
@@ -136,12 +147,22 @@ class DemoService {
     await fixed({ kind: "EXPENSE", name: "Netflix", amountCents: 4_490, dayOfMonth: 12, icon: "tv", color: "#4fa3a3", categoryId: subscriptions, cardId: card.id });
     await fixed({ kind: "EXPENSE", name: "Spotify", amountCents: 2_190, dayOfMonth: 12, icon: "music", color: "#4fa3a3", categoryId: subscriptions, cardId: card.id });
 
+    for (const { categoryName, ...wish } of PLANNED_WISHES) {
+      await WishService.create(userId, { ...wish, categoryId: await category("WISH", categoryName) });
+    }
+    const shoes = await WishService.create(userId, {
+      name: RUNNING_SHOES, categoryId: await category("WISH", "Esporte"), priority: "MEDIUM", estimatedCents: 49_990,
+    });
+
     // ───── Card purchases (all before any invoice is paid) ─────
     for (const ym of monthRange(first, current)) {
       for (const [day, description, totalCents, installmentCount, cat, icon, color] of PURCHASES[-offsetOf(ym)] ?? []) {
         const purchaseDate = dateIn(ym, day);
         if (!happened(purchaseDate)) continue;
-        await CardService.createPurchase(userId, card.id, { description, totalCents, installmentCount, purchaseDate, icon, color, categoryId: purchaseCategory[cat] });
+        await CardService.createPurchase(userId, card.id, {
+          description, totalCents, installmentCount, purchaseDate, icon, color, categoryId: purchaseCategory[cat],
+          wishId: description === RUNNING_SHOES ? shoes.id : undefined,
+        });
       }
     }
 

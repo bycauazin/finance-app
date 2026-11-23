@@ -22,7 +22,7 @@ export default class CreatePurchase extends BaseForm {
   static get schemas() {
     return {
       params: idParams,
-      body: z.object(purchaseFields).refine(enoughCents, { path: ["totalCents"], error: "Cada parcela precisa ter pelo menos 1 centavo." }),
+      body: z.object({ ...purchaseFields, wishId: z.uuid().optional() }).refine(enoughCents, { path: ["totalCents"], error: "Cada parcela precisa ter pelo menos 1 centavo." }),
     };
   }
 }

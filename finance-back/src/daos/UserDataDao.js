@@ -8,7 +8,7 @@ class UserDataDao {
   async exportAll(userId) {
     const where = { where: { userId } };
     const byDate = { ...where, orderBy: { createdAt: "asc" } };
-    const [user, settings, accounts, categories, recurringItems, monthItems, accountEntries, creditCards, cardPurchases, loans, prepayments, debts, debtPayments, auditLogs] =
+    const [user, settings, accounts, categories, recurringItems, monthItems, accountEntries, creditCards, cardPurchases, loans, prepayments, debts, debtPayments, wishes, auditLogs] =
       await prisma.$transaction([
         prisma.user.findUnique({
           where: { id: userId },
@@ -39,9 +39,10 @@ class UserDataDao {
         prisma.installmentPrepayment.findMany(byDate),
         prisma.debt.findMany(byDate),
         prisma.debtPayment.findMany(byDate),
+        prisma.wish.findMany(byDate),
         prisma.auditLog.findMany(byDate),
       ]);
-    return { user, settings, accounts, categories, recurringItems, monthItems, accountEntries, creditCards, cardPurchases, loans, prepayments, debts, debtPayments, auditLogs };
+    return { user, settings, accounts, categories, recurringItems, monthItems, accountEntries, creditCards, cardPurchases, loans, prepayments, debts, debtPayments, wishes, auditLogs };
   }
 }
 

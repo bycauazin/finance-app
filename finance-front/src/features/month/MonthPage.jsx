@@ -9,6 +9,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { PurchaseFormDialog } from "@/features/cards/PurchaseFormDialog";
 import { TransferDialog } from "@/features/accounts/MoneyMoveDialogs";
 import { DebtFormDialog } from "@/features/debts/DebtDialogs";
+import { WishList } from "@/features/wishes/WishList";
 import { FirstSteps } from "@/features/help/FirstSteps";
 import { QuickEntryDialog } from "@/features/quick/QuickEntryDialog";
 import { LoanFormDialog } from "@/features/loans/LoanFormDialog";
@@ -511,6 +512,8 @@ export function MonthPage() {
               <ChevronRight className="size-4 text-muted" aria-hidden />
             </Link>
           )}
+
+          <WishList accounts={accounts.data} cards={cards.data} onExpenseSaved={refresh} />
 
           {month === currentMonth() && data?.month === month && (
             <FirstSteps

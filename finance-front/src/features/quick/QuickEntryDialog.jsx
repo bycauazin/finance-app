@@ -68,9 +68,9 @@ function Segmented({ value, onChange, options, label }) {
  * "Saiu de" — its credit counts as income, its purchases as spending.
  * - Entrada (empréstimo) → money from a loan / FGTS advance: in the account,
  *   but not income (outside the salary result and the extras).
- * @param {{ open, onClose, onSaved, mode: "expense" | "income", accounts?: object[], cards?: object[] }} props
+ * @param {{ open, onClose, onSaved, mode: "expense" | "income", accounts?: object[], cards?: object[], wish?: object }} props
  */
-export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards }) {
+export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards, wish }) {
   const toast = useToast();
   const income = mode === "income";
   const usableAccounts = (accounts ?? []).filter((a) => a.isActive);
@@ -101,9 +101,10 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
 
   useEffect(() => {
     if (!open) return;
-    setAmount(0);
-    setName("");
-    setDate(today());
+    // From the wish list: starts at the estimate, corrected only when the real price was different.
+    setAmount(wish?.estimatedCents ?? 0);
+    setName(wish?.name ?? "");
+    setDate(wish?.purchasedOn ?? today());
     setMethod("debit");
     setIncomeType("money");
     setAccountId(primaryId);
@@ -127,6 +128,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
 
   async function submit(e) {
     e.preventDefault();
+    if (saving) return;
     const fieldErrors = {};
     if (amount <= 0) fieldErrors.amountCents = "Informe o valor.";
     if (!name.trim()) fieldErrors.name = loanIn ? "De onde veio? Ex.: Empréstimo Nubank" : income ? "De onde veio? Ex.: Freela" : "Com o que gastou? Ex.: Mercado";
@@ -143,7 +145,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
       if (credit) {
         const res = await api(`/cards/${card.id}/purchases`, {
           method: "POST",
-          body: { description, totalCents, installmentCount: count, purchaseDate: date, icon, color, categoryId: category?.id ?? null },
+          body: { description, totalCents, installmentCount: count, purchaseDate: date, icon, color, categoryId: category?.id ?? null, wishId: wish?.id },
         });
         rememberCard(card.id);
         toast.success(
@@ -165,6 +167,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
             paid: true,
             paidAt: date,
             accountId: accountId || null,
+            wishId: wish?.id,
           },
         });
         const account = usableAccounts.find((a) => a.id === accountId);
@@ -184,7 +187,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={() => { if (!saving) onClose(); }}
       size="sm"
       title={income ? "Registrar entrada" : "Registrar saída"}
       description={income ? "Freela, venda, reembolso, empréstimo, Caju…" : "Pix, débito, Caju ou cartão de crédito."}
@@ -203,7 +206,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
         <div className="flex flex-col items-center gap-0.5 rounded-[12px] bg-sunk px-4 py-2.5 sm:gap-1 sm:py-4">
           <span className={cn("flex items-center gap-1.5 text-[13px] font-[560]", income ? "text-paid" : "text-accent")}>
             {income ? <ArrowDownLeft className="size-3.5" aria-hidden /> : <ArrowUpRight className="size-3.5" aria-hidden />}
-            {income ? "Entrou" : perInstallment ? "Valor de cada parcela" : "Saiu"}
+            {income ? "Entrou" : perInstallment ? "Valor de cada parcela" : wish ? "Valor real da compra" : "Saiu"}
           </span>
           <MoneyInput
             aria-label="Valor"

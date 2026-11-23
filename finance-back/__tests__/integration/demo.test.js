@@ -28,6 +28,15 @@ describe("demonstration accounts", () => {
     const accounts = await agent.get("/api/v1/accounts");
     expect(accounts.body.data.map((a) => a.name)).toEqual(expect.arrayContaining(["Nubank", "Itaú", "Caju", "Reserva de emergência", "Tesouro Selic"]));
 
+    const { body: wishes } = await agent.get("/api/v1/wishes").expect(200);
+    expect(wishes.meta.totals).toMatchObject({ pendingCount: 5, estimatedCount: 5, estimatedCents: 503_950, boughtDifferenceCents: -4_990 });
+    const categories = (await agent.get("/api/v1/categories?kind=WISH").expect(200)).body.data;
+    const home = categories.find((row) => row.name === "Casa");
+    expect(wishes.data).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "Bica para o banheiro", priority: "HIGH", categoryId: home.id, purchasedOn: null }),
+      expect.objectContaining({ name: "Tênis de corrida", actualCents: 45_000, paymentMethod: "CREDIT", purchasedOn: expect.any(String) }),
+    ]));
+
     // Closed months: everything with a due date was paid; the salary came in.
     const demo = await prisma.user.findUnique({ where: { email: res.body.data.user.email } });
     const items = await prisma.monthItem.findMany({ where: { userId: demo.id } });

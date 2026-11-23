@@ -9,15 +9,16 @@ import { AppError } from "../../shared/errors.js";
 import { changesOf, runWithHistory } from "../../shared/history.js";
 import { colorForIcon, suggestCategory, suggestIcon } from "../../shared/suggestions.js";
 import { invoiceMonthFor } from "../../utils/cardUtils.js";
-import { currentYearMonth, todayIn } from "../../utils/dateUtils.js";
+import { currentYearMonth, daysInMonth, dbToCivilDate, todayIn } from "../../utils/dateUtils.js";
 import AccountService from "../AccountService.js";
 import CardService from "../CardService.js";
 import HistoryService from "../HistoryService.js";
 import logger from "../logger.js";
 import MonthService from "../MonthService.js";
+import WishService from "../WishService.js";
 import AuthTokenService from "../security/AuthTokenService.js";
 import * as msg from "./messages.js";
-import { paymentDetails, parseMessage } from "./parser.js";
+import { paymentDetails, parseMessage, spendingFilter } from "./parser.js";
 import { matchBills, paymentPlan } from "./bills.js";
 import { aiEnabled, interpret } from "./ai.js";
 import { telegramApi } from "./telegramApi.js";
@@ -63,6 +64,13 @@ class TelegramService {
   /** Handles one update. Never throws: Telegram would send it again and again. */
   async handleUpdate(update) {
     try {
+      // Telegram resends an update when the answer was slow or failed. The same
+      // update is handled once: no second summary, no line of the chat held up.
+      if (Number.isInteger(update.update_id)) {
+        const now = Date.now();
+        const seen = await RequestCounterDao.increment(`telegram-update:${update.update_id}`, new Date(now - (now % 3_600_000)));
+        if (seen > 1) return;
+      }
       if (update.callback_query) await this.onButton(update.callback_query);
       else if (update.message?.text && update.message.chat?.type === "private") await this.onMessage(update.message);
     } catch (error) {
@@ -97,9 +105,10 @@ class TelegramService {
 
     const today = todayIn();
     const [cards, accounts] = await Promise.all([CreditCardDao.list(user.id).then((cs) => cs.filter((c) => c.isActive)), AccountDao.list(user.id)]);
-    const ctx = { today, cards, accounts };
+    const ctx = { today, cards, accounts, chatId };
     let parsed = parseMessage(text.replace(/^\/\w+@\w+/, (c) => c.split("@")[0]), ctx);
     if (parsed.type === "query") return telegramApi.sendMessage(chatId, await this.answer(user, parsed, today));
+    if (parsed.type === "wish") return this.addWish(chatId, user.id, parsed);
 
     // "Paguei a internet", "paguei 45 da professora", "paguei a fatura do nubank": a bill of the month, not a new expense.
     const mayPayBill = (parsed.type === "entry" && parsed.kind === "EXPENSE") || (parsed.type === "unknown" && parsed.reason !== "empty");
@@ -117,7 +126,7 @@ class TelegramService {
       if (reading?.type === "limit") {
         if (parsed.type === "unknown") return telegramApi.sendMessage(chatId, msg.aiLimit());
       } else if (reading) {
-        parsed = reading;
+        parsed = reading.query === "spent_month" ? { ...reading, filter: spendingFilter(text) } : reading;
         // The AI's cleaner description may name a bill the typo hid ("profesora de ingles").
         if (parsed.type === "entry" && parsed.kind === "EXPENSE") {
           const handled = await this.tryBill(chatId, user, parsed.description, parsed, ctx, text);
@@ -136,6 +145,8 @@ class TelegramService {
     const now = Date.now();
     const used = await RequestCounterDao.increment(`telegram-ai:${userId}`, new Date(now - (now % 3_600_000)));
     if (used > AI_PER_HOUR) return { type: "limit" };
+    // "digitando…" in the chat while the AI reads (it can take a few seconds).
+    if (ctx.chatId) telegramApi.sendChatAction(ctx.chatId, "typing").catch(() => {});
     return interpret(text, ctx);
   }
 
@@ -171,6 +182,7 @@ class TelegramService {
         today,
       );
     }
+    if (query === "spent_month") return msg.spentMonth(await this.monthSpending(user.id, q.month, today), q.month, q.filter ?? null, today);
     if (query === "income_on") return msg.incomeOn(await TelegramDao.incomeOn(user.id, date), date, today);
     if (query === "to_pay") return msg.toPay({ bills: await this.openBills(user.id) }, today);
     if (query === "can_spend") return msg.canSpend(await this.monthLeft(user.id));
@@ -179,6 +191,22 @@ class TelegramService {
       return msg.invoices([...month.carryOver, ...month.items].filter((i) => i.source === "CARD_INVOICE" && i.status !== "SKIPPED"), today);
     }
     return msg.balance(await AccountService.list(user.id, {}));
+  }
+
+  /** What was spent in a month (until today when it is the current one), split as the answer shows it. */
+  async monthSpending(userId, ym, today) {
+    const [year, month] = ym.split("-").map(Number);
+    const last = `${ym}-${String(daysInMonth(year, month)).padStart(2, "0")}`;
+    const to = last < today ? last : today;
+    const [paid, purchases] = await Promise.all([TelegramDao.paidExpensesBetween(userId, `${ym}-01`, to), TelegramDao.purchasesBetween(userId, `${ym}-01`, to)]);
+    const lines = paid.map((i) => ({ ...i, paidAt: dbToCivilDate(i.paidAt) }));
+    const bought = purchases.map((p) => ({ ...p, purchaseDate: dbToCivilDate(p.purchaseDate) }));
+    return {
+      oneOff: lines.filter((i) => i.source === "ONE_OFF"),
+      bills: lines.filter((i) => i.source !== "ONE_OFF"),
+      cardOnce: bought.filter((p) => p.installmentCount === 1),
+      cardInstallments: bought.filter((p) => p.installmentCount > 1),
+    };
   }
 
   // ── Bills of the month ──
@@ -193,15 +221,8 @@ class TelegramService {
   }
 
   /** The "Sobra no mês" of the Início screen: everyday accounts + salary to come − bills to pay. */
-  async monthLeft(userId) {
-    const [accounts, month] = await Promise.all([AccountService.list(userId, {}), MonthService.get(userId, currentYearMonth())]);
-    const availableCents = accounts.items.filter((a) => a.isActive && a.group === "available").reduce((t, a) => t + a.currentBalanceCents, 0);
-    const toReceiveCents = Math.max(0, month.summary.salary.plannedCents - month.summary.salary.receivedCents);
-    const carryCents = month.carryOver
-      .filter((i) => i.kind === "EXPENSE" && i.status === "PENDING")
-      .reduce((t, i) => t + Math.max(0, i.amountCents - (i.advancedCents ?? 0)), 0);
-    const toPayCents = month.summary.expenses.remainingCents + carryCents;
-    return { availableCents, toReceiveCents, toPayCents, leftCents: availableCents + toReceiveCents - toPayCents };
+  monthLeft(userId) {
+    return MonthService.leftThisMonth(userId);
   }
 
   /**
@@ -311,11 +332,27 @@ class TelegramService {
     return TelegramDao.createDraft(userId, payload, new Date(Date.now() + DRAFT_TTL_MINUTES * 60_000));
   }
 
+  /** "quero comprar X": straight into the wish list (medium priority, no category; changed in the app). */
+  async addWish(chatId, userId, { name, estimatedCents }) {
+    const wish = await runWithHistory(async (context) => {
+      const created = await WishService.create(userId, { name, priority: "MEDIUM", estimatedCents });
+      await HistoryService.save(userId, changesOf(context)).catch((error) => logger.error("History not saved (Telegram)", { userId, error }));
+      return created;
+    });
+    return telegramApi.sendMessage(chatId, msg.wishAdded(wish));
+  }
+
   /** Sends (or edits `messageId` into) the summary with Salvar / Cancelar. */
   async showDraft(chatId, messageId, userId, draft, today) {
+    // An expense that looks like a pending wish ("comprei a alexa 320"): offer to check it off.
+    if (draft.kind === "EXPENSE" && draft.wishOffer === undefined) {
+      const wish = await WishService.matchPending(userId, draft.description);
+      draft = { ...draft, wishOffer: wish ? { id: wish.id, name: wish.name } : null };
+    }
     const row = await this.saveDraft(userId, draft);
     const buttons = [[{ text: "✅ Salvar", data: `save:${row.id}` }, { text: "✖️ Cancelar", data: `cancel:${row.id}` }]];
-    const text = `${msg.draftSummary(draft, today)}\n\n<i>Algo errado? Cancele e mande de novo.</i>`;
+    if (draft.wishOffer && !draft.wishId) buttons.push([{ text: `⭐ É o desejo “${draft.wishOffer.name.slice(0, 30)}”`, data: `wish:${row.id}` }]);
+    const text = `${msg.draftSummary(draft, today)}${draft.wishId ? `\n⭐ Vai para as conquistas: <b>${msg.esc(draft.wishOffer.name)}</b>` : ""}\n\n<i>Algo errado? Cancele e mande de novo.</i>`;
     return messageId ? telegramApi.editMessage(chatId, messageId, text, buttons) : telegramApi.sendMessage(chatId, text, buttons);
   }
 
@@ -341,6 +378,12 @@ class TelegramService {
       await telegramApi.answerCallback(query.id);
       if (!card) return telegramApi.editMessage(chatId, messageId, msg.expired());
       return this.showDraft(chatId, messageId, user.id, this.withCard({ ...draft, cardId: card.id }, cards), today);
+    }
+
+    if (action === "wish" && draft.wishOffer) {
+      if ((await TelegramDao.deleteDraft(user.id, row.id)) !== 1) return telegramApi.answerCallback(query.id);
+      await telegramApi.answerCallback(query.id, "Ligado ao desejo");
+      return this.showDraft(chatId, messageId, user.id, { ...draft, wishId: draft.wishOffer.id }, today);
     }
 
     if (action === "bill" && draft.type === "billpick") {
@@ -411,6 +454,7 @@ class TelegramService {
           icon: d.icon,
           color: d.color,
           categoryId: d.categoryId,
+          wishId: d.wishId ?? undefined,
         });
       } else {
         await MonthService.createItem(userId, d.date.slice(0, 7), {
@@ -425,6 +469,7 @@ class TelegramService {
           paidAt: d.date,
           // null = "no account" for the service; undefined = the primary account.
           accountId: d.accountId ?? undefined,
+          wishId: d.kind === "EXPENSE" ? (d.wishId ?? undefined) : undefined,
         });
       }
       await HistoryService.save(userId, changesOf(context)).catch((error) => logger.error("History not saved (Telegram)", { userId, error }));

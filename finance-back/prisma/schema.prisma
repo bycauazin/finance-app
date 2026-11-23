@@ -69,6 +69,7 @@ model User {
   purchases     CardPurchase[]
   loans         Loan[]
   debts         Debt[]
+  wishes        Wish[]
   debtPayments  DebtPayment[]
   prepayments   InstallmentPrepayment[]
   auditLogs     AuditLog[]
@@ -234,6 +235,7 @@ model FinancialAccount {
 enum CategoryKind {
   INCOME
   EXPENSE
+  WISH
 }
 
 /// Two-level tree: a top-level category may have subcategories. The parent
@@ -257,6 +259,7 @@ model Category {
   monthItems     MonthItem[]
   recurringItems RecurringItem[]
   cardPurchases  CardPurchase[]
+  wishes         Wish[]
 
   @@unique([id, userId])
   @@index([userId, kind])
@@ -563,6 +566,39 @@ model InstallmentPrepayment {
 }
 
 /// Money owed to a person (friend, family…) with no due date: paid when possible.
+enum WishPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum WishPaymentMethod {
+  DEBIT
+  CREDIT
+}
+
+model Wish {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  userId         String             @map("user_id") @db.Uuid
+  name           String
+  categoryId     String?            @map("category_id") @db.Uuid
+  priority       WishPriority
+  estimatedCents Int?               @map("estimated_cents")
+  purchasedOn    DateTime?          @map("purchased_on") @db.Date
+  actualCents    Int?               @map("actual_cents")
+  paymentMethod  WishPaymentMethod? @map("payment_method")
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([id, userId])
+  @@index([userId])
+  @@index([userId, categoryId])
+  @@map("wishes")
+}
+
 model Debt {
   id               String    @id @default(uuid(7)) @db.Uuid
   userId           String    @map("user_id") @db.Uuid

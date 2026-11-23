@@ -12,6 +12,7 @@ import months from "./months.js";
 import recurring from "./recurring.js";
 import security from "./security.js";
 import telegram from "./telegram.js";
+import wishes from "./wishes.js";
 
 /** All /api/v1 routes. Each file only connects auth → Form → Controller. */
 const router = Router();
@@ -30,5 +31,6 @@ router.use(months);
 router.use(cards);
 router.use(loans);
 router.use(debts);
+router.use(wishes);
 
 export default router;

@@ -5,6 +5,7 @@ import MonthItemDao from "../daos/MonthItemDao.js";
 import PrepaymentDao from "../daos/PrepaymentDao.js";
 import RecurringItemDao from "../daos/RecurringItemDao.js";
 import { withTransaction } from "../database/transaction.js";
+import WishService from "./WishService.js";
 import { MAX_REPORT_MONTHS } from "../shared/constants.js";
 import { withoutHistory } from "../shared/history.js";
 import { ConflictError, NotFoundError, ValidationError } from "../shared/errors.js";
@@ -144,6 +145,18 @@ class MonthService {
   }
 
   /** Lines, summary and — for the current month — bills left open in earlier months. */
+  /** "Sobra no mês" of today: everyday accounts + salary to come − bills to pay (this month's and the ones left open). */
+  async leftThisMonth(userId) {
+    const [accounts, month] = await Promise.all([AccountService.list(userId, {}), this.get(userId, currentYearMonth())]);
+    const availableCents = accounts.items.filter((a) => a.isActive && a.group === "available").reduce((t, a) => t + a.currentBalanceCents, 0);
+    const toReceiveCents = Math.max(0, month.summary.salary.plannedCents - month.summary.salary.receivedCents);
+    const carryCents = month.carryOver
+      .filter((i) => i.kind === "EXPENSE" && i.status === "PENDING")
+      .reduce((t, i) => t + Math.max(0, i.amountCents - (i.advancedCents ?? 0)), 0);
+    const toPayCents = month.summary.expenses.remainingCents + carryCents;
+    return { availableCents, toReceiveCents, toPayCents, leftCents: availableCents + toReceiveCents - toPayCents };
+  }
+
   async get(userId, ym) {
     await this.materialize(userId, ym);
     const items = await this.enrich(userId, (await MonthItemDao.listByMonth(userId, yearMonthToDb(ym))).map((i) => this.toItemDto(i)).sort(sortItems));
@@ -234,6 +247,9 @@ class MonthService {
         { tx },
       );
       if (paid) await LedgerService.recordItemEntry(item, paidAt, { tx });
+      if (input.wishId) {
+        await WishService.recordPurchase(userId, input.wishId, { date: paidAt, actualCents: item.amountCents, paymentMethod: "DEBIT" }, { tx });
+      }
       return this.toItemDto(item);
     });
   }

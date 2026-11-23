@@ -19,9 +19,9 @@ export function dayLabel(date, today) {
   return ddmm(date);
 }
 
-export const EXAMPLES = ["gastei 35 no almoço", "uber 22 ontem", "tênis 450 em 3x no nubank", "recebi 200 do freela", "paguei a internet", "paguei 45 da professora de inglês"];
+export const EXAMPLES = ["gastei 35 no almoço", "uber 22 ontem", "tênis 450 em 3x no nubank", "recebi 200 do freela", "paguei a internet", "paguei 45 da professora de inglês", "quero comprar uma alexa de 350"];
 /** Shown as examples, not as the only way to ask: any similar sentence works. */
-export const QUESTION_EXAMPLES = ["Quanto eu gastei hoje?", "O que falta pagar esse mês?", "Quanto ainda posso gastar?", "Minhas faturas", "Qual o saldo das minhas contas?"];
+export const QUESTION_EXAMPLES = ["Quanto eu gastei hoje?", "Quanto gastei esse mês?", "O que falta pagar esse mês?", "Quanto ainda posso gastar?", "Minhas faturas", "Qual o saldo das minhas contas?"];
 
 export function help(name) {
   return [
@@ -124,6 +124,69 @@ export function spentOn({ account, cardOnce, cardInstallments }, date, today) {
   }
   return out.join("\n");
 }
+
+const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const MAX_LINES = 15;
+const sum = (rows, key) => rows.reduce((t, r) => t + r[key], 0);
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/** At most MAX_LINES lines, then "… e mais N". */
+const capped = (lines) => (lines.length > MAX_LINES ? [...lines.slice(0, MAX_LINES), `… e mais ${lines.length - MAX_LINES}`] : lines);
+const withDay = (date, text) => `${ddmm(date)} ${text}`;
+
+/**
+ * The spending of a month. The total is what was spent day to day (one-offs +
+ * card purchases paid at once), the same as the daily answer; bills and
+ * invoices paid are shown apart, since an invoice pays purchases of other months.
+ * @param {{ oneOff: object[], bills: object[], cardOnce: object[], cardInstallments: object[] }} data
+ * @param {string} ym "YYYY-MM"
+ * @param {"one_off" | "card" | "bills" | null} filter
+ */
+export function spentMonth({ oneOff, bills, cardOnce, cardInstallments }, ym, filter, today) {
+  const current = ym === today.slice(0, 7);
+  const name = MONTH_NAMES[Number(ym.slice(5, 7)) - 1];
+  const title = `${current ? "Este mês" : `Em ${name}`}${current ? ` (${name}, até hoje)` : ""}`;
+  const installmentLine = (p) => {
+    const parts = splitInstallments(p.totalCents, p.installmentCount);
+    return withDay(p.purchaseDate, `${esc(p.description)} — ${formatBRL(p.totalCents)} em ${p.installmentCount}x de ${formatBRL(parts[parts.length - 1])} (${esc(p.card.name)})`);
+  };
+
+  if (filter === "one_off") {
+    if (!oneOff.length) return `🧾 ${title} você não teve gastos avulsos.`;
+    return [`🧾 <b>Avulsos · ${title}: ${formatBRL(sum(oneOff, "amountCents"))}</b>`, count(oneOff.length, "gasto", "gastos"), "", ...capped(oneOff.map((i) => withDay(i.paidAt, line(i.name, i.amountCents).slice(2))))].join("\n");
+  }
+  if (filter === "card") {
+    if (!cardOnce.length && !cardInstallments.length) return `💳 ${title} você não fez compras no cartão.`;
+    const out = [`💳 <b>Cartão · ${title}: ${formatBRL(sum(cardOnce, "totalCents") + sum(cardInstallments, "totalCents"))} em compras</b>`];
+    if (cardOnce.length) out.push("", `<b>À vista</b> (${formatBRL(sum(cardOnce, "totalCents"))})`, ...capped(cardOnce.map((p) => withDay(p.purchaseDate, line(p.description, p.totalCents).slice(2)))));
+    if (cardInstallments.length) out.push("", "<b>Parceladas</b>", ...capped(cardInstallments.map(installmentLine)));
+    return out.join("\n");
+  }
+  if (filter === "bills") {
+    if (!bills.length) return `📄 ${title} você ainda não pagou contas.`;
+    return [`📄 <b>Contas e faturas pagas · ${title}: ${formatBRL(sum(bills, "amountCents"))}</b>`, "", ...capped(bills.map((i) => withDay(i.paidAt, line(i.name, i.amountCents).slice(2))))].join("\n");
+  }
+
+  const oneOffCents = sum(oneOff, "amountCents");
+  const cardCents = sum(cardOnce, "totalCents");
+  const out = [];
+  if (oneOffCents + cardCents === 0) out.push(`📅 ${title} você não teve gastos do dia a dia.`);
+  else {
+    out.push(`📅 <b>${title} você gastou ${formatBRL(oneOffCents + cardCents)}</b> no dia a dia`, "");
+    if (oneOff.length) out.push(`• Avulsos (Pix, débito, dinheiro): ${formatBRL(oneOffCents)} · ${count(oneOff.length, "gasto", "gastos")}`);
+    if (cardOnce.length) out.push(`• Cartão à vista: ${formatBRL(cardCents)} · ${count(cardOnce.length, "compra", "compras")}`);
+  }
+  if (cardInstallments.length) out.push(`• Parcelado no cartão: ${formatBRL(sum(cardInstallments, "totalCents"))} em ${count(cardInstallments.length, "compra", "compras")} (entra nas faturas, fora do total)`);
+  if (bills.length) out.push("", `📄 Também pagou ${formatBRL(sum(bills, "amountCents"))} em contas e faturas (${bills.length}).`);
+  out.push("", "Para ver a lista, pergunte: <i>quanto gastei com avulsos?</i>, <i>…no cartão?</i> ou <i>…em contas?</i>");
+  return out.join("\n");
+}
+
+export const wishAdded = (w) =>
+  [
+    `⭐ <b>Na lista de desejos:</b> ${esc(w.name)}${w.estimatedCents ? ` · estimativa ${formatBRL(w.estimatedCents)}` : ""}`,
+    "Prioridade média. Mude a prioridade e a categoria no app, na Lista de desejos.",
+    "Quando comprar, é só me mandar o gasto (ex.: <i>comprei a alexa 320</i>) que eu ofereço marcar como conquista.",
+  ].join("\n");
 
 export function incomeOn(items, date, today) {
   const total = items.reduce((t, i) => t + i.amountCents, 0);

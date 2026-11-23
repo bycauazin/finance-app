@@ -88,6 +88,11 @@ class HistoryService {
     const removedEntry = entries.find(deleted);
     if (removedEntry) return `Desfez a movimentação “${removedEntry.before.description}”`;
 
+    const wish = of("wish")[0];
+    if (wish?.before && wish.after && Boolean(wish.before.purchasedOn) !== Boolean(wish.after.purchasedOn)) {
+      return wish.after.purchasedOn ? `Conquistou “${wish.after.name}”` : `Reabriu o desejo “${wish.after.name}”`;
+    }
+
     const named = [
       ["cardPurchase", "compra", (r) => `${r.description} ${formatBRL(r.totalCents)}${r.installmentCount > 1 ? ` em ${r.installmentCount}×` : ""}`],
       ["installmentPrepayment", "adiantamento de parcelas", (r) => `${formatBRL(r.paidCents)}`],
@@ -98,6 +103,7 @@ class HistoryService {
       ["debtPayment", "pagamento de dívida", (r) => formatBRL(r.amountCents ?? 0)],
       ["debt", "dívida", (r) => r.name ?? r.description ?? ""],
       ["category", "categoria", (r) => r.name],
+      ["wish", "desejo", (r) => r.name],
     ];
     for (const [model, label, text] of named) {
       const change = of(model)[0];

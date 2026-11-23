@@ -25,6 +25,7 @@ export const TRACKED_MODELS = new Set([
   "installmentPrepayment",
   "debt",
   "debtPayment",
+  "wish",
 ]);
 
 /** Starts recording for the rest of this async flow (one request). */

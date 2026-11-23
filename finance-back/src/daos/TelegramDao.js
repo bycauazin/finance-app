@@ -77,6 +77,24 @@ class TelegramDao {
     });
   }
 
+  /** Expense lines paid from `from` to `to` (one-offs, fixed bills, invoices, loan installments). */
+  paidExpensesBetween(userId, from, to, options = {}) {
+    return this.db(options).monthItem.findMany({
+      where: { userId, status: "PAID", kind: "EXPENSE", paidAt: { gte: civilDateToDb(from), lte: civilDateToDb(to) } },
+      select: { name: true, amountCents: true, source: true, paidAt: true },
+      orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }],
+    });
+  }
+
+  /** Card purchases made from `from` to `to`. */
+  purchasesBetween(userId, from, to, options = {}) {
+    return this.db(options).cardPurchase.findMany({
+      where: { userId, purchaseDate: { gte: civilDateToDb(from), lte: civilDateToDb(to) } },
+      select: { description: true, totalCents: true, installmentCount: true, purchaseDate: true, card: { select: { name: true } } },
+      orderBy: [{ purchaseDate: "asc" }, { createdAt: "asc" }],
+    });
+  }
+
   /** Card purchases made on `date`. */
   purchasesOn(userId, date, options = {}) {
     return this.db(options).cardPurchase.findMany({

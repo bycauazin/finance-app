@@ -14,6 +14,7 @@ vi.mock("../../src/services/telegram/telegramApi.js", () => {
       sendMessage: record("send"),
       editMessage: record("edit"),
       answerCallback: record("answer"),
+      sendChatAction: record("action"),
       setWebhook: record("setWebhook"),
       setCommands: record("setCommands"),
       getWebhookInfo: record("info"),
@@ -172,6 +173,65 @@ describe("Telegram bot", () => {
 
     await say("Qual o saldo das minhas contas?");
     expect(lastText()).toContain("Nubank conta");
+  });
+
+  it("answers the month: day-to-day total, and the list of avulsos when asked", async () => {
+    const t = await linkedUser();
+    const today = todayIn();
+    await t.post("/cards", { name: "Nubank", icon: "credit-card", color: "#8b6fd1", closingDay: 3, dueDay: 10, startMonth: "2026-01" });
+    for (const text of ["gastei 35 no almoço", "farmácia 20", "fone 100 no cartão", "geladeira 3000 em 10x no cartão"]) {
+      await say(text);
+      await tap(buttonData("save:"));
+    }
+
+    await say("quanto gastei no mês?");
+    const month = lastText();
+    expect(month).toContain("Este mês");
+    expect(month).toContain("você gastou R$ 155,00</b> no dia a dia");
+    expect(month).toContain("Avulsos (Pix, débito, dinheiro): R$ 55,00 · 2 gastos");
+    expect(month).toContain("Cartão à vista: R$ 100,00 · 1 compra");
+    expect(month).toContain("Parcelado no cartão: R$ 3.000,00 em 1 compra");
+
+    await say("quanto gastei no mês com avulsos");
+    const oneOff = lastText();
+    expect(oneOff).toContain("Avulsos · Este mês");
+    expect(oneOff).toContain("R$ 55,00");
+    expect(oneOff).toContain(`${today.slice(8, 10)}/${today.slice(5, 7)} Almoço — R$ 35,00`);
+    expect(oneOff).not.toContain("Fone");
+
+    await say("gastos do mês no cartão");
+    expect(lastText()).toContain("Geladeira — R$ 3.000,00 em 10x de R$ 300,00 (Nubank)");
+  });
+
+  it("'quero comprar' adds a wish; a matching expense offers to check it off", async () => {
+    const t = await linkedUser();
+    await say("quero comprar uma alexa de 350");
+    expect(lastText()).toContain("Na lista de desejos:</b> Alexa · estimativa R$ 350,00");
+    const [item] = (await t.get("/wishes")).body.data;
+    expect(item).toMatchObject({ name: "Alexa", estimatedCents: 35_000, priority: "MEDIUM", purchasedOn: null });
+
+    await say("comprei a alexa 320");
+    const wishButton = buttonData("wish:");
+    expect(wishButton).toBeDefined();
+    await tap(wishButton);
+    expect(lastText()).toContain("Vai para as conquistas: <b>Alexa</b>");
+    await tap(buttonData("save:"));
+    expect(lastText()).toContain("Salvo!");
+    const [bought] = (await t.get("/wishes")).body.data;
+    expect(bought).toMatchObject({ actualCents: 32_000, paymentMethod: "DEBIT", differenceCents: -3_000 });
+
+    await say("gastei 35 no almoço");
+    expect(buttonData("wish:")).toBeUndefined();
+  });
+
+  it("a message Telegram sends again (slow answer) is handled only once", async () => {
+    await linkedUser();
+    const update = { update_id: 900_001, message: { message_id: 1, chat: { id: CHAT, type: "private" }, from: { id: CHAT }, text: "gastei 35 no almoço" } };
+    const resend = () => request(app).post("/api/telegram/webhook").set("X-Telegram-Bot-Api-Secret-Token", SECRET).send(update).expect(200);
+    await resend();
+    const count = sent.length;
+    await resend();
+    expect(sent).toHaveLength(count);
   });
 
   it("does not understand: says how to write it", async () => {

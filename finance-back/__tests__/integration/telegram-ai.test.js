@@ -10,7 +10,7 @@ vi.mock("../../src/services/telegram/telegramApi.js", () => {
     sent.push({ type, args });
     return { message_id: 1 };
   };
-  return { telegramApi: { sendMessage: record("send"), editMessage: record("edit"), answerCallback: record("answer") } };
+  return { telegramApi: { sendMessage: record("send"), editMessage: record("edit"), answerCallback: record("answer"), sendChatAction: record("action") } };
 });
 
 vi.mock("../../src/services/telegram/ai.js", async (importOriginal) => {
@@ -133,6 +133,16 @@ describe("Telegram bot with the AI fallback", () => {
     await say("qnto q eu tenho na conta");
     expect(lastText()).toContain("Entendi com ajuda da IA");
     expect(lastText()).toContain("Disponível");
+  });
+
+  it("the AI reads month questions the rules miss; the part asked (avulsos) comes from the message", async () => {
+    await linked();
+    ai.next = reading({ intent: "spent_month" });
+    await say("e os avulsos, qnto deu?");
+    expect(ai.calls).toEqual(["e os avulsos, qnto deu?"]);
+    expect(sent.some((s) => s.type === "action")).toBe(true);
+    expect(lastText()).toContain("Entendi com ajuda da IA");
+    expect(lastText()).toContain("você não teve gastos avulsos");
   });
 
   it("questions about another day are answered for that day (rules, no AI)", async () => {
