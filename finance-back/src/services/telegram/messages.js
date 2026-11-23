@@ -20,6 +20,8 @@ export function dayLabel(date, today) {
 }
 
 export const EXAMPLES = ["gastei 35 no almoço", "uber 22 ontem", "tênis 450 em 3x no nubank", "recebi 200 do freela"];
+/** Shown as examples, not as the only way to ask: any similar sentence works. */
+export const QUESTION_EXAMPLES = ["Quanto eu gastei hoje?", "Quanto entrou hoje?", "Qual o saldo das minhas contas?"];
 
 export function help(name) {
   return [
@@ -27,12 +29,12 @@ export function help(name) {
     "",
     ...EXAMPLES.map((e) => `• <i>${e}</i>`),
     "",
-    "Antes de salvar eu mostro o resumo para você conferir. Escreveu com erro ou de um jeito diferente? Eu tento entender mesmo assim.",
     "",
-    "<b>Consultas</b>",
-    "/hoje — quanto gastei hoje",
-    "/entradas — quanto entrou hoje",
-    "/saldo — saldo das contas",
+    "Também pode me perguntar, por exemplo:",
+    "",
+    ...QUESTION_EXAMPLES.map((e) => `• <i>${e}</i>`),
+    "",
+    "São só exemplos: escreva do jeito que preferir. Antes de salvar qualquer coisa eu mostro o resumo para você conferir.",
   ].join("\n");
 }
 
@@ -49,7 +51,7 @@ export function notUnderstood(reason, amountCents) {
   if (reason === "no_description" && amountCents) {
     return `${formatBRL(amountCents)} em quê? Escreva junto com o valor, por exemplo: <i>gastei ${formatBRL(amountCents).replace("R$ ", "")} no mercado</i>.`;
   }
-  return `Não entendi 🤔 Tente assim:\n\n${EXAMPLES.map((e) => `• <i>${e}</i>`).join("\n")}\n\nOu /ajuda para ver tudo.`;
+  return `Não entendi 🤔 Tente assim:\n\n${EXAMPLES.map((e) => `• <i>${e}</i>`).join("\n")}\n\nOu pergunte, por exemplo: <i>${QUESTION_EXAMPLES[0]}</i>`;
 }
 
 /**
@@ -84,8 +86,6 @@ function draftLines(d, today) {
 export const saved = (summary) => `${summary}\n\n✅ <b>Salvo!</b> Dá para desfazer no app, em Configurações → Histórico.`;
 export const cancelled = (summary) => `<s>${summary}</s>\n\nCancelado. Mande de novo do jeito certo quando quiser.`;
 export const expired = () => "Esse resumo expirou. Mande a mensagem de novo.";
-export const aiRereading = (text) => `🤖 Relendo com a IA: <i>${esc(text)}</i>`;
-export const aiFailed = () => `A IA também não entendeu 😕 Mande de novo de outro jeito, por exemplo:\n\n${EXAMPLES.map((e) => `• <i>${e}</i>`).join("\n")}`;
 export const aiLimit = () => "Você usou bastante a IA na última hora. Mande no formato simples, por exemplo: <i>gastei 35 no almoço</i>.";
 
 const line = (name, cents) => `• ${esc(name)} — ${formatBRL(cents)}`;
@@ -93,19 +93,30 @@ const line = (name, cents) => `• ${esc(name)} — ${formatBRL(cents)}`;
 /**
  * @param {{ account: { name: string, amountCents: number }[], cardOnce: { description: string, totalCents: number, card: { name: string } }[], cardInstallments: typeof cardOnce }} data
  */
-export function spentToday({ account, cardOnce, cardInstallments }, today) {
+/** "Hoje (23/11)", "Ontem (22/11)" or "Em 20/11". */
+function dayTitle(date, today) {
+  if (date === today) return `Hoje (${ddmm(date)})`;
+  if (date === addDays(today, -1)) return `Ontem (${ddmm(date)})`;
+  return `Em ${ddmm(date)}`;
+}
+
+/** Answers read with the AI say so, like the summaries do. */
+export const viaAI = (text) => `🤖 <i>Entendi com ajuda da IA:</i>\n${text}`;
+
+export function spentOn({ account, cardOnce, cardInstallments }, date, today) {
   const accountTotal = account.reduce((t, i) => t + i.amountCents, 0);
   const cardTotal = cardOnce.reduce((t, p) => t + p.totalCents, 0);
   const total = accountTotal + cardTotal;
+  const title = dayTitle(date, today);
   const out = [];
-  if (total === 0) out.push(`📅 Hoje (${ddmm(today)}) você ainda não gastou nada.`);
+  if (total === 0) out.push(`📅 ${title} você ${date === today ? "ainda não gastou" : "não gastou"} nada.`);
   else {
-    out.push(`📅 <b>Hoje (${ddmm(today)}) você gastou ${formatBRL(total)}</b>`);
+    out.push(`📅 <b>${title} você gastou ${formatBRL(total)}</b>`);
     if (accountTotal && cardTotal) out.push(`Conta: ${formatBRL(accountTotal)} · Cartão: ${formatBRL(cardTotal)}`);
     out.push("", ...account.map((i) => line(i.name, i.amountCents)), ...cardOnce.map((p) => `${line(p.description, p.totalCents)} 💳`));
   }
   if (cardInstallments.length) {
-    out.push("", "<b>Parcelado hoje</b> (entra nas próximas faturas, fora do total):");
+    out.push("", `<b>Parcelado ${date === today ? "hoje" : "nesse dia"}</b> (entra nas faturas, fora do total):`);
     for (const p of cardInstallments) {
       const parts = splitInstallments(p.totalCents, p.installmentCount);
       out.push(`• ${esc(p.description)} — ${formatBRL(p.totalCents)} em ${p.installmentCount}x de ${formatBRL(parts[parts.length - 1])} (${esc(p.card.name)})`);
@@ -114,10 +125,11 @@ export function spentToday({ account, cardOnce, cardInstallments }, today) {
   return out.join("\n");
 }
 
-export function incomeToday(items, today) {
+export function incomeOn(items, date, today) {
   const total = items.reduce((t, i) => t + i.amountCents, 0);
-  if (total === 0) return `💰 Hoje (${ddmm(today)}) ainda não entrou nada.`;
-  return [`💰 <b>Hoje (${ddmm(today)}) entrou ${formatBRL(total)}</b>`, "", ...items.map((i) => line(i.name, i.amountCents))].join("\n");
+  const title = dayTitle(date, today);
+  if (total === 0) return `💰 ${title} ${date === today ? "ainda não entrou" : "não entrou"} nada.`;
+  return [`💰 <b>${title} entrou ${formatBRL(total)}</b>`, "", ...items.map((i) => line(i.name, i.amountCents))].join("\n");
 }
 
 const GROUP_LABEL = { available: "Disponível", reserve: "Reserva", invested: "Investido", benefit: "Benefício" };

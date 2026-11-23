@@ -51,18 +51,48 @@ describe("Telegram parser: entries", () => {
 
 describe("Telegram parser: questions", () => {
   it.each([
-    ["quanto gastei hoje?", "spent_today"],
-    ["/hoje", "spent_today"],
-    ["gastos de hoje", "spent_today"],
-    ["quanto entrou hoje", "income_today"],
-    ["/entradas", "income_today"],
+    ["quanto gastei hoje?", "spent_on"],
+    ["/hoje", "spent_on"],
+    ["gastos de hoje", "spent_on"],
+    ["quanto entrou hoje", "income_on"],
+    ["/entradas", "income_on"],
     ["saldo", "balance"],
     ["/saldo", "balance"],
     ["qual meu saldo?", "balance"],
     ["quanto tenho", "balance"],
     ["/ajuda", "help"],
+    ["Quanto eu gastei hoje?", "spent_on"],
+    ["o que gastei hoje", "spent_on"],
+    ["meus gastos de hoje", "spent_on"],
+    ["quanto saiu hoje?", "spent_on"],
+    ["hoje eu gastei quanto?", "spent_on"],
+    ["gastos do dia", "spent_on"],
+    ["Quanto entrou hoje?", "income_on"],
+    ["o que entrou hoje", "income_on"],
+    ["recebi alguma coisa hoje?", "income_on"],
+    ["entradas do dia", "income_on"],
+    ["Qual o saldo da minha conta?", "balance"],
+    ["saldo das contas", "balance"],
+    ["me mostra os saldos", "balance"],
+    ["quanto tem na conta?", "balance"],
+    ["quanto de dinheiro eu tenho", "balance"],
+    ["como funciona?", "help"],
+    ["o que você faz?", "help"],
   ])("%s", (text, query) => {
-    expect(parse(text)).toEqual({ type: "query", query });
+    expect(parse(text)).toMatchObject({ type: "query", query });
+  });
+
+  it.each([
+    ["Quanto gastei ontem?", "spent_on", "2026-11-21"],
+    ["quanto eu gastei hoje", "spent_on", today],
+    ["o que gastei anteontem", "spent_on", "2026-11-20"],
+    ["quanto gastei dia 15?", "spent_on", "2026-11-15"],
+    ["gastos do dia 25", "spent_on", "2026-10-25"],
+    ["quanto gastei em 10/11", "spent_on", "2026-11-10"],
+    ["quanto entrou ontem?", "income_on", "2026-11-21"],
+    ["/hoje", "spent_on", today],
+  ])("%s → the day asked about", (text, query, date) => {
+    expect(parse(text)).toEqual({ type: "query", query, date });
   });
 
   it("anything else is unknown", () => {
@@ -71,9 +101,28 @@ describe("Telegram parser: questions", () => {
   });
 });
 
+describe("Telegram parser: money in", () => {
+  it.each([
+    ["vendi um fone por 50", "Venda de fone", 5000],
+    ["me pagaram 120 do bico", "Bico", 12000],
+    ["estorno de 40 da shopee", "Estorno shopee", 4000],
+    ["reembolso 80 do uber", "Reembolso uber", 8000],
+  ])("%s", (text, description, amountCents) => {
+    expect(parse(text)).toMatchObject({ type: "entry", kind: "EXTRA_INCOME", description, amountCents });
+  });
+
+  it("a pix sent to someone is money out", () => {
+    expect(parse("pix de 300 pra minha mãe")).toMatchObject({ kind: "EXPENSE" });
+  });
+});
+
 describe("Telegram parser: likely typos", () => {
   it.each(["gatei 35 no amoço", "almoço 35 no catão", "recibi 200 do freela", "gastie 20 uber"])("%s is marked suspect", (text) => {
     expect(parse(text)).toMatchObject({ type: "entry", suspect: true });
+  });
+
+  it("a long leftover is suspect too", () => {
+    expect(parse("comprei pao leite e manteiga na padaria 25")).toMatchObject({ suspect: true });
   });
 
   it.each(["gastei 35 no almoço", "carro 300 oficina", "padaria 15", "tênis 450 em 3x no nubank"])("%s is not suspect", (text) => {

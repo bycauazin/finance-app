@@ -227,7 +227,7 @@
 
 /* ───── Money motion: a coin passing between sections ───── */
 .coin-run {
-  --roll: 2.6s;
+  --roll: 3.4s;
   position: relative;
   z-index: 5;
   height: 1px; /* a real box, so the visibility check always fires */
@@ -278,7 +278,7 @@
 /* Phones: the coin crosses a little slower (a short screen goes by fast). */
 @media (max-width: 640px) {
   .coin-run {
-    --roll: 3.4s;
+    --roll: 3.6s;
   }
 }
 @keyframes coin-across {

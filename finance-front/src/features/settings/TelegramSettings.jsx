@@ -10,11 +10,7 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
 const EXAMPLES = ["gastei 35 no almoço", "uber 22 ontem", "tênis 450 em 3x no nubank", "recebi 200 do freela"];
-const QUERIES = [
-  ["/hoje", "quanto gastei hoje"],
-  ["/entradas", "quanto entrou hoje"],
-  ["/saldo", "saldo das contas"],
-];
+const QUESTIONS = ["Quanto eu gastei hoje?", "Quanto entrou hoje?", "Qual o saldo das minhas contas?"];
 
 /** Configurações → Telegram: link this account to the bot and see how to use it. */
 export function TelegramSettings() {
@@ -123,10 +119,10 @@ export function TelegramSettings() {
       </Card>
 
       <Card>
-        <CardHeader title="Como escrever" description="Valor e o que foi. Data, cartão e parcelas são opcionais." />
+        <CardHeader title="Como escrever" description="Converse com o bot do seu jeito. As frases abaixo são exemplos, não comandos fixos." />
         <div className="grid gap-6 px-5 py-5 sm:grid-cols-2">
           <div>
-            <p className="label mb-2">Lançamentos</p>
+            <p className="label mb-2">Para lançar</p>
             <ul className="flex flex-col gap-1.5 text-sm">
               {EXAMPLES.map((e) => (
                 <li key={e} className="rounded-[8px] bg-sunk px-3 py-2 font-mono text-[13px]">
@@ -139,12 +135,11 @@ export function TelegramSettings() {
             </p>
           </div>
           <div>
-            <p className="label mb-2">Consultas</p>
+            <p className="label mb-2">Para perguntar</p>
             <ul className="flex flex-col gap-1.5 text-sm">
-              {QUERIES.map(([cmd, what]) => (
-                <li key={cmd} className="flex items-baseline gap-2">
-                  <code className="rounded-[6px] bg-sunk px-1.5 py-0.5 font-mono text-[13px]">{cmd}</code>
-                  <span className="text-muted">{what}</span>
+              {QUESTIONS.map((q) => (
+                <li key={q} className="rounded-[8px] bg-sunk px-3 py-2 font-mono text-[13px]">
+                  {q}
                 </li>
               ))}
             </ul>

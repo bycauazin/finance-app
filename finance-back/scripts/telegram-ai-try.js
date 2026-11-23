@@ -36,7 +36,7 @@ for (const text of phrases) {
   const shown = !r
     ? "não entendeu"
     : r.type === "query"
-      ? `consulta: ${r.query}`
+      ? `consulta: ${r.query}${r.date ? ` · ${r.date}` : ""}`
       : `${r.kind === "EXPENSE" ? "saída" : "entrada"} R$ ${(r.amountCents / 100).toFixed(2)} · ${r.description} · ${r.date} · ${r.method === "card" ? `cartão ${r.cardId ?? "?"} ${r.installments}x` : `conta ${r.accountId ?? "principal"}`}`;
   console.log(`${text.padEnd(42)} → ${shown}  (${ms} ms)`);
 }

@@ -24,7 +24,7 @@ import logger from "../logger.js";
 const TIMEOUT_MS = 12_000;
 
 const Reading = z.object({
-  intent: z.enum(["entry", "spent_today", "income_today", "balance", "none"]),
+  intent: z.enum(["entry", "spent", "income", "balance", "none"]),
   kind: z.enum(["EXPENSE", "EXTRA_INCOME"]),
   amount_reais: z.number(),
   description: z.string(),
@@ -39,7 +39,7 @@ const Reading = z.object({
 const READING_JSON_SCHEMA = {
   type: "object",
   properties: {
-    intent: { type: "string", enum: ["entry", "spent_today", "income_today", "balance", "none"] },
+    intent: { type: "string", enum: ["entry", "spent", "income", "balance", "none"] },
     kind: { type: "string", enum: ["EXPENSE", "EXTRA_INCOME"] },
     amount_reais: { type: "number" },
     description: { type: "string" },
@@ -56,7 +56,10 @@ const SYSTEM = `You read short Brazilian Portuguese messages sent to a personal 
 
 intent:
 - "entry": the user spent or received money. Needs an amount and what it was for.
-- "spent_today" / "income_today" / "balance": questions about how much was spent today, how much came in today, or the account balances.
+- "spent": a question about how much was spent on one day (today, yesterday, "dia 20", "segunda"...). Put that day in "date".
+- "income": a question about how much came in on one day. Put that day in "date".
+- "balance": a question about the account balances.
+- Questions about a whole week or month are "none" (not supported yet).
 - "none": anything else (greetings, unclear text, several different purchases in one message, no amount). Never guess an amount.
 
 For "entry":
@@ -68,7 +71,7 @@ For "entry":
 - card_name / account_name: copy the exact name from the user's lists when the message refers to one, else null.
 - installments: number of installments for card purchases, 1 when not said.
 
-For other intents fill the entry fields with neutral values: kind "EXPENSE", amount_reais 0, description "", date = today, method "account", names null, installments 1.
+For other intents fill the entry fields with neutral values: kind "EXPENSE", amount_reais 0, description "", method "account", names null, installments 1, and date = the day asked about for "spent"/"income", today otherwise.
 
 Answer only with the JSON object.`;
 
@@ -85,7 +88,12 @@ const byName = (items, name) => (name ? (items.find((i) => strip(i.name) === str
  */
 export function toParsed(r, { today, cards = [], accounts = [] }) {
   if (!r) return null;
-  if (r.intent === "spent_today" || r.intent === "income_today" || r.intent === "balance") return { type: "query", query: r.intent, viaAI: true };
+  const validDay = (d) => (isCivilDate(d) && d <= today && d >= addDays(today, -366) ? d : null);
+  if (r.intent === "balance") return { type: "query", query: "balance", viaAI: true };
+  if (r.intent === "spent" || r.intent === "income") {
+    const date = validDay(r.date);
+    return date ? { type: "query", query: r.intent === "spent" ? "spent_on" : "income_on", date, viaAI: true } : null;
+  }
   if (r.intent !== "entry") return null;
 
   const amountCents = Math.round(r.amount_reais * 100);

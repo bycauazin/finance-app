@@ -60,7 +60,7 @@ export function CoinRun({ className }) {
     // floating buttons on a phone), and again each time you come back to it.
     const io = new IntersectionObserver(
       ([e]) => {
-        if (!e.isIntersecting || performance.now() - last < 4500) return;
+        if (!e.isIntersecting || performance.now() - last < 5000) return;
         last = performance.now();
         setRun((n) => n + 1);
       },

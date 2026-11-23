@@ -32,12 +32,11 @@ if (!env.APP_ORIGIN.startsWith("https://")) {
 
 const url = `${env.APP_ORIGIN}/api/telegram/webhook`;
 await telegramApi.setWebhook(url, env.TELEGRAM_WEBHOOK_SECRET);
+// The bot is used by writing sentences; the menu only keeps help and unlinking.
+// (/hoje, /entradas and /saldo still work if typed.)
 await telegramApi.setCommands([
-  { command: "hoje", description: "Quanto gastei hoje" },
-  { command: "entradas", description: "Quanto entrou hoje" },
-  { command: "saldo", description: "Saldo das contas" },
-  { command: "ajuda", description: "Como lançar pelo bot" },
+  { command: "ajuda", description: "Ver exemplos do que escrever" },
   { command: "desconectar", description: "Desligar este chat do Finance" },
 ]);
 console.log(`Webhook set: ${url}`);
-console.log("Commands set: /hoje /entradas /saldo /ajuda /desconectar");
+console.log("Commands set: /ajuda /desconectar");

@@ -66,7 +66,12 @@ describe("Telegram bot with the AI fallback", () => {
     await say("gastei 35 no almoço");
     await say("/saldo");
     expect(ai.calls).toEqual([]);
-    expect(lastButtons().flat().some((b) => b.text.includes("Não é isso"))).toBe(false); // /saldo has no buttons
+  });
+
+  it("summaries have only Salvar and Cancelar (no AI button): the AI is used on its own when needed", async () => {
+    await linked();
+    await say("gastei 35 no almoço");
+    expect(lastButtons().flat().map((b) => b.text)).toEqual(["✅ Salvar", "✖️ Cancelar"]);
   });
 
   it("what the rules do not understand goes to the AI, shown with the 🤖 mark, saved only on Salvar", async () => {
@@ -90,12 +95,19 @@ describe("Telegram bot with the AI fallback", () => {
     expect(lastText()).not.toContain("Gatei");
   });
 
-  it("when the AI fails on a typo, the rules' reading still shows (with the button to try again)", async () => {
+  it("when the AI fails on a typo, the rules' reading still shows", async () => {
     await linked();
     ai.next = null;
     await say("gatei 35 no amoço");
     expect(lastText()).toContain("Saída · R$ 35,00");
-    expect(buttonData("ai:")).toBeDefined();
+  });
+
+  it("a long leftover description goes to the AI on its own", async () => {
+    await linked();
+    ai.next = reading({ amount_reais: 25, description: "Padaria" });
+    await say("comprei pao leite e manteiga na padaria 25");
+    expect(ai.calls).toHaveLength(1);
+    expect(lastText()).toContain("Padaria");
   });
 
   it("when nobody understands, says how to write it", async () => {
@@ -105,25 +117,29 @@ describe("Telegram bot with the AI fallback", () => {
     expect(lastText()).toContain("Não entendi");
   });
 
-  it("'Não é isso' asks the AI to read the original message again", async () => {
+  it("selling and refunds are money in, read by the rules (no AI)", async () => {
     await linked();
     await say("vendi minha bike por 300");
-    expect(lastText()).toContain("Saída · R$ 300,00"); // the rules read it as an expense
-    ai.next = reading({ kind: "EXTRA_INCOME", amount_reais: 300, description: "Venda da bike" });
-    await tap(buttonData("ai:"));
-    expect(ai.calls).toEqual(["vendi minha bike por 300"]);
+    expect(ai.calls).toEqual([]);
     expect(lastText()).toContain("Entrada · R$ 300,00");
-    expect(lastText()).toContain("Venda da bike");
-    expect(buttonData("ai:")).toBeUndefined(); // no second AI round
+    expect(lastText()).toContain("Venda de bike");
     await tap(buttonData("save:"));
-    expect(await prisma.monthItem.findFirst({ where: { kind: "EXTRA_INCOME" } })).toMatchObject({ name: "Venda da bike", amountCents: 30_000 });
+    expect(await prisma.monthItem.findFirst({ where: { kind: "EXTRA_INCOME" } })).toMatchObject({ name: "Venda de bike", amountCents: 30_000 });
   });
 
-  it("the AI can answer questions too", async () => {
+  it("the AI can answer questions too, marked with 🤖", async () => {
     await linked();
     ai.next = reading({ intent: "balance" });
     await say("qnto q eu tenho na conta");
+    expect(lastText()).toContain("Entendi com ajuda da IA");
     expect(lastText()).toContain("Disponível");
+  });
+
+  it("questions about another day are answered for that day (rules, no AI)", async () => {
+    await linked();
+    await say("Quanto gastei ontem?");
+    expect(ai.calls).toEqual([]);
+    expect(lastText()).toMatch(/^📅 Ontem \(\d{2}\/\d{2}\) você não gastou nada\.$/);
   });
 
   it("stops asking the AI past the hourly limit", async () => {

@@ -99,8 +99,9 @@ class TelegramService {
     const ctx = { today, cards, accounts };
     let parsed = parseMessage(text.replace(/^\/\w+@\w+/, (c) => c.split("@")[0]), ctx);
 
-    // The rules did not understand, or probably misread a typo ("gatei", "catão"): the AI gets a try.
-    // When it fails too, the rules' reading (or "não entendi") stands.
+    // Decided on its own, no button: the rules did not understand, or probably misread
+    // (a typo like "gatei"/"catão", or too many words left over), so the AI reads it.
+    // When the AI fails too, the rules' reading (or "não entendi") stands.
     const needsAI = (parsed.type === "unknown" && parsed.reason !== "empty") || (parsed.type === "entry" && parsed.suspect);
     if (needsAI && aiEnabled() && !text.startsWith("/")) {
       const reading = await this.askAI(user.id, text, ctx);
@@ -109,9 +110,9 @@ class TelegramService {
       } else if (reading) parsed = reading;
     }
 
-    if (parsed.type === "query") return telegramApi.sendMessage(chatId, await this.answer(user, parsed.query, today));
+    if (parsed.type === "query") return telegramApi.sendMessage(chatId, await this.answer(user, parsed, today));
     if (parsed.type === "unknown") return telegramApi.sendMessage(chatId, msg.notUnderstood(parsed.reason, parsed.amountCents));
-    return this.proposeEntry(chatId, user, { ...parsed, text }, ctx);
+    return this.proposeEntry(chatId, user, parsed, ctx);
   }
 
   /** The AI's reading, null when it did not understand, or { type: "limit" } past the hourly limit. */
@@ -136,16 +137,25 @@ class TelegramService {
     }
   }
 
-  async answer(user, query, today) {
+  /** @param {{ query: string, date?: string, viaAI?: boolean }} q */
+  async answer(user, q, today) {
+    const text = await this.answerText(user, q, today);
+    return q.viaAI ? msg.viaAI(text) : text;
+  }
+
+  async answerText(user, q, today) {
+    const { query } = q;
+    const date = q.date ?? today;
     if (query === "help") return msg.help(user.name);
-    if (query === "spent_today") {
-      const [account, purchases] = await Promise.all([TelegramDao.paidOneOffOn(user.id, today, ["EXPENSE"]), TelegramDao.purchasesOn(user.id, today)]);
-      return msg.spentToday(
+    if (query === "spent_on") {
+      const [account, purchases] = await Promise.all([TelegramDao.paidOneOffOn(user.id, date, ["EXPENSE"]), TelegramDao.purchasesOn(user.id, date)]);
+      return msg.spentOn(
         { account, cardOnce: purchases.filter((p) => p.installmentCount === 1), cardInstallments: purchases.filter((p) => p.installmentCount > 1) },
+        date,
         today,
       );
     }
-    if (query === "income_today") return msg.incomeToday(await TelegramDao.incomeOn(user.id, today), today);
+    if (query === "income_on") return msg.incomeOn(await TelegramDao.incomeOn(user.id, date), date, today);
     return msg.balance(await AccountService.list(user.id, {}));
   }
 
@@ -200,8 +210,6 @@ class TelegramService {
   async showDraft(chatId, messageId, userId, draft, today) {
     const row = await this.saveDraft(userId, draft);
     const buttons = [[{ text: "✅ Salvar", data: `save:${row.id}` }, { text: "✖️ Cancelar", data: `cancel:${row.id}` }]];
-    // Read by the rules: "Não é isso" lets the AI read the original message again.
-    if (aiEnabled() && !draft.viaAI && draft.text) buttons.push([{ text: "🤖 Não é isso", data: `ai:${row.id}` }]);
     const text = `${msg.draftSummary(draft, today)}\n\n<i>Algo errado? Cancele e mande de novo.</i>`;
     return messageId ? telegramApi.editMessage(chatId, messageId, text, buttons) : telegramApi.sendMessage(chatId, text, buttons);
   }
@@ -228,19 +236,6 @@ class TelegramService {
       await telegramApi.answerCallback(query.id);
       if (!card) return telegramApi.editMessage(chatId, messageId, msg.expired());
       return this.showDraft(chatId, messageId, user.id, this.withCard({ ...draft, cardId: card.id }, cards), today);
-    }
-
-    if (action === "ai" && draft.text) {
-      if ((await TelegramDao.deleteDraft(user.id, row.id)) !== 1) return telegramApi.answerCallback(query.id);
-      await telegramApi.answerCallback(query.id);
-      await telegramApi.editMessage(chatId, messageId, msg.aiRereading(draft.text));
-      const [cards, accounts] = await Promise.all([CreditCardDao.list(user.id), AccountDao.list(user.id)]);
-      const ctx = { today, cards, accounts };
-      const reading = await this.askAI(user.id, draft.text, ctx);
-      if (reading?.type === "limit") return telegramApi.sendMessage(chatId, msg.aiLimit());
-      if (!reading) return telegramApi.sendMessage(chatId, msg.aiFailed());
-      if (reading.type === "query") return telegramApi.sendMessage(chatId, await this.answer(user, reading.query, today));
-      return this.proposeEntry(chatId, user, { ...reading, text: draft.text }, ctx);
     }
 
     if (action === "cancel") {

@@ -152,7 +152,7 @@ describe("Telegram bot", () => {
     const today = todayIn();
     await t.post("/cards", { name: "Nubank", icon: "credit-card", color: "#8b6fd1", closingDay: 3, dueDay: 10, startMonth: "2026-01" });
 
-    await say("/hoje");
+    await say("Quanto eu gastei hoje?");
     expect(lastText()).toContain("ainda não gastou nada");
 
     for (const text of ["gastei 35 no almoço", "fone 100 no cartão", "geladeira 3000 em 10x no cartão", "recebi 200 do freela"]) {
@@ -170,7 +170,7 @@ describe("Telegram bot", () => {
     await say("quanto entrou hoje");
     expect(lastText()).toContain("entrou R$ 200,00");
 
-    await say("/saldo");
+    await say("Qual o saldo das minhas contas?");
     expect(lastText()).toContain("Nubank conta");
   });
 

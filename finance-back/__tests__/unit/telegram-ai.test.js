@@ -52,7 +52,10 @@ describe("AI reading is checked before it is shown", () => {
     expect(toParsed(reading({ method: "card", installments: 500 }), ctx).installments).toBe(1);
   });
 
-  it("questions pass through", () => {
+  it("questions pass through, with the day asked about checked", () => {
     expect(toParsed(reading({ intent: "balance" }), ctx)).toEqual({ type: "query", query: "balance", viaAI: true });
+    expect(toParsed(reading({ intent: "spent", date: "2026-11-16" }), ctx)).toEqual({ type: "query", query: "spent_on", date: "2026-11-16", viaAI: true });
+    expect(toParsed(reading({ intent: "income", date: today }), ctx)).toEqual({ type: "query", query: "income_on", date: today, viaAI: true });
+    expect(toParsed(reading({ intent: "spent", date: "2026-12-01" }), ctx)).toBeNull(); // future day
   });
 });

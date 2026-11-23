@@ -8,7 +8,8 @@ import { addDays, isCivilDate, parseCivilDate, toCivilDate } from "../../utils/d
  * (when configured) gets a try.
  *
  * Result:
- *   { type: "query", query: "spent_today" | "income_today" | "balance" | "help" }
+ *   { type: "query", query: "spent_on" | "income_on", date } (the day asked about: hoje, ontem, dia 20, 20/11)
+ *   { type: "query", query: "balance" | "help" }
  *   { type: "entry", kind: "EXPENSE" | "EXTRA_INCOME", amountCents, description,
  *     date, method: "account" | "card", cardId, accountId, installments }
  *   { type: "unknown", reason }
@@ -20,16 +21,21 @@ import { addDays, isCivilDate, parseCivilDate, toCivilDate } from "../../utils/d
 
 const strip = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-const INCOME_VERBS = /\b(recebi|ganhei|entrou|entraram|caiu|cairam|receb(?:imento)?|pingou)\b/;
+const INCOME_VERBS = /\b(recebi|ganhei|entrou|entraram|caiu|cairam|receb(?:imento)?|pingou|vendi|reembolso|reembolsaram|estorno|estornaram|devolveram|me pagou|me pagaram|me deu|me deram|me transferiu)\b/;
 const EXPENSE_VERBS = /\b(gastei|paguei|comprei|torrei|gasto|compra|pagamento de|pago)\b/;
 const CARD_WORDS = /\b(cartao|credito|no credito|parcelad[oa]|fatura)\b/;
 const ACCOUNT_WORDS = /\b(pix|debito|dinheiro|especie|transferencia|ted|boleto)\b/;
 
+// Questions, written the way people ask (no amount in the message). The "/" commands still work.
+const SPENT = String.raw`(gastei|gastou|gastamos|gasto|gastos|saiu|sairam|paguei)`;
+const INCOME = String.raw`(entrou|entraram|recebi|ganhei|caiu|entrada|entradas|recebimento|recebimentos)`;
+// The day a question is about. Also "dia 20" and "20/11" (no amount in a question, so they are dates).
+const TODAY = String.raw`(hoje|do dia|de hoje|ontem|anteontem|dia \d{1,2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)`;
 const QUERIES = [
-  ["help", /^\/?(ajuda|help|comandos|menu)\b|^\/start$/],
-  ["spent_today", /^\/hoje\b|^\/gastos\b|\b(quanto|qto|qnt)\b.*\b(gastei|gastou|gasto|saiu|sai)\b.*\bhoje\b|\bgastos? (de )?hoje\b|\bhoje\b.*\b(quanto|qto)\b.*\b(gastei|gasto)\b/],
-  ["income_today", /^\/entradas\b|\b(quanto|qto|qnt)\b.*\b(entrou|recebi|ganhei|caiu)\b.*\bhoje\b|\bentradas? (de )?hoje\b/],
-  ["balance", /^\/saldo\b|^saldos?\??$|\b(meu|qual|quanto)\b.*\bsaldo\b|\bsaldo\b.*\b(conta|contas|hoje|atual)\b|\bquanto (eu )?tenho\b/],
+  ["help", /^\/?(ajuda|help|comandos|menu|exemplos?)\b|^\/start$|\bo que (voce|vc) (faz|sabe)\b|\bcomo (te )?(uso|usar|funciona)\b/],
+  ["spent_on", new RegExp(String.raw`^\/(hoje|gastos)\b|\b${SPENT}\b.*\b${TODAY}\b|\b${TODAY}\b.*\b${SPENT}\b`)],
+  ["income_on", new RegExp(String.raw`^\/entradas\b|\b${INCOME}\b.*\b${TODAY}\b|\b${TODAY}\b.*\b${INCOME}\b`)],
+  ["balance", /^\/saldo\b|\bsaldos?\b|\bquanto (eu )?tenho\b|\bquanto (tem|ta|esta) na conta\b|\bquanto de dinheiro\b|\bdinheiro (eu )?tenho\b/],
 ];
 
 /**
@@ -108,7 +114,7 @@ function findNamed(t, items) {
 }
 
 const FILLERS = new Set(
-  "gastei paguei comprei torrei gasto compra pago pagamento recebi ganhei entrou entraram caiu cairam recebimento pingou de do da dos das no na nos nas num numa em com um uma uns umas o a os as pra para pro por pelo pela reais real conto contos pila r$ e que foi hoje ontem anteontem dia meu minha cartao credito debito pix dinheiro especie transferencia ted boleto fatura parcelado parcelada vezes x mil k ai la"
+  "gastei paguei comprei torrei gasto compra pago pagamento recebi ganhei entrou entraram caiu cairam recebimento pingou vendi reembolso reembolsaram estorno estornaram devolveram deu deram transferiu pagou pagaram me ficou custou total valor de do da dos das no na nos nas num numa em com um uma uns umas o a os as pra para pro por pelo pela reais real conto contos pila r$ e que foi hoje ontem anteontem dia meu minha cartao credito debito pix dinheiro especie transferencia ted boleto fatura parcelado parcelada vezes x mil k ai la"
     .split(" "),
 );
 
@@ -159,7 +165,10 @@ export function parseMessage(message, { today, cards = [], accounts = [] }) {
 
   const amount = findAmount(t);
   if (!amount) {
-    for (const [query, re] of QUERIES) if (re.test(t)) return { type: "query", query };
+    for (const [query, re] of QUERIES) {
+      if (!re.test(t)) continue;
+      return query === "spent_on" || query === "income_on" ? { type: "query", query, date: findDate(t, today).date } : { type: "query", query };
+    }
     return { type: "unknown", reason: "no_amount" };
   }
 
@@ -181,14 +190,20 @@ export function parseMessage(message, { today, cards = [], accounts = [] }) {
     method === "account" ? account?.text : null,
   ]);
   if (!description) return { type: "unknown", reason: "no_description", amountCents: amount.cents };
-  const suspect = strip(description).split(/[^a-z0-9]+/).some(looksLikeTypo);
+  // Money in from selling, refunds and chargebacks reads better with what it was.
+  const kindWord = /\bvendi\b/.test(t) ? "Venda de" : /\bestorn/.test(t) ? "Estorno" : /\breembols/.test(t) ? "Reembolso" : null;
+  const label = kindWord ? `${kindWord} ${description.charAt(0).toLowerCase()}${description.slice(1)}` : description;
+  // Likely misread: a word that looks like a misspelled keyword, or a long leftover
+  // ("pao leite padaria esquina") the rules cannot shorten well. The AI reads these.
+  const words = strip(description).split(/[^a-z0-9]+/).filter(Boolean);
+  const suspect = words.some(looksLikeTypo) || words.length >= 4;
 
   return {
     type: "entry",
     suspect,
     kind: income ? "EXTRA_INCOME" : "EXPENSE",
     amountCents: amount.cents,
-    description,
+    description: label,
     date,
     method,
     cardId: method === "card" ? (card?.item.id ?? null) : null,
