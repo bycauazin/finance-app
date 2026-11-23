@@ -7,10 +7,10 @@ import {
   TriangleAlert,
   TrendingDown,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useAuth } from "@/auth/AuthProvider";
 import { PageHeader } from "@/components/ui/Layout";
-import { RailSection, SectionRail } from "@/components/ui/SectionRail";
+import { RailSection } from "@/components/ui/SectionRail";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { cn } from "@/lib/cn";
 import { monthLeftover } from "@/lib/amounts";
@@ -108,7 +108,6 @@ export function ReportsPage() {
   const budget = { ...DEFAULT_BUDGET, ...user?.budget };
   const scoreOf = (summary) => monthScore(summary, user?.budget, reserveCents);
   // #fechado / #previsao open a window directly (the old #gastos lives in Agora now).
-  const railRoot = useRef(null);
   const [view, setView] = useState(
     () =>
       WINDOWS.find((w) => `#${w.hash}` === window.location.hash)?.key ?? "now",
@@ -256,8 +255,7 @@ export function ReportsPage() {
   };
 
   return (
-    <div ref={railRoot} className="flex flex-col gap-6">
-      <SectionRail rootRef={railRoot} />
+    <div className="flex flex-col gap-6">
       <PageHeader
         eyebrow="Relatórios"
         title="Como estão as contas"

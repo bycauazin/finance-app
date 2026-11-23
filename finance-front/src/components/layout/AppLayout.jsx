@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { Menu } from "@/components/ui/Menu";
+import { SectionRail } from "@/components/ui/SectionRail";
 import { HelpLauncher, TourProvider, useTour } from "@/features/tour/Tour";
 import { cn } from "@/lib/cn";
 import { usePrivacy } from "@/lib/privacy";
@@ -171,6 +172,7 @@ function AppShell() {
   // Month tabs (/mes/2026-12) slide on their own; only a new section replays the cascade.
   const section = pathname.split("/").slice(0, pathname.startsWith("/configuracoes") ? 3 : 2).join("/");
   const { user } = useAuth();
+  const mainRef = useRef(null);
   return (
     <div className="min-h-dvh">
       {user?.demo && <DemoBanner />}
@@ -196,7 +198,8 @@ function AppShell() {
         </div>
       </header>
 
-      <main id="conteudo" className="mx-auto w-full max-w-[1080px] px-4 pt-5 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 md:pt-9 md:pb-20">
+      <SectionRail rootRef={mainRef} />
+      <main ref={mainRef} id="conteudo" className="mx-auto w-full max-w-[1080px] px-4 pt-5 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 md:pt-9 md:pb-20">
         <div key={`${section}|${hidden}`} data-tour="page" className="page-enter">
           <Outlet />
         </div>
