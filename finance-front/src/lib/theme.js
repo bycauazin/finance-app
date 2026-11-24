@@ -49,3 +49,14 @@ export function useTheme() {
   const current = useSyncExternalStore(subscribe, () => preference);
   return { preference: current, setPreference: setThemePreference };
 }
+
+function subscribeResolved(listener) {
+  const observer = new MutationObserver(listener);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
+/** The theme actually on screen ("light" | "dark"), with "system" already resolved. */
+export function useResolvedTheme() {
+  return useSyncExternalStore(subscribeResolved, () => document.documentElement.dataset.theme ?? "light");
+}

@@ -1,23 +1,25 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { BOX_H, BOX_W, BOX_X, BOX_Y, VALUES, drawSprite } from "./note-sprite";
+import { useResolvedTheme } from "@/lib/theme";
+import { BOX_H, BOX_W, BOX_X, BOX_Y, VALUES, drawSprite, paletteFor } from "./note-sprite";
 
-const LIME = "#c8f25a";
-const NAVY = "#14213d";
+// Theme colors: navy face and lime band in the dark theme, creme face and green band in the light one.
+const BAND = { stroke: "var(--accent)" };
+const FACE = { fill: "var(--paper-2)", stroke: "var(--accent)" };
 const TICKS = Array.from({ length: 36 }, (_, i) => (i / 36) * Math.PI * 2);
 
-/** A coin seen from the front: navy face, lime milled band, inner ring and a big $ sign. */
+/** A coin seen from the front: face, milled band, inner ring and a big $ sign, in the colors of the theme. */
 export function Coin({ className }) {
   return (
     <svg viewBox="0 0 40 40" className={className} aria-hidden>
-      <circle cx="20" cy="20" r="18.6" fill={NAVY} stroke={LIME} strokeWidth="1.6" />
-      <g stroke={LIME} strokeWidth="1.3" strokeLinecap="round">
+      <circle cx="20" cy="20" r="18.6" style={FACE} strokeWidth="1.6" />
+      <g style={BAND} strokeWidth="1.3" strokeLinecap="round">
         {TICKS.map((a) => (
           <line key={a} x1={20 + Math.cos(a) * 14.6} y1={20 + Math.sin(a) * 14.6} x2={20 + Math.cos(a) * 16.8} y2={20 + Math.sin(a) * 16.8} />
         ))}
       </g>
-      <circle cx="20" cy="20" r="13" fill="none" stroke={LIME} strokeWidth="1.4" />
-      <text x="20" y="21" textAnchor="middle" dominantBaseline="middle" fontSize="17" fontWeight="800" fill={LIME} fontFamily="system-ui, sans-serif">
+      <circle cx="20" cy="20" r="13" fill="none" style={BAND} strokeWidth="1.4" />
+      <text x="20" y="21" textAnchor="middle" dominantBaseline="middle" fontSize="17" fontWeight="800" style={{ fill: "var(--accent)" }} fontFamily="system-ui, sans-serif">
         $
       </text>
     </svg>
@@ -97,8 +99,13 @@ export function CoinRun({ className }) {
  * fades fast. On a phone the notes fall from the finger as it slides (no dot). Not over elements marked [data-no-trail] (the hero already has
  * its notes). Stops when the mouse stops; the system cursor stays. The loop
  * only runs while there is something to draw.
+ * With `onlyOver` (a CSS selector), notes fall only while the pointer is over a matching element
+ * (the sign-in window) and are drawn only inside it, vanishing at its edges; the dot still follows
+ * the pointer everywhere. `solid`: notes with an opaque paper, so they show over the green button
+ * of the sign-in window (on the landing they stay translucent).
  */
-export function MoneyTrail() {
+export function MoneyTrail({ onlyOver, solid = false } = {}) {
+  const theme = useResolvedTheme();
   const dotRef = useRef(null);
   const canvasRef = useRef(null);
   useEffect(() => {
@@ -109,7 +116,7 @@ export function MoneyTrail() {
     if (!dot || !ctx || still) return undefined;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     // neutral notes (the resting look of the hero notes), drawn once
-    const notes = VALUES.map((v) => drawSprite(v, 0, dpr * 0.9));
+    const notes = VALUES.map((v) => drawSprite(v, 0, dpr * 0.9, paletteFor(canvas), solid));
     const size = () => {
       canvas.width = Math.round(window.innerWidth * dpr);
       canvas.height = Math.round(window.innerHeight * dpr);
@@ -124,6 +131,7 @@ export function MoneyTrail() {
     let shown = false;
     let blocked = false; // pointer over the hero
     let touching = false; // a finger sliding on the screen
+    const noTrail = (el) => (onlyOver ? !el.closest?.(onlyOver) : Boolean(el.closest?.("[data-no-trail]")));
 
     const tick = (now) => {
       const k = lastTime ? Math.min(3, (now - lastTime) / 16.7) : 1;
@@ -156,6 +164,15 @@ export function MoneyTrail() {
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // onlyOver: the notes stay inside the window (cut at its rounded edges)
+      const area = onlyOver ? document.querySelector(onlyOver) : null;
+      if (area) {
+        const r = area.getBoundingClientRect();
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(r.left * dpr, r.top * dpr, r.width * dpr, r.height * dpr, 26 * dpr);
+        ctx.clip();
+      }
       for (const n of flying) {
         n.vy = Math.min(n.vy + 0.3 * k, 7); // falls fast, like rain
         n.vx *= Math.pow(0.985, k);
@@ -172,6 +189,7 @@ export function MoneyTrail() {
         ctx.drawImage(n.img, BOX_X, BOX_Y, BOX_W, BOX_H);
       }
       ctx.globalAlpha = 1;
+      if (area) ctx.restore();
       flying = flying.filter((n) => n.life > 0 && n.y < window.innerHeight + 40);
       const moving = Math.abs(goal.x - pos.x) + Math.abs(goal.y - pos.y) > 0.3;
       frame = moving || flying.length ? requestAnimationFrame(tick) : 0;
@@ -181,7 +199,7 @@ export function MoneyTrail() {
       if (e.pointerType && e.pointerType !== "mouse") return; // fingers: see onTouch
       goal.x = e.clientX;
       goal.y = e.clientY;
-      blocked = Boolean(e.target.closest?.("[data-no-trail]"));
+      blocked = noTrail(e.target);
       if (!shown) {
         pos.x = goal.x;
         pos.y = goal.y;
@@ -200,7 +218,7 @@ export function MoneyTrail() {
       }
       goal.x = t.clientX;
       goal.y = t.clientY;
-      blocked = Boolean(e.target.closest?.("[data-no-trail]"));
+      blocked = noTrail(e.target);
       if (!frame) frame = requestAnimationFrame(tick);
     };
     const onTouchEnd = () => {
@@ -227,7 +245,7 @@ export function MoneyTrail() {
       window.removeEventListener("resize", size);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };
-  }, []);
+  }, [theme, onlyOver, solid]);
   return (
     <>
       <canvas ref={canvasRef} className="money-trail" aria-hidden />

@@ -32,7 +32,7 @@ export function StartButton({ className, label, compact }) {
 }
 
 /**
- * Floating pill header. Over the navy hero it is transparent; after a little
+ * Floating pill header. Over the hero panel it is transparent; after a little
  * scroll it gets a blurred background so it reads over any section.
  */
 export function PublicHeader() {
@@ -54,8 +54,8 @@ export function PublicHeader() {
     <header className="fixed inset-x-0 top-0 z-40 px-3 pt-3 sm:px-5">
       <div
         className={cn(
-          "mx-auto flex h-14 max-w-[1180px] items-center gap-4 rounded-full border px-2.5 pl-3 text-[#f4ede0] transition-[background,border-color,box-shadow] duration-300",
-          scrolled || open ? "border-[#f4ede0]/12 bg-[#101b33]/95 shadow-[0_18px_40px_-24px_rgba(0,0,0,.8)]" : "border-transparent",
+          "mx-auto flex h-14 max-w-[1180px] items-center gap-4 rounded-full border px-2.5 pl-3 text-ink transition-[background,border-color,box-shadow] duration-300",
+          scrolled || open ? "border-ink/12 bg-bg/95 shadow-[var(--shadow-lg)]" : "border-transparent",
         )}
       >
         <Link to="/" className="flex items-center gap-2.5 text-[16px] font-[680] tracking-[-0.02em]" aria-label="Finance — início">
@@ -64,15 +64,15 @@ export function PublicHeader() {
         </Link>
         <nav
           aria-label="Seções"
-          className="mx-auto hidden items-center gap-0.5 rounded-full border border-[#f4ede0]/14 bg-[#101b33]/75 p-1 text-[13.5px] md:flex"
+          className="mx-auto hidden items-center gap-0.5 rounded-full border border-ink/14 bg-bg/75 p-1 text-[13.5px] md:flex"
         >
           {SECTIONS.map(([to, label]) => (
             <Link
               key={to}
               to={to}
               className={cn(
-                "rounded-full px-3.5 py-1.5 text-[#f4ede0]/80 transition-colors hover:bg-[#f4ede0]/10 hover:text-[#f4ede0]",
-                pathname === to && "bg-[#f4ede0]/12 text-[#f4ede0]",
+                "rounded-full px-3.5 py-1.5 text-ink/80 transition-colors hover:bg-ink/10 hover:text-ink",
+                pathname === to && "bg-ink/12 text-ink",
               )}
             >
               {label}
@@ -80,13 +80,13 @@ export function PublicHeader() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1.5 md:ml-0">
-          <ThemeToggle className="size-10 border-[#f4ede0]/25! text-[#f4ede0]! hover:border-[#f4ede0]!" />
+          <ThemeToggle className="size-10 border-ink/25! text-ink! hover:border-ink!" />
           <Link to={signedIn ? "/mes" : "/login"} className={cn(btnPrimary, "h-10 px-4 text-[13.5px]")}>
             {signedIn ? "Abrir" : "Entrar"}
           </Link>
           <button
             type="button"
-            className="grid size-10 place-items-center rounded-full hover:bg-[#f4ede0]/10 md:hidden"
+            className="grid size-10 place-items-center rounded-full hover:bg-ink/10 md:hidden"
             aria-expanded={open}
             aria-controls="public-menu"
             aria-label={open ? "Fechar menu" : "Abrir menu"}
@@ -100,10 +100,10 @@ export function PublicHeader() {
         <nav
           id="public-menu"
           aria-label="Seções"
-          className="mx-auto mt-2 flex max-w-[1180px] flex-col rounded-[22px] border border-[#f4ede0]/12 bg-[#101b33] p-2 text-[#f4ede0] shadow-xl md:hidden animate-[fade-up_240ms_ease]"
+          className="mx-auto mt-2 flex max-w-[1180px] flex-col rounded-[22px] border border-ink/12 bg-bg p-2 text-ink shadow-xl md:hidden animate-[fade-up_240ms_ease]"
         >
           {SECTIONS.map(([to, label]) => (
-            <Link key={to} to={to} onClick={close} className="rounded-[14px] px-4 py-3 text-[15px] hover:bg-[#f4ede0]/8">
+            <Link key={to} to={to} onClick={close} className="rounded-[14px] px-4 py-3 text-[15px] hover:bg-ink/8">
               {label}
             </Link>
           ))}
@@ -190,7 +190,7 @@ export function FloatingActions() {
         aria-label="Voltar ao topo"
         title="Voltar ao topo"
         className={cn(
-          "grid size-11 place-items-center rounded-full border border-[#f4ede0]/15 bg-[#14213d] text-[#f4ede0] shadow-[0_14px_35px_rgba(0,0,0,.3)] transition-[opacity,transform] duration-300 hover:-translate-y-0.5",
+          "grid size-11 place-items-center rounded-full border border-bg/15 bg-ink text-bg shadow-[0_14px_35px_rgba(0,0,0,.3)] transition-[opacity,transform] duration-300 hover:-translate-y-0.5",
           showTop ? "opacity-100" : "pointer-events-none translate-y-3 opacity-0",
         )}
         tabIndex={showTop ? 0 : -1}

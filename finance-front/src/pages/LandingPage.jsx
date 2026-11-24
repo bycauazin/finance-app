@@ -73,7 +73,7 @@ const SectionTitle = ({ kicker, children, className }) => (
 function Hero() {
   return (
     <section data-no-trail className="px-3 pt-3 sm:px-5 sm:pt-5" aria-labelledby="hero-title">
-      <div className="navy-panel" data-theme="dark">
+      <div className="navy-panel">
         <div className="panel-photo" aria-hidden>
           <BrowserFrame>
             <DesktopMonth />
@@ -85,8 +85,8 @@ function Hero() {
         <div className="mx-auto grid min-h-[86svh] max-w-[1300px] items-center gap-10 px-5 pt-28 pb-16 sm:min-h-0 sm:px-8 sm:pb-24 md:pt-40 lg:grid-cols-[0.82fr_1.18fr] lg:gap-20 lg:pb-40">
           {/* data-calm: notes passing under the text, the buttons or the mosaic blur (see NoteField) */}
           <div data-calm>
-            <p className="mb-7 inline-flex items-center gap-2.5 rounded-full border border-[#f4ede0]/20 bg-[#1b2a48]/85 px-3.5 py-1.5 text-[12.5px] font-[560] animate-[fade-up_600ms_ease_100ms_backwards]">
-              <span className="size-1.5 rounded-full bg-[#c8f25a]" aria-hidden /> Finanças pessoais · bycauazin
+            <p className="mb-7 inline-flex items-center gap-2.5 rounded-full border border-ink/20 bg-paper-2/85 px-3.5 py-1.5 text-[12.5px] font-[560] animate-[fade-up_600ms_ease_100ms_backwards]">
+              <span className="size-1.5 rounded-full bg-accent" aria-hidden /> Finanças pessoais · bycauazin
             </p>
             <h1 id="hero-title" className="text-[42px] leading-[0.98] font-[520] tracking-[-0.035em] [perspective:600px] sm:text-[64px] lg:text-[72px]">
               <span className="rise-line" style={{ "--d": "200ms" }}>
@@ -99,13 +99,13 @@ function Hero() {
                 <em className="accent-word">sem planilha.</em>
               </span>
             </h1>
-            <p className="mt-6 max-w-[470px] text-[16px] leading-relaxed text-[#f4ede0]/80 animate-[fade-up_700ms_ease_650ms_backwards] sm:mt-7 sm:text-[17px]">
+            <p className="mt-6 max-w-[470px] text-[16px] leading-relaxed text-ink/80 animate-[fade-up_700ms_ease_650ms_backwards] sm:mt-7 sm:text-[17px]">
               Contas fixas, cartão, salário e cada gasto do dia num lugar só. E para lançar um gasto, basta mandar uma mensagem no Telegram.
             </p>
             <div className="mt-7 flex flex-row flex-wrap items-center gap-2.5 animate-[fade-up_700ms_ease_800ms_backwards] sm:mt-9 sm:gap-3">
               <StartButton compact />
-              <a href="#telegram" className={cn(btnGhost, "h-10 text-[13.5px] border-[#f4ede0]/30 sm:h-12 sm:text-[14.5px] text-[#f4ede0] hover:border-[#f4ede0] hover:bg-[#f4ede0]/8")}>
-                <Send className="size-4 text-[#c8f25a]" aria-hidden /> Ver o bot no Telegram
+              <a href="#telegram" className={cn(btnGhost, "h-10 text-[13.5px] border-ink/30 sm:h-12 sm:text-[14.5px] text-ink hover:border-ink hover:bg-ink/8")}>
+                <Send className="size-4 text-accent" aria-hidden /> Ver o bot no Telegram
               </a>
             </div>
           </div>
@@ -122,8 +122,8 @@ function Hero() {
                 <ChatThread />
               </Phone>
             </div>
-            <div className="absolute top-[58%] -left-3 hidden items-center gap-2.5 rounded-full border border-[#f4ede0]/15 bg-[#101b33]/95 py-1.5 pr-4 pl-1.5 text-[12.5px] shadow-xl sm:flex">
-              <span className="grid size-7 place-items-center rounded-full bg-[#3cc9b0] text-[#14213d]">
+            <div className="absolute top-[58%] -left-3 hidden items-center gap-2.5 rounded-full border border-ink/15 bg-bg/95 py-1.5 pr-4 pl-1.5 text-[12.5px] shadow-xl sm:flex">
+              <span className="grid size-7 place-items-center rounded-full bg-paid text-paper">
                 <Wallet className="size-3.5" aria-hidden />
               </span>
               Mês no azul · sobram <b className="tabular-nums">R$ {brl(MONTH.left)}</b>
@@ -493,19 +493,19 @@ function Security() {
 function FinalCall() {
   return (
     <section className="px-3 pb-6 sm:px-5">
-      <div data-reveal data-no-trail className="navy-panel" data-theme="dark">
+      <div data-reveal data-no-trail className="navy-panel">
         <NoteField className="panel-net" />
-        <span className="panel-shade !bg-[radial-gradient(70%_90%_at_50%_100%,transparent,rgb(20_33_61/.85))]" aria-hidden />
+        <span className="panel-shade panel-shade-center" aria-hidden />
         <div data-calm className="mx-auto flex max-w-[760px] flex-col items-center px-5 py-16 text-center sm:py-28">
           <h2 className="text-[34px] leading-[1.02] font-[520] tracking-[-0.03em] sm:text-[54px]">
             Comece pelo <em className="accent-word">mês de hoje.</em>
           </h2>
-          <p className="mt-5 max-w-[440px] text-[16px] leading-relaxed text-[#f4ede0]/80">
+          <p className="mt-5 max-w-[440px] text-[16px] leading-relaxed text-ink/80">
             Cadastre as contas fixas uma vez e acompanhe o resto no dia a dia, pelo app ou pelo Telegram.
           </p>
           <div className="mt-8 flex w-full flex-col justify-center gap-3 sm:mt-9 sm:w-auto sm:flex-row sm:flex-wrap">
             <StartButton className="w-full sm:w-auto" />
-            <Link to="/contato" className={cn(btnGhost, "h-12 w-full border-[#f4ede0]/30 sm:w-auto text-[14.5px] text-[#f4ede0] hover:border-[#f4ede0] hover:bg-[#f4ede0]/8")}>
+            <Link to="/contato" className={cn(btnGhost, "h-12 w-full border-ink/30 sm:w-auto text-[14.5px] text-ink hover:border-ink hover:bg-ink/8")}>
               Falar comigo <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>

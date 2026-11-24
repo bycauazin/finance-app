@@ -41,12 +41,12 @@ export function ContactPage() {
       <PublicHeader />
       <main>
         <section data-no-trail className="px-3 pt-3 sm:px-5 sm:pt-5">
-          <div className="navy-panel" data-theme="dark">
+          <div className="navy-panel">
             <NoteField className="panel-net" />
             <span className="panel-shade" aria-hidden />
             <div className="mx-auto max-w-[1180px] px-5 pt-32 pb-16 sm:px-8 md:pt-40 md:pb-20">
-              <p className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-[#f4ede0]/20 bg-[#1b2a48]/85 px-3.5 py-1.5 text-[12.5px] font-[560]">
-                <span className="size-1.5 rounded-full bg-[#c8f25a]" aria-hidden /> Contato
+              <p className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-ink/20 bg-paper-2/85 px-3.5 py-1.5 text-[12.5px] font-[560]">
+                <span className="size-1.5 rounded-full bg-accent" aria-hidden /> Contato
               </p>
               <h1 data-calm className="max-w-[720px] text-[42px] leading-[1] font-[520] tracking-[-0.035em] sm:text-[60px]">
                 <span className="rise-line" style={{ "--d": "100ms" }}>
@@ -56,7 +56,7 @@ export function ContactPage() {
                   ou um problema? <em className="accent-word">Fale comigo.</em>
                 </span>
               </h1>
-              <p data-calm className="mt-6 max-w-[480px] text-[16.5px] leading-relaxed text-[#f4ede0]/80 animate-[fade-up_700ms_ease_400ms_backwards]">
+              <p data-calm className="mt-6 max-w-[480px] text-[16.5px] leading-relaxed text-ink/80 animate-[fade-up_700ms_ease_400ms_backwards]">
                 Quem responde é o Cauã, que fez o Finance. Normalmente no mesmo dia.
               </p>
             </div>

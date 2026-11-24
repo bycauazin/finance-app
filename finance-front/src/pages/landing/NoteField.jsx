@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { BOX_H, BOX_W, BOX_X, BOX_Y, LEVELS, VALUES, blurred, drawSprite } from "./note-sprite";
+import { useResolvedTheme } from "@/lib/theme";
+import { BOX_H, BOX_W, BOX_X, BOX_Y, LEVELS, VALUES, blurred, drawSprite, paletteFor } from "./note-sprite";
 
 const CALM_EDGE = 56; // how far from the text a note starts to blur
 // Steady pace on fast screens: at 120/144/165 Hz draw every other refresh (60–82 fps).
@@ -24,10 +25,15 @@ const MAX_PIXELS = 2.4e6;
  * at a steady 60–90 fps, very wide canvases get a capped resolution. Motion
  * follows elapsed time, the loop starts after the page loads and the browser
  * is idle (then fades in), pauses off-screen or in a hidden tab, and the
- * pointer is read from the whole window (works behind the sign-in card).
+ * pointer is read from the whole window.
+ *
+ * `calm`: the notes only float (no pointer pushing or lighting them, no ghost pointer). Used
+ * behind the sign-in window, where only the window itself reacts to the mouse.
  */
-export function NoteField({ className }) {
+export function NoteField({ className, calm: quiet = false }) {
   const ref = useRef(null);
+  // redrawn in the colors of the theme (a panel forced to dark keeps the dark notes)
+  const theme = useResolvedTheme();
 
   useEffect(() => {
     const canvas = ref.current;
@@ -37,7 +43,8 @@ export function NoteField({ className }) {
     // Sprites at the size they are shown (screen density × the biggest note), not larger:
     // drawing a much bigger image scaled down on every frame is what costs the most.
     const spr = 1.25;
-    const sprites = VALUES.map((v) => Array.from({ length: LEVELS + 1 }, (_, l) => drawSprite(v, l, spr)));
+    const palette = paletteFor(canvas);
+    const sprites = VALUES.map((v) => Array.from({ length: LEVELS + 1 }, (_, l) => drawSprite(v, l, spr, palette)));
     const soft = sprites.map((levels) => levels.map(blurred));
     let zones = []; // [data-calm] boxes, in canvas coordinates
     // [data-calm]: the boxes of its text lines, links and buttons (tight around what is written,
@@ -137,7 +144,7 @@ export function NoteField({ className }) {
         const dx = n.x - pointer.x;
         const dy = n.y - pointer.y;
         const d = Math.hypot(dx, dy) || 1;
-        const near = Math.max(0, 1 - d / reach);
+        const near = quiet ? 0 : Math.max(0, 1 - d / reach);
         n.lit += (near - n.lit) * Math.min(1, 0.12 * k);
         // drift down-right; the pointer blows them away
         const push = near * near * 1.6;
@@ -268,7 +275,7 @@ export function NoteField({ className }) {
       window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", restart);
     };
-  }, []);
+  }, [theme, quiet]);
 
   // Hidden until the motion starts, then a soft fade in.
   return <canvas ref={ref} className={className} style={{ opacity: 0, transition: "opacity 900ms ease" }} aria-hidden />;
