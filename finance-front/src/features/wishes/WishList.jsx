@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Heart, Pencil, Plus, Receipt, RotateCcw, SlidersHorizontal, Trash2, Trophy } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, Heart, Pencil, Plus, Receipt, RotateCcw, Trash2, Trophy, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
@@ -15,10 +15,26 @@ import { formatBRL } from "@/lib/money";
 import { useApi } from "@/lib/use-api";
 
 const PRIORITIES = { HIGH: "Alta", MEDIUM: "Média", LOW: "Baixa" };
-const PRIORITY_STYLES = { HIGH: "bg-late-soft text-late", MEDIUM: "bg-accent-soft text-accent", LOW: "bg-sunk text-muted" };
 const STATUSES = { all: "Todos", pending: "Para comprar", bought: "Conquistas" };
 const GREEN_CHECK = "border-paid/35 bg-paid-soft text-paid hover:bg-paid/15";
 const PAYMENT_METHODS = { DEBIT: "Pix / Débito", CREDIT: "Crédito" };
+/** Value filter direction: the user types an amount and picks whether to see wishes up to it or from it upwards. */
+const PRICE_DIRS = {
+  upTo: { label: "Até", icon: ArrowDown, title: "Itens até esse valor" },
+  over: { label: "A partir de", icon: ArrowUp, title: "Itens a partir desse valor" },
+};
+
+/** The value a wish is filtered by: what was paid when there is one, otherwise the estimate. */
+function wishValue(item) {
+  return item.purchasedOn && item.actualCents !== null ? item.actualCents : item.estimatedCents;
+}
+
+function matchesPrice(item, filters) {
+  if (!filters.priceCents) return true;
+  const value = wishValue(item);
+  if (value === null || value === undefined) return false;
+  return filters.priceDir === "over" ? value >= filters.priceCents : value <= filters.priceCents;
+}
 
 function WishForm({ item, categories, onCancel, onSaved }) {
   const [name, setName] = useState(item?.name ?? "");
@@ -106,6 +122,13 @@ function waitedLabel(date) {
   return days === 0 ? "adicionado hoje" : `na lista há ${days} ${days === 1 ? "dia" : "dias"}`;
 }
 
+/** Plain-text version of <Difference>, for tooltips. */
+function differenceText(cents) {
+  if (cents === null || cents === undefined) return null;
+  if (cents === 0) return "igual ao estimado";
+  return `${formatBRL(Math.abs(cents))} ${cents < 0 ? "a menos" : "a mais"} que o estimado`;
+}
+
 /** "R$ 30,00 a menos que o estimado" (green) or "R$ 30,00 a mais" (red); null when there is nothing to compare. */
 function Difference({ cents, className }) {
   if (cents === null || cents === undefined) return null;
@@ -117,130 +140,110 @@ function Difference({ cents, className }) {
   );
 }
 
+const PRIORITY_DOTS = { HIGH: "bg-late", MEDIUM: "bg-accent", LOW: "bg-faint" };
+
+/** One line per wish: icon, name, priority dot, value and the actions as icons (details go in the tooltip). */
 function WishRow({ item, category, onEdit, onRemove, onCheck, onReopen, onExpense, busy }) {
   const bought = Boolean(item.purchasedOn);
   const canReopen = bought && item.actualCents === null;
+  const value = bought && item.actualCents !== null ? item.actualCents : item.estimatedCents;
+  const details = [
+    category?.name ?? "Sem categoria",
+    `prioridade ${PRIORITIES[item.priority].toLowerCase()}`,
+    !bought && item.addedOn ? waitedLabel(item.addedOn) : null,
+    bought && item.actualCents !== null ? `pago no ${PAYMENT_METHODS[item.paymentMethod]}` : null,
+    bought && item.actualCents === null ? "comprado sem registrar saída" : null,
+  ].filter(Boolean).join(" · ");
 
   return (
-    <li className="rounded-xl border border-rule bg-paper-2 px-3.5 pt-3.5 sm:px-4">
-      <div className="flex items-start gap-3">
-        {bought ? (
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-paid-soft text-paid"><Trophy className="size-4" aria-hidden /></span>
-        ) : (
-          <IconBadge icon={iconFor(category?.icon ?? "tag")} color={category?.color ?? "#8a93a6"} size="md" />
+    <li className="flex items-center gap-2.5 py-1.5 pl-1">
+      {bought ? (
+        <span className="grid size-7 shrink-0 place-items-center rounded-xs bg-paid-soft text-paid" aria-hidden><Trophy className="size-3.5" /></span>
+      ) : (
+        <IconBadge icon={iconFor(category?.icon ?? "tag")} color={category?.color ?? "#8a93a6"} size="sm" />
+      )}
+      <p className="flex min-w-0 flex-1 items-center gap-2" title={details}>
+        <span className="truncate text-[14px] font-[580] text-ink">{item.name}</span>
+        {!bought && (
+          <span className={cn("size-2 shrink-0 rounded-full", PRIORITY_DOTS[item.priority])} title={`Prioridade ${PRIORITIES[item.priority].toLowerCase()}`}>
+            <span className="sr-only">Prioridade {PRIORITIES[item.priority].toLowerCase()}</span>
+          </span>
         )}
-        <div className="min-w-0 flex-1">
-          <p className="break-words font-[640] leading-snug text-ink">{item.name}</p>
-          <p className="mt-0.5 break-words text-[13px] text-muted">
-            {category?.name ?? "Sem categoria"}
-            {!bought && item.addedOn && <> · {waitedLabel(item.addedOn)}</>}
-          </p>
-        </div>
-        <div className="flex shrink-0">
-          {canReopen && (
-            <Button variant="ghost" size="icon-sm" onClick={onReopen} disabled={busy} title="Voltar para a lista" aria-label={`Voltar ${item.name} para a lista`}>
-              <RotateCcw className="size-4" aria-hidden />
-            </Button>
-          )}
-          <Button variant="ghost" size="icon-sm" onClick={onEdit} disabled={busy} title="Editar" aria-label={`Editar ${item.name}`}>
-            <Pencil className="size-4" aria-hidden />
-          </Button>
-          <Button variant="danger-ghost" size="icon-sm" onClick={onRemove} disabled={busy} title="Excluir" aria-label={`Excluir ${item.name}`}>
-            <Trash2 className="size-4" aria-hidden />
-          </Button>
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-2 pb-3">
-        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-[600]", PRIORITY_STYLES[item.priority])}>
-          Prioridade {PRIORITIES[item.priority].toLowerCase()}
+        <span className="sr-only">{details}</span>
+      </p>
+      {value !== null && value !== undefined && (
+        <span
+          className={cn("num shrink-0 text-[13px] font-[600]", bought ? "text-paid" : "text-muted")}
+          title={bought ? differenceText(item.differenceCents) ?? undefined : "Valor estimado"}
+        >
+          {formatBRL(value)}
         </span>
-        {item.estimatedCents !== null && (
-          <span className="text-[13px] text-muted">Estimativa <span className="num font-[600] text-ink">{formatBRL(item.estimatedCents)}</span></span>
-        )}
-        {!bought && item.fitsInLeftover === true && (
-          <span className="rounded-full bg-paid-soft px-2.5 py-0.5 text-xs font-[600] text-paid">Cabe na sobra do mês</span>
-        )}
-        {bought && <Difference cents={item.differenceCents} />}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule py-2.5">
-        {bought ? (
-          <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] font-[570] text-paid">
-            <Check className="size-4 shrink-0" aria-hidden />
-            {item.actualCents !== null
-              ? <>Pago <span className="num">{formatBRL(item.actualCents)}</span> · {PAYMENT_METHODS[item.paymentMethod]}</>
-              : "Comprado sem registrar saída"}
-          </p>
-        ) : (
-          <Button variant="secondary" size="sm" className={GREEN_CHECK} onClick={onCheck} disabled={busy} aria-label={`Marcar ${item.name} como comprado`}>
-            <Check className="size-4" aria-hidden /> Marcar como comprado
+      )}
+      <div className="flex shrink-0">
+        {!bought && (
+          <Button variant="ghost" size="icon-sm" className="text-paid hover:bg-paid-soft hover:text-paid" onClick={onCheck} disabled={busy} title="Marcar como comprado" aria-label={`Marcar ${item.name} como comprado`}>
+            <Check className="size-4" aria-hidden />
           </Button>
         )}
         {canReopen && (
-          <Button variant="secondary" size="sm" onClick={onExpense} disabled={busy}>
-            <Receipt className="size-4" aria-hidden /> Registrar saída
-          </Button>
+          <>
+            <Button variant="ghost" size="icon-sm" onClick={onExpense} disabled={busy} title="Registrar saída" aria-label={`Registrar saída de ${item.name}`}>
+              <Receipt className="size-4" aria-hidden />
+            </Button>
+            <Button variant="ghost" size="icon-sm" onClick={onReopen} disabled={busy} title="Voltar para a lista" aria-label={`Voltar ${item.name} para a lista`}>
+              <RotateCcw className="size-4" aria-hidden />
+            </Button>
+          </>
         )}
+        <Button variant="ghost" size="icon-sm" onClick={onEdit} disabled={busy} title="Editar" aria-label={`Editar ${item.name}`}>
+          <Pencil className="size-4" aria-hidden />
+        </Button>
+        <Button variant="danger-ghost" size="icon-sm" onClick={onRemove} disabled={busy} title="Excluir" aria-label={`Excluir ${item.name}`}>
+          <Trash2 className="size-4" aria-hidden />
+        </Button>
       </div>
     </li>
   );
 }
 
-/** "Dá para comprar?": the month's leftover against the estimates, in priority order (computed by the API). */
-function Affordability({ totals }) {
-  if (!totals || totals.leftCents === null || totals.leftCents === undefined || totals.pendingCount === 0) return null;
-  const left = totals.leftCents;
-  const fit = totals.fitCount ?? 0;
-  return (
-    <div className={cn("rounded-xl border px-3.5 py-3 text-[13.5px]", left > 0 && fit > 0 ? "border-paid/25 bg-paid-soft" : "border-rule bg-sunk/50")}>
-      <p className="font-[620]">
-        {left <= 0 ? "Este mês não sobra nada para os desejos" : `Sobra deste mês: ${formatBRL(left)}`}
-      </p>
-      <p className="mt-0.5 text-muted">
-        {left <= 0
-          ? "Melhor esperar o próximo mês, ou o salário entrar."
-          : fit > 0
-            ? `Dá para comprar ${fit} ${fit === 1 ? "desejo" : "desejos"} seguindo a prioridade (marcados abaixo), sem deixar contas para trás.`
-            : totals.estimatedCount > 0
-              ? "Nenhum desejo com estimativa cabe na sobra ainda."
-              : "Coloque um valor estimado nos desejos para saber se cabem."}
-      </p>
-    </div>
-  );
-}
-
 function WishFilters({ filters, setFilters, categories }) {
-  const filtered = filters.status !== "all" || filters.priority || filters.categoryId;
   const change = (key, value) => setFilters({ ...filters, [key]: value });
+  // `cn` does not merge classes, so `!` beats the w-full/h-10/px-3 that Select brings.
+  const small = "w-auto! h-8! text-[13px]! pl-2.5! pr-8!";
   return (
-    <div className="grid gap-3 rounded-xl border border-rule bg-sunk/50 p-3 sm:p-4">
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-sm font-[620]"><SlidersHorizontal className="size-4 text-muted" aria-hidden /> Filtros</span>
-        {filtered && <button type="button" className="text-[13px] font-[600] text-accent hover:underline" onClick={() => setFilters({ status: "all", priority: "", categoryId: "" })}>Limpar filtros</button>}
-      </div>
-      <div role="group" aria-label="Status" className="grid grid-cols-3 gap-1 rounded-lg bg-sunk p-1">
+    <div className="flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="Status" className="flex rounded-md bg-sunk p-0.5">
         {Object.entries(STATUSES).map(([value, label]) => (
           <button key={value} type="button" aria-pressed={filters.status === value} onClick={() => change("status", value)}
-            className={cn("rounded-md px-1 py-2 text-[12px] font-[560] sm:text-sm", filters.status === value ? "bg-paper text-ink shadow-sm" : "text-muted hover:text-ink")}>
+            className={cn("rounded-sm px-2.5 py-1 text-[12.5px] font-[560]", filters.status === value ? "bg-paper text-ink shadow-sm" : "text-muted hover:text-ink")}>
             {label}
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:gap-3">
-        <Field label="Prioridade">
-          {(props) => <Select {...props} value={filters.priority} onChange={(e) => change("priority", e.target.value)}>
-            <option value="">Todas</option>
-            {Object.entries(PRIORITIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </Select>}
-        </Field>
-        <Field label="Categoria">
-          {(props) => <Select {...props} value={filters.categoryId} onChange={(e) => change("categoryId", e.target.value)}>
-            <option value="">Todas</option>
-            <option value="none">Sem categoria</option>
-            {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-          </Select>}
-        </Field>
+      <Select aria-label="Prioridade" className={small} value={filters.priority} onChange={(e) => change("priority", e.target.value)}>
+        <option value="">Prioridade</option>
+        {Object.entries(PRIORITIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </Select>
+      <Select aria-label="Categoria" className={cn(small, "max-w-40")} value={filters.categoryId} onChange={(e) => change("categoryId", e.target.value)}>
+        <option value="">Categoria</option>
+        <option value="none">Sem categoria</option>
+        {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+      </Select>
+      <div className="flex items-center gap-1">
+        <div role="group" aria-label="Até ou a partir do valor" className="flex rounded-md bg-sunk p-0.5">
+          {Object.entries(PRICE_DIRS).map(([value, { label, icon: Icon, title }]) => (
+            <button key={value} type="button" aria-pressed={filters.priceDir === value} onClick={() => change("priceDir", value)} title={title}
+              className={cn("flex items-center gap-1 rounded-sm px-2 py-1 text-[12.5px] font-[560]", filters.priceDir === value ? "bg-paper text-ink shadow-sm" : "text-muted hover:text-ink")}>
+              <Icon className="size-3.5" aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
+        <MoneyInput aria-label="Valor do filtro" className="w-28 [&_input]:h-8 [&_input]:text-[13px]" value={filters.priceCents} onChange={(cents) => change("priceCents", cents)} />
+        {filters.priceCents > 0 && (
+          <Button variant="ghost" size="icon-sm" onClick={() => change("priceCents", 0)} title="Limpar valor" aria-label="Limpar filtro de valor">
+            <X className="size-4" aria-hidden />
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -251,14 +254,15 @@ export function WishList({ accounts, cards, onExpenseSaved }) {
   const { data: categoryTree, error: categoryError, reload: reloadCategories } = useApi("/categories", { kind: "WISH", includeArchived: true });
   const categories = (categoryTree ?? []).flatMap((category) => [category, ...category.children]);
   const categoriesById = new Map(categories.map((category) => [category.id, category]));
-  const [filters, setFilters] = useState({ status: "all", priority: "", categoryId: "" });
+  const [filters, setFilters] = useState({ status: "all", priority: "", categoryId: "", priceDir: "upTo", priceCents: 0 });
   const [view, setView] = useState(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const totals = meta?.totals;
   const visible = (data ?? []).filter((item) =>
     (!filters.priority || item.priority === filters.priority)
-    && (!filters.categoryId || (item.categoryId ?? "none") === filters.categoryId));
+    && (!filters.categoryId || (item.categoryId ?? "none") === filters.categoryId)
+    && matchesPrice(item, filters));
   const pending = filters.status === "bought" ? [] : visible.filter((item) => !item.purchasedOn);
   const bought = filters.status === "pending" ? [] : visible.filter((item) => item.purchasedOn);
   const filteredCategories = categories.filter((category) =>
@@ -326,7 +330,6 @@ export function WishList({ accounts, cards, onExpenseSaved }) {
             <span className="block text-[13px] text-muted">
               {totals.pendingCount} {totals.pendingCount === 1 ? "pendente" : "pendentes"}
               {totals.estimatedCount > 0 && <> · <span className="num">{formatBRL(totals.estimatedCents)}</span> {totals.estimatedCount === totals.pendingCount ? "estimados" : "em itens com estimativa"}</>}
-              {totals.fitCount > 0 && <> · <span className="font-[600] text-paid">{totals.fitCount} {totals.fitCount === 1 ? "cabe" : "cabem"} na sobra</span></>}
             </span>
           )}
         </span>
@@ -359,24 +362,23 @@ export function WishList({ accounts, cards, onExpenseSaved }) {
             </div>
           )}
           {data && (
-            <div className="grid gap-5">
-              <Affordability totals={totals} />
+            <div className="grid gap-4">
               <WishFilters filters={filters} setFilters={setFilters} categories={filteredCategories} />
               {pending.length > 0 && (
                 <section>
-                  <h3 className="mb-2.5 text-sm font-[650]">Para comprar <span className="ml-1 text-muted">· {pending.length}</span></h3>
-                  <ul className="grid gap-2.5">{pending.map(renderRow)}</ul>
+                  <h3 className="mb-1 text-sm font-[650]">Para comprar <span className="ml-1 text-muted">· {pending.length}</span></h3>
+                  <ul className="divide-y divide-rule">{pending.map(renderRow)}</ul>
                 </section>
               )}
               {bought.length > 0 && (
                 <section>
-                  <h3 className="mb-2.5 flex flex-wrap items-center gap-2 text-sm font-[650]">
+                  <h3 className="mb-1 flex flex-wrap items-center gap-2 text-sm font-[650]">
                     <Trophy className="size-4 text-paid" aria-hidden /> Conquistas <span className="text-muted">· {bought.length}</span>
                     {totals?.boughtDifferenceCents !== null && totals?.boughtDifferenceCents !== undefined && (
                       <Difference cents={totals.boughtDifferenceCents} className="ml-auto text-[12px]" />
                     )}
                   </h3>
-                  <ul className="grid gap-2.5">{bought.map(renderRow)}</ul>
+                  <ul className="divide-y divide-rule">{bought.map(renderRow)}</ul>
                 </section>
               )}
               {pending.length + bought.length === 0 && (
