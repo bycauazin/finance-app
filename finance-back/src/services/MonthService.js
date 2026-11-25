@@ -1,5 +1,6 @@
 import AccountEntryDao from "../daos/AccountEntryDao.js";
 import CardPurchaseDao from "../daos/CardPurchaseDao.js";
+import CreditCardDao from "../daos/CreditCardDao.js";
 import LoanDao from "../daos/LoanDao.js";
 import MonthItemDao from "../daos/MonthItemDao.js";
 import PrepaymentDao from "../daos/PrepaymentDao.js";
@@ -9,7 +10,8 @@ import WishService from "./WishService.js";
 import { MAX_REPORT_MONTHS } from "../shared/constants.js";
 import { withoutHistory } from "../shared/history.js";
 import { ConflictError, NotFoundError, ValidationError } from "../shared/errors.js";
-import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, dbToCivilDate, dbToYearMonth, monthRange, todayIn, yearMonthToDb } from "../utils/dateUtils.js";
+import { invoiceMonthFor } from "../utils/cardUtils.js";
+import { addMonthsToYearMonth, civilDateToDb, currentYearMonth, daysInMonth, dbToCivilDate, dbToYearMonth, monthRange, todayIn, yearMonthToDb } from "../utils/dateUtils.js";
 import { formatMonthShort } from "../utils/monthLabel.js";
 import { formatBRL } from "../utils/moneyUtils.js";
 import { summarizeMonth } from "../utils/monthSummary.js";
@@ -168,13 +170,18 @@ class MonthService {
   }
 
   /**
-   * Card purchases made in month `ym`: spent this month, paid in the card's invoice
-   * (`invoiceMonth`, usually the next one). Shown only; not part of the month's totals.
+   * What was charged on cards in month `ym`: purchases made in it and subscriptions
+   * charged in it (`type: "subscription"`). Spent this month, paid in the card's
+   * invoice (`invoiceMonth`, usually the next one). Shown only; not part of the month's totals.
    */
   async cardPurchasesIn(userId, ym) {
-    const rows = await CardPurchaseDao.listMadeBetween(userId, yearMonthToDb(ym), yearMonthToDb(addMonthsToYearMonth(ym, 1)));
-    return rows.map((p) => ({
+    const [rows, cards] = await Promise.all([
+      CardPurchaseDao.listMadeBetween(userId, yearMonthToDb(ym), yearMonthToDb(addMonthsToYearMonth(ym, 1))),
+      CreditCardDao.list(userId, { includeInactive: true }),
+    ]);
+    const purchases = rows.map((p) => ({
       id: p.id,
+      type: "purchase",
       cardId: p.cardId,
       cardName: p.card?.name ?? null,
       description: p.description,
@@ -185,6 +192,45 @@ class MonthService {
       icon: p.icon,
       color: p.color,
     }));
+    const subscriptions = cards.length ? await this.subscriptionsChargedIn(userId, ym, cards) : [];
+    // Newest first; subscriptions with no day at the end.
+    const key = (x) => x.date ?? "";
+    return [...purchases, ...subscriptions].sort((a, b) => (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0));
+  }
+
+  /**
+   * A subscription is kept by the invoice months it is charged in. The day it hits
+   * the card in month `ym` (its day of the month) and the card's closing day tell
+   * which invoice that charge goes to; it counts when the subscription runs in that invoice.
+   * `date` is null when the subscription has no day.
+   */
+  async subscriptionsChargedIn(userId, ym, cards) {
+    const byId = new Map(cards.map((c) => [c.id, c]));
+    const rules = await RecurringItemDao.listByCards(userId, cards.map((c) => c.id));
+    const [year, month] = ym.split("-").map(Number);
+    return rules.flatMap((rule) => {
+      const card = byId.get(rule.cardId);
+      if (!card) return [];
+      // No day saved: taken as charged after the card closes (the usual case), with no date shown.
+      const day = Math.min(rule.dayOfMonth ?? card.closingDay, daysInMonth(year, month));
+      const invoiceMonth = invoiceMonthFor(`${ym}-${String(day).padStart(2, "0")}`, card.closingDay, card.dueDay);
+      const date = rule.dayOfMonth ? `${ym}-${String(day).padStart(2, "0")}` : null;
+      const runs = dbToYearMonth(rule.startMonth) <= invoiceMonth && (!rule.endMonth || dbToYearMonth(rule.endMonth) >= invoiceMonth);
+      if (!runs) return [];
+      return [{
+        id: `${rule.id}:${ym}`,
+        type: "subscription",
+        cardId: card.id,
+        cardName: card.name,
+        description: rule.name,
+        totalCents: rule.amountCents,
+        installmentCount: 1,
+        date,
+        invoiceMonth,
+        icon: rule.icon,
+        color: rule.color,
+      }];
+    });
   }
 
   /** Parts paid (invoice advances and bills paid in parts) whose money left in month `ym` (they show in that month's "Saiu"). */

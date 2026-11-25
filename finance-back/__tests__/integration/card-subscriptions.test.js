@@ -43,6 +43,30 @@ describe("subscriptions charged on a credit card", () => {
     expect(cards[0].subscriptions).toEqual([expect.objectContaining({ name: "Spotify", amountCents: 2_190 })]);
   });
 
+  it("show in the month they hit the card (from the day and the closing day), paid in the invoice", async () => {
+    const t = await setup();
+    const c = (await t.post("/cards", card())).body.data;
+    // Day 5, closing day 3: charged on the 5th, goes to the next month's invoice.
+    await t.post("/recurring", bill({ cardId: c.id, startMonth: "2026-01", endMonth: "2026-02" }));
+
+    // Invoice of jan charges it: it hit the card on dec 5.
+    expect((await t.month("2025-12")).cardPurchases).toEqual([
+      expect.objectContaining({ type: "subscription", description: "Spotify", totalCents: 2_190, date: "2025-12-05", invoiceMonth: "2026-01", cardName: "Nubank" }),
+    ]);
+    expect((await t.month("2026-01")).cardPurchases).toEqual([expect.objectContaining({ date: "2026-01-05", invoiceMonth: "2026-02" })]);
+    // Last invoice is feb: nothing charged in feb (it would go to march).
+    expect((await t.month("2026-02")).cardPurchases).toEqual([]);
+    // Only shown: the month's totals still count it once, inside the invoice.
+    expect((await t.month("2026-01")).summary.expenses.plannedCents).toBe(2_190);
+  });
+
+  it("with no day saved, one is taken as charged the month before its invoice", async () => {
+    const t = await setup();
+    const c = (await t.post("/cards", card())).body.data;
+    await t.post("/recurring", bill({ cardId: c.id, dayOfMonth: null, startMonth: "2026-02" }));
+    expect((await t.month("2026-01")).cardPurchases).toEqual([expect.objectContaining({ description: "Spotify", date: null, invoiceMonth: "2026-02" })]);
+  });
+
   it("typing the invoice total keeps subscriptions apart from other spending", async () => {
     const t = await setup();
     const c = (await t.post("/cards", card())).body.data;
