@@ -28,7 +28,7 @@ import logger from "../logger.js";
  */
 const TIMEOUT_MS = 10_000;
 
-const INTENTS = ["entry", "spent", "spent_month", "income", "balance", "to_pay", "can_spend", "invoices", "wishes", "wishes_fit", "income_month", "fixed_bills", "debts", "none"];
+const INTENTS = ["entry", "spent", "spent_month", "income", "balance", "to_pay", "can_spend", "invoices", "wishes", "wishes_fit", "income_month", "fixed_bills", "debts", "add_wish", "none"];
 
 const Reading = z.object({
   intent: z.enum(INTENTS),
@@ -70,7 +70,8 @@ intent:
 - "can_spend": a question about how much is left to spend this month.
 - "invoices": a question about credit card bills ("qual o valor da minha fatura?", "quanto tá o cartão?"): the answer lists every card's bill and the total.
 - "spent_month": a question about how much was spent in a whole month ("quanto gastei no mês?", "gastos de outubro", "quanto foi de avulsos?"). Put any day of that month in "date" (this month when none is named).
-- "wishes": asks to see the wish list ("listar lista de desejos", "mostrar meus desejos", "o que tem na minha lista?", "desejos de prioridade alta"). Adding an item to it is "none".
+- "wishes": asks to see the wish list ("listar lista de desejos", "mostrar meus desejos", "o que tem na minha lista?", "desejos de prioridade alta").
+- "add_wish": asks to put something on the wish list, to buy later ("coloca escova elétrica na lista de desejos, uns 30 reais", "anota aí que quero um ps5", "bota na minha lista um tênis de 300"). Not a purchase already made: "comprei", "gastei", "paguei" are "entry".
 - "wishes_fit": asks what from the wish list can be bought now / fits in what is left this month ("dá pra comprar algo da lista?", "o que cabe na sobra?").
 - "income_month": how much came in during a whole month ("quanto recebi esse mês?", "entradas de outubro"). Put any day of that month in "date".
 - "fixed_bills": asks to see the fixed monthly bills or subscriptions ("minhas contas fixas", "quais assinaturas eu tenho?").
@@ -86,6 +87,11 @@ For "entry":
 - method: "card" when paid by credit card (cartão, crédito, parcelado, "em 3x", or a card name from the list); otherwise "account".
 - card_name / account_name: copy the exact name from the user's lists when the message refers to one, else null.
 - installments: number of installments for card purchases, 1 when not said.
+
+For "add_wish":
+- description: the item, 1 to 6 words, Portuguese, first letter capitalized, typos fixed ("Escova elétrica", "PS5", "Tênis de corrida"). No amount or list words in it.
+- amount_reais: the estimated price in reais when the message gives one, else 0.
+- Other fields neutral, as below.
 
 For other intents fill the entry fields with neutral values: kind "EXPENSE", amount_reais 0, description "", method "account", names null, installments 1, and date = the day asked about for "spent"/"income", a day of the month asked about for "spent_month"/"income_month", today otherwise.
 
@@ -113,6 +119,13 @@ export function toParsed(r, { today, cards = [], accounts = [] }) {
   }
   // The part of the spending asked about (avulsos, cartão, contas) is read from the message by the rules.
   if (r.intent === "spent_month") return { type: "query", query: "spent_month", month: (validDay(r.date) ?? today).slice(0, 7), viaAI: true };
+  if (r.intent === "add_wish") {
+    const name = r.description.trim().replace(/\s+/g, " ").slice(0, 60);
+    if (!name) return null;
+    const cents = Math.round(r.amount_reais * 100);
+    const estimatedCents = Number.isFinite(cents) && cents > 0 && cents <= MAX_CENTS ? cents : null;
+    return { type: "wish", name: name.charAt(0).toUpperCase() + name.slice(1), estimatedCents, viaAI: true };
+  }
   if (r.intent !== "entry") return null;
 
   const amountCents = Math.round(r.amount_reais * 100);

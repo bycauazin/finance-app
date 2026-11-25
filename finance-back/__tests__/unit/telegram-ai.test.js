@@ -59,3 +59,16 @@ describe("AI reading is checked before it is shown", () => {
     expect(toParsed(reading({ intent: "spent", date: "2026-12-01" }), ctx)).toBeNull(); // future day
   });
 });
+
+describe("AI reading of a wish to add", () => {
+  it("becomes a wish, with the estimate when it gave one", () => {
+    expect(toParsed(reading({ intent: "add_wish", description: "escova elétrica", amount_reais: 30 }), ctx)).toEqual({ type: "wish", name: "Escova elétrica", estimatedCents: 3000, viaAI: true });
+    expect(toParsed(reading({ intent: "add_wish", description: "PS5", amount_reais: 0 }), ctx)).toEqual({ type: "wish", name: "PS5", estimatedCents: null, viaAI: true });
+  });
+
+  it("no item = not understood; a bad estimate is dropped", () => {
+    expect(toParsed(reading({ intent: "add_wish", description: "  " }), ctx)).toBeNull();
+    expect(toParsed(reading({ intent: "add_wish", description: "Iate", amount_reais: -5 }), ctx).estimatedCents).toBeNull();
+    expect(toParsed(reading({ intent: "add_wish", description: "Iate", amount_reais: 1e12 }), ctx).estimatedCents).toBeNull();
+  });
+});

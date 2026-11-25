@@ -18,6 +18,7 @@ Regras de negócio e orquestração dos casos de uso: o "como" e o "quando" do d
 
 - Arquivo `XyzService.js`, classe exportada como instância (`export default new XyzService()`).
 - `security/`: senha (Argon2id) e sessões.
+- [`telegram/`](telegram/README.md) interpreta as mensagens do bot e aciona os serviços de lançamentos e desejos.
 
 | Service | Domínio |
 | --- | --- |

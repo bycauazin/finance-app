@@ -22,6 +22,14 @@ vi.mock("../../src/services/telegram/telegramApi.js", () => {
   };
 });
 
+// The AI is off unless a test turns it on and says what it reads.
+const ai = vi.hoisted(() => ({ on: false, reading: null }));
+vi.mock("../../src/services/telegram/ai.js", async (original) => ({
+  ...(await original()),
+  aiEnabled: () => ai.on,
+  interpret: async () => ai.reading,
+}));
+
 const { prisma } = await import("../../src/database/prisma.js");
 const { todayIn } = await import("../../src/utils/dateUtils.js");
 const { ORIGIN, app, createLoggedInUser, resetDatabase, sampleAccount } = await import("./helpers.js");
@@ -46,6 +54,8 @@ const buttonData = (prefix) => lastButtons().flat().find((b) => b.data.startsWit
 
 beforeEach(async () => {
   sent.length = 0;
+  ai.on = false;
+  ai.reading = null;
   await resetDatabase();
 });
 afterAll(() => prisma.$disconnect());
@@ -222,6 +232,28 @@ describe("Telegram bot", () => {
 
     await say("gastei 35 no almoço");
     expect(buttonData("wish:")).toBeUndefined();
+  });
+
+  it("puts an explicit request with an estimated value in wishes without offering an expense", async () => {
+    const t = await linkedUser();
+    const reply = await say("colocar na lista de desejos escova eletrica com valor estimado de 30 reais");
+    expect(reply.status).toBe(200);
+    expect(lastText()).toContain("Na lista de desejos:</b> Escova eletrica · estimativa R$ 30,00");
+    expect(lastButtons()).toEqual([]);
+    const { body } = await t.get("/wishes").expect(200);
+    expect(body.data).toHaveLength(1);
+    expect(body.data[0]).toMatchObject({ name: "Escova eletrica", estimatedCents: 3000, purchasedOn: null });
+  });
+
+  it("a wish the rules read as an expense goes to the list when the AI says so", async () => {
+    const t = await linkedUser();
+    ai.on = true;
+    ai.reading = { type: "wish", name: "Escova elétrica", estimatedCents: 3000, viaAI: true };
+    await say("anota pra lista escova eletrica 30 reais");
+    expect(lastText()).toContain("Na lista de desejos:</b> Escova elétrica · estimativa R$ 30,00");
+    expect(lastButtons()).toEqual([]);
+    const { body } = await t.get("/wishes").expect(200);
+    expect(body.data).toMatchObject([{ name: "Escova elétrica", estimatedCents: 3000 }]);
   });
 
   it("answers: wish list, what fits, income of the month, fixed bills and debts", async () => {

@@ -179,6 +179,25 @@ describe("Telegram parser: wish list", () => {
     expect(parse("lista de desejos: alexa 350")).toMatchObject({ type: "wish", name: "Alexa", estimatedCents: 35000 });
   });
 
+  it.each([
+    ["colocar na lista de desejos escova eletrica com valor estimado de 30 reais", "Escova eletrica", 3000],
+    ["por favor, coloque uma escova elétrica na minha lista de desejos", "Escova elétrica", null],
+    ["inclua iPhone 15 na lista de desejos com preço estimado de R$ 3.000,50.", "IPhone 15", 300050],
+    ["adicionar à lista de desejos: um livro com estimativa de 20 reais.", "Livro", 2000],
+  ])("%s → adds a wish", (text, name, estimatedCents) => {
+    expect(parse(text)).toEqual({ type: "wish", name, estimatedCents });
+  });
+
+  it("an expense that talks about the wish list is left for the AI to check", () => {
+    expect(parse("anota pra lista escova eletrica 30 reais")).toMatchObject({ type: "entry", suspect: true });
+    expect(parse("desejo escova 30")).toMatchObject({ type: "entry", suspect: true });
+    expect(parse("almoço 30")).toMatchObject({ type: "entry", suspect: false });
+  });
+
+  it("a purchase already made still goes to expenses", () => {
+    expect(parse("comprei escova elétrica por 30 reais")).toMatchObject({ type: "entry", kind: "EXPENSE", amountCents: 3000 });
+  });
+
   it("the answer shows the pending ones and the sum of the estimates", () => {
     const items = [
       { name: "PS5", priority: "HIGH", estimatedCents: 400000, purchasedOn: null },

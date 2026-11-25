@@ -141,6 +141,7 @@ class TelegramService {
     }
 
     if (parsed.type === "query") return telegramApi.sendMessage(chatId, await this.answer(user, parsed, today));
+    if (parsed.type === "wish") return this.addWish(chatId, user.id, parsed);
     if (parsed.type === "unknown") return telegramApi.sendMessage(chatId, msg.notUnderstood(parsed.reason, parsed.amountCents));
     return this.proposeEntry(chatId, user, parsed, ctx);
   }

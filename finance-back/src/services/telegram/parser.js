@@ -14,6 +14,7 @@ import { addDays, isCivilDate, parseCivilDate, toCivilDate } from "../../utils/d
  *   { type: "query", query: "wishes_fit" | "fixed_bills" | "debts" }
  *   { type: "query", query: "wishes", priority: "HIGH" | "MEDIUM" | "LOW" | null } (the pending wish list)
  *   { type: "query", query: "balance" | "to_pay" | "can_spend" | "help" }
+ *   { type: "wish", name, estimatedCents }
  *   { type: "entry", kind: "EXPENSE" | "EXTRA_INCOME", amountCents, description,
  *     date, method: "account" | "card", cardId, accountId, installments }
  *   { type: "unknown", reason }
@@ -127,22 +128,30 @@ function findAmount(t) {
   return null;
 }
 
-// "quero comprar um ps5 de 4000", "desejo: alexa", "lista de desejos saco de pancadas 350"
-const WISH_RE = /^(?:quero comprar|vou querer comprar|preciso comprar|desejo:|lista de desejos:?|adicionar? (?:na|à|a) lista(?: de desejos)?:?|add desejo:?)\s+(.+)$/i;
+const WISH_RE = /^(?:quero comprar|vou querer comprar|preciso comprar|desejo:|lista de desejos:?|add desejo:?)\s+(.+)$/i;
+const WISH_ADD = String.raw`(?:por favor[,:]?\s+)?(?:pode\s+)?(?:adicion(?:ar|a|e)|coloc(?:ar|a)|coloque|inclu(?:ir|a|i)|bot(?:ar|a|e))`;
+const WISH_LIST = String.raw`(?:na|à|a)\s+(?:minha\s+)?lista(?:\s+de\s+desejos)?`;
+const WISH_LIST_FIRST = new RegExp(String.raw`^${WISH_ADD}\s+${WISH_LIST}(?:[,:]?\s+(.+))?[.!?]*$`, "i");
+const WISH_ITEM_FIRST = new RegExp(String.raw`^${WISH_ADD}\s+(.+?)\s+${WISH_LIST}(?:\s+(.+))?[.!?]*$`, "i");
+const WISH_ESTIMATE = /\s+(?:com\s+)?(?:valor estimado|pre[cç]o estimado|estimativa)\b\s*(?:de\b|:)?\s*(.+)$/i;
 
 /** A wish to add to the list: { type: "wish", name, estimatedCents } (estimate null when no amount). */
 function parseWish(original) {
-  const m = original.match(WISH_RE);
+  const m = original.match(WISH_RE) ?? original.match(WISH_LIST_FIRST) ?? original.match(WISH_ITEM_FIRST);
   if (!m) return null;
-  let rest = m[1].trim();
+  let rest = [m[1], m[2]].filter(Boolean).join(" ").trim();
+  if (!rest) return null;
   // "lista de desejos prioridade alta", "lista de desejos completa": asking to see it, not adding.
   if (/^(?:de\s+|com\s+)?(?:prioridade\s+)?(?:alta|m[eé]dia|baixa|completa|toda|inteira|pendentes?)[?!.]*$/i.test(rest)) return null;
-  const amount = findAmount(rest.toLowerCase());
-  if (amount) {
+  const estimate = rest.match(WISH_ESTIMATE);
+  const amount = findAmount((estimate?.[1] ?? rest).toLowerCase());
+  if (estimate) {
+    rest = rest.slice(0, estimate.index);
+  } else if (amount) {
     const at = rest.toLowerCase().indexOf(amount.text);
     rest = `${rest.slice(0, at)} ${rest.slice(at + amount.text.length)}`;
   }
-  let name = rest.replace(/\br\$\s*/gi, " ").replace(/^\s*(?:um|uma|uns|umas|o|a|os|as)\s+/i, "").replace(/\s+/g, " ").trim();
+  let name = rest.replace(/\br\$\s*/gi, " ").replace(/^\s*(?:um|uma|uns|umas|o|a|os|as)\s+/i, "").replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "");
   // Leftovers around the removed amount: "por R$ 349 reais", "de uns 4000".
   for (let before = ""; before !== name; ) {
     before = name;
@@ -283,8 +292,9 @@ export function parseMessage(message, { today, cards = [], accounts = [] }) {
   const label = kindWord ? `${kindWord} ${description.charAt(0).toLowerCase()}${description.slice(1)}` : description;
   // Likely misread: a word that looks like a misspelled keyword, or a long leftover
   // ("pao leite padaria esquina") the rules cannot shorten well. The AI reads these.
+  // Also an "expense" that talks about the wish list: probably a wish the rules missed.
   const words = strip(description).split(/[^a-z0-9]+/).filter(Boolean);
-  const suspect = words.some(looksLikeTypo) || words.length >= 4;
+  const suspect = words.some(looksLikeTypo) || words.length >= 4 || /\b(?:desej|lista\b)/.test(strip(t));
 
   return {
     type: "entry",
