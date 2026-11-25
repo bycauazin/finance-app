@@ -28,7 +28,7 @@ import logger from "../logger.js";
  */
 const TIMEOUT_MS = 10_000;
 
-const INTENTS = ["entry", "spent", "spent_month", "income", "balance", "to_pay", "can_spend", "invoices", "wishes", "none"];
+const INTENTS = ["entry", "spent", "spent_month", "income", "balance", "to_pay", "can_spend", "invoices", "wishes", "wishes_fit", "income_month", "fixed_bills", "debts", "none"];
 
 const Reading = z.object({
   intent: z.enum(INTENTS),
@@ -71,6 +71,10 @@ intent:
 - "invoices": a question about credit card bills ("qual o valor da minha fatura?", "quanto tá o cartão?"): the answer lists every card's bill and the total.
 - "spent_month": a question about how much was spent in a whole month ("quanto gastei no mês?", "gastos de outubro", "quanto foi de avulsos?"). Put any day of that month in "date" (this month when none is named).
 - "wishes": asks to see the wish list ("listar lista de desejos", "mostrar meus desejos", "o que tem na minha lista?", "desejos de prioridade alta"). Adding an item to it is "none".
+- "wishes_fit": asks what from the wish list can be bought now / fits in what is left this month ("dá pra comprar algo da lista?", "o que cabe na sobra?").
+- "income_month": how much came in during a whole month ("quanto recebi esse mês?", "entradas de outubro"). Put any day of that month in "date".
+- "fixed_bills": asks to see the fixed monthly bills or subscriptions ("minhas contas fixas", "quais assinaturas eu tenho?").
+- "debts": asks how much the user owes, to people or in loans ("quanto eu devo?", "minhas dívidas", "quanto falta do empréstimo?").
 - Questions about a whole week are "none" (not supported yet).
 - "none": anything else (greetings, unclear text, several different purchases in one message, no amount). Never guess an amount.
 
@@ -83,7 +87,7 @@ For "entry":
 - card_name / account_name: copy the exact name from the user's lists when the message refers to one, else null.
 - installments: number of installments for card purchases, 1 when not said.
 
-For other intents fill the entry fields with neutral values: kind "EXPENSE", amount_reais 0, description "", method "account", names null, installments 1, and date = the day asked about for "spent"/"income", a day of the month asked about for "spent_month", today otherwise.
+For other intents fill the entry fields with neutral values: kind "EXPENSE", amount_reais 0, description "", method "account", names null, installments 1, and date = the day asked about for "spent"/"income", a day of the month asked about for "spent_month"/"income_month", today otherwise.
 
 Answer only with the JSON object.`;
 
@@ -101,7 +105,8 @@ const byName = (items, name) => (name ? (items.find((i) => strip(i.name) === str
 export function toParsed(r, { today, cards = [], accounts = [] }) {
   if (!r) return null;
   const validDay = (d) => (isCivilDate(d) && d <= today && d >= addDays(today, -366) ? d : null);
-  if (r.intent === "balance" || r.intent === "to_pay" || r.intent === "can_spend" || r.intent === "invoices" || r.intent === "wishes") return { type: "query", query: r.intent, viaAI: true };
+  if (r.intent === "balance" || r.intent === "to_pay" || r.intent === "can_spend" || r.intent === "invoices" || ["wishes", "wishes_fit", "fixed_bills", "debts"].includes(r.intent)) return { type: "query", query: r.intent, viaAI: true };
+  if (r.intent === "income_month") return { type: "query", query: "income_month", month: (validDay(r.date) ?? today).slice(0, 7), viaAI: true };
   if (r.intent === "spent" || r.intent === "income") {
     const date = validDay(r.date);
     return date ? { type: "query", query: r.intent === "spent" ? "spent_on" : "income_on", date, viaAI: true } : null;

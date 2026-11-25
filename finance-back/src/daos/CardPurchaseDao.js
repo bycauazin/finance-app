@@ -33,6 +33,15 @@ class CardPurchaseDao extends BaseDao {
     );
   }
 
+  /** Purchases made from `from` (inclusive) to `to` (exclusive), with the card's name: what was spent on cards in a month. */
+  listMadeBetween(userId, from, to, options = {}) {
+    return this.findAllOwned(
+      userId,
+      { where: { purchaseDate: { gte: from, lt: to } }, include: { card: { select: { name: true } } }, orderBy: [{ purchaseDate: "desc" }, { createdAt: "desc" }] },
+      options,
+    );
+  }
+
   deleteByCard(userId, cardId, options = {}) {
     return this.deleteManyOwned(userId, { cardId }, options);
   }

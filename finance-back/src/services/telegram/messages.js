@@ -21,7 +21,7 @@ export function dayLabel(date, today) {
 
 export const EXAMPLES = ["gastei 35 no almoço", "uber 22 ontem", "tênis 450 em 3x no nubank", "recebi 200 do freela", "paguei a internet", "paguei 45 da professora de inglês", "quero comprar uma alexa de 350"];
 /** Shown as examples, not as the only way to ask: any similar sentence works. */
-export const QUESTION_EXAMPLES = ["Quanto eu gastei hoje?", "Quanto gastei esse mês?", "O que falta pagar esse mês?", "Quanto ainda posso gastar?", "Minhas faturas", "Qual o saldo das minhas contas?", "Mostrar minha lista de desejos"];
+export const QUESTION_EXAMPLES = ["Quanto eu gastei hoje?", "Quanto gastei esse mês?", "O que falta pagar esse mês?", "Quanto ainda posso gastar?", "Minhas faturas", "Qual o saldo das minhas contas?", "Mostrar minha lista de desejos", "O que da lista dá pra comprar?", "Quanto recebi esse mês?", "Minhas contas fixas", "Quanto eu devo?"];
 
 export function help(name) {
   return [
@@ -203,6 +203,63 @@ export function wishList(items, priority = null) {
   const rows = pending.slice(0, WISHES_SHOWN).map((w) => `${PRIORITY_MARK[w.priority] ?? "•"} ${esc(w.name)}${w.estimatedCents ? ` — ${formatBRL(w.estimatedCents)}` : ""}`);
   if (pending.length > WISHES_SHOWN) rows.push(`… e mais ${pending.length - WISHES_SHOWN} no app`);
   return [`⭐ <b>Lista de desejos${scope}: ${pending.length} ${pending.length === 1 ? "item" : "itens"}${total ? ` · ${formatBRL(total)}` : ""}</b>`, "", ...rows].join("\n");
+}
+
+/** "O que da lista dá para comprar?": pending wishes that fit in the month's leftover (same rule as the app). */
+export function wishesFit(items, leftCents) {
+  const pending = items.filter((w) => !w.purchasedOn);
+  if (pending.length === 0) return "⭐ Sua lista de desejos está vazia.";
+  if (leftCents <= 0) return `🔴 Não sobra nada no mês (${formatBRL(leftCents)}), então nada da lista cabe agora.`;
+  const fit = pending.filter((w) => w.fitsInLeftover);
+  if (fit.length === 0) return `⭐ Sobram ${formatBRL(leftCents)} no mês, mas nenhum desejo com valor estimado cabe nisso.`;
+  const total = fit.reduce((t, w) => t + w.estimatedCents, 0);
+  return [
+    `⭐ <b>Cabem na sobra do mês (${formatBRL(leftCents)}): ${count(fit.length, "item", "itens")} · ${formatBRL(total)}</b>`,
+    "",
+    ...capped(fit.map((w) => `${PRIORITY_MARK[w.priority] ?? "•"} ${esc(w.name)} — ${formatBRL(w.estimatedCents)}`)),
+    "",
+    "<i>Pela ordem da lista: prioridade primeiro, depois os mais antigos.</i>",
+  ].join("\n");
+}
+
+/** Money that came in during a month (salary, extras, loans received), and the salary still to come. */
+export function incomeMonth(items, ym, today) {
+  const current = ym === today.slice(0, 7);
+  const title = current ? "Este mês" : `Em ${MONTH_NAMES[Number(ym.slice(5, 7)) - 1]}`;
+  const incoming = items.filter((i) => ["SALARY", "EXTRA_INCOME", "LOAN_RECEIVED"].includes(i.kind) && i.status !== "SKIPPED");
+  const received = incoming.filter((i) => i.status === "PAID");
+  const salaryLeft = current ? incoming.filter((i) => i.kind === "SALARY" && i.status !== "PAID") : [];
+  const out = received.length
+    ? [`💰 <b>${title} entrou ${formatBRL(sum(received, "amountCents"))}</b>`, "", ...capped(received.map((i) => (i.paidAt ? withDay(i.paidAt, line(i.name, i.amountCents).slice(2)) : line(i.name, i.amountCents))))]
+    : [`💰 ${title} ${current ? "ainda não entrou" : "não entrou"} nada.`];
+  if (salaryLeft.length) out.push("", `A receber: ${salaryLeft.map((i) => `${esc(i.name)} ${formatBRL(i.amountCents)}`).join(", ")}`);
+  return out.join("\n");
+}
+
+/** Active fixed bills (rules), with the day and the monthly total. */
+export function fixedBills(rules) {
+  if (rules.length === 0) return "📄 Você não tem contas fixas cadastradas.";
+  const sorted = [...rules].sort((a, b) => a.dayOfMonth - b.dayOfMonth);
+  return [
+    `📄 <b>Contas fixas: ${count(rules.length, "conta", "contas")} · ${formatBRL(sum(rules, "amountCents"))} por mês</b>`,
+    "",
+    ...capped(sorted.map((r) => `• dia ${String(r.dayOfMonth).padStart(2, "0")} ${esc(r.name)} — ${formatBRL(r.amountCents)}${r.cardId ? " (no cartão)" : ""}`)),
+  ].join("\n");
+}
+
+/** What the user still owes: debts to people and loans. */
+export function debts(debtItems, loans) {
+  const open = debtItems.filter((d) => !d.isSettled);
+  const running = loans.filter((l) => !l.isFinished);
+  if (!open.length && !running.length) return "🙌 Você não tem dívidas nem empréstimos em aberto.";
+  const out = [`🧾 <b>Você deve ${formatBRL(sum(open, "remainingCents") + sum(running, "remainingCents"))}</b>`];
+  if (open.length) {
+    out.push("", "<b>Dívidas</b>", ...capped(open.map((d) => `• ${esc(d.person)}${d.description ? ` (${esc(d.description)})` : ""} — ${formatBRL(d.remainingCents)}${d.isOverdue ? " ⚠️ atrasada" : ""}`)));
+  }
+  if (running.length) {
+    out.push("", "<b>Empréstimos</b>", ...capped(running.map((l) => `• ${esc(l.name)} — ${formatBRL(l.remainingCents)} (faltam ${l.remainingCount}x de ${formatBRL(l.installmentCents)})`)));
+  }
+  return out.join("\n");
 }
 
 export function incomeOn(items, date, today) {

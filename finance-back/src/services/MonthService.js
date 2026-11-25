@@ -163,8 +163,28 @@ class MonthService {
     const current = currentYearMonth();
     const carryOver =
       ym === current ? await this.enrich(userId, (await MonthItemDao.listOpenBillsBefore(userId, yearMonthToDb(ym))).map((i) => this.toItemDto(i))) : [];
-    const advancesOut = await this.advancesIn(userId, ym);
-    return { month: ym, timing: timingOf(ym, current), items, summary: summarizeMonth(items, todayIn(), advancesOut), carryOver, advancesOut };
+    const [advancesOut, cardPurchases] = await Promise.all([this.advancesIn(userId, ym), this.cardPurchasesIn(userId, ym)]);
+    return { month: ym, timing: timingOf(ym, current), items, summary: summarizeMonth(items, todayIn(), advancesOut), carryOver, advancesOut, cardPurchases };
+  }
+
+  /**
+   * Card purchases made in month `ym`: spent this month, paid in the card's invoice
+   * (`invoiceMonth`, usually the next one). Shown only; not part of the month's totals.
+   */
+  async cardPurchasesIn(userId, ym) {
+    const rows = await CardPurchaseDao.listMadeBetween(userId, yearMonthToDb(ym), yearMonthToDb(addMonthsToYearMonth(ym, 1)));
+    return rows.map((p) => ({
+      id: p.id,
+      cardId: p.cardId,
+      cardName: p.card?.name ?? null,
+      description: p.description,
+      totalCents: p.totalCents,
+      installmentCount: p.installmentCount,
+      date: dbToCivilDate(p.purchaseDate),
+      invoiceMonth: dbToYearMonth(p.firstMonth),
+      icon: p.icon,
+      color: p.color,
+    }));
   }
 
   /** Parts paid (invoice advances and bills paid in parts) whose money left in month `ym` (they show in that month's "Saiu"). */

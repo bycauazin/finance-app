@@ -224,6 +224,28 @@ describe("Telegram bot", () => {
     expect(buttonData("wish:")).toBeUndefined();
   });
 
+  it("answers: wish list, what fits, income of the month, fixed bills and debts", async () => {
+    await linkedUser();
+    await say("quero comprar uma alexa de 350");
+    await say("quero comprar um livro");
+    await say("mostrar lista de desejos");
+    expect(lastText()).toContain("Lista de desejos: 2 itens · R$ 350,00");
+    expect(lastText()).toContain("Livro");
+
+    await say("o que da lista dá pra comprar?");
+    expect(lastText()).toMatch(/Cabem na sobra|nada da lista cabe|nenhum desejo/);
+
+    await say("recebi 200 do freela");
+    await tap(buttonData("save:"));
+    await say("quanto recebi esse mês?");
+    expect(lastText()).toContain("Este mês entrou R$ 200,00");
+
+    await say("minhas contas fixas");
+    expect(lastText()).toContain("contas fixas");
+    await say("quanto eu devo?");
+    expect(lastText()).toContain("não tem dívidas nem empréstimos");
+  });
+
   it("a message Telegram sends again (slow answer) is handled only once", async () => {
     await linkedUser();
     const update = { update_id: 900_001, message: { message_id: 1, chat: { id: CHAT, type: "private" }, from: { id: CHAT }, text: "gastei 35 no almoço" } };

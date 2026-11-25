@@ -10,6 +10,8 @@ import { addDays, isCivilDate, parseCivilDate, toCivilDate } from "../../utils/d
  * Result:
  *   { type: "query", query: "spent_on" | "income_on", date } (the day asked about: hoje, ontem, dia 20, 20/11)
  *   { type: "query", query: "spent_month", month: "YYYY-MM", filter: "one_off" | "card" | "bills" | null }
+ *   { type: "query", query: "income_month", month: "YYYY-MM" }
+ *   { type: "query", query: "wishes_fit" | "fixed_bills" | "debts" }
  *   { type: "query", query: "wishes", priority: "HIGH" | "MEDIUM" | "LOW" | null } (the pending wish list)
  *   { type: "query", query: "balance" | "to_pay" | "can_spend" | "help" }
  *   { type: "entry", kind: "EXPENSE" | "EXTRA_INCOME", amountCents, description,
@@ -66,7 +68,12 @@ export function wishPriority(text) {
   return null;
 }
 
+/** Questions that are not about paying something ("paguei o empréstimo" pays a bill). */
+const NOT_PAYING = String.raw`^(?!.*\b(paguei|pago|paga|quitei|pagar)\b)`;
+
 const QUERIES = [
+  // "o que da lista dá pra comprar?", "algum desejo cabe na sobra?"
+  ["wishes_fit", /\b(desejos?|lista)\b.*\b(da pra|consigo|posso|cabe|cabem|caberia)\b|\b(da pra|consigo|posso) comprar\b.*\b(desejos?|lista)\b|\bcabem? na sobra\b/],
   // "mostrar lista de desejos", "meus desejos", "/desejos" (adding one is "quero comprar X" / "lista de desejos: X")
   ["wishes", /^\/desejos\b|^desejos?$|\blistas? de desejos?\b|\b(meus|minhas|os|quais) (sao )?(os )?(meus )?desejos\b|\bdesejos (pendentes|de prioridade)\b/],
   ["help", /^\/?(ajuda|help|comandos|menu|exemplos?)\b|^\/start$|\bo que (voce|vc) (faz|sabe)\b|\bcomo (te )?(uso|usar|funciona)\b/],
@@ -76,6 +83,12 @@ const QUERIES = [
   ["can_spend", /\b(posso|da pra|consigo|pode) gastar\b|\b(quanto|qnto|qto) (me )?sobra\b|\bsobra (do|no|esse|este) mes\b|\bcomo (ta|esta|estou) (o )?(meu )?mes\b|\bvai sobrar\b/],
   // "quanto gastei no mês?", "gastos de outubro", "quanto gastei com avulsos" (no day named = the month)
   ["spent_month", new RegExp(String.raw`^\/mes\b|\b${SPENT}\b.*\b(${MONTH_WORD}|avulsos?)\b|\b${MONTH_WORD}\b.*\b${SPENT}\b`)],
+  // "quanto recebi esse mês?", "entradas de outubro"
+  ["income_month", new RegExp(String.raw`\b${INCOME}\b.*\b${MONTH_WORD}\b|\b${MONTH_WORD}\b.*\b${INCOME}\b`)],
+  // "minhas contas fixas", "quais assinaturas eu tenho"
+  ["fixed_bills", new RegExp(String.raw`${NOT_PAYING}.*(\bcontas? fix[ao]s\b|\bassinaturas?\b|\bgastos? fixos?\b)`)],
+  // "quanto eu devo?", "minhas dívidas", "quanto falta do empréstimo"
+  ["debts", new RegExp(String.raw`${NOT_PAYING}.*(\b(quanto|o que) (eu )?(devo|to devendo|estou devendo)\b|\bdividas?\b|\bemprestimos?\b)`)],
   ["spent_on", new RegExp(String.raw`^\/(hoje|gastos)\b|\b${SPENT}\b.*\b${TODAY}\b|\b${TODAY}\b.*\b${SPENT}\b`)],
   ["income_on", new RegExp(String.raw`^\/entradas\b|\b${INCOME}\b.*\b${TODAY}\b|\b${TODAY}\b.*\b${INCOME}\b`)],
   ["balance", /^\/saldo\b|\bsaldos?\b|\bquanto (eu )?tenho\b|\bquanto (tem|ta|esta) na conta\b|\bquanto de dinheiro\b|\bdinheiro (eu )?tenho\b/],
@@ -240,6 +253,7 @@ export function parseMessage(message, { today, cards = [], accounts = [] }) {
     for (const [query, re] of QUERIES) {
       if (!re.test(t)) continue;
       if (query === "wishes") return { type: "query", query, priority: wishPriority(t) };
+      if (query === "income_month") return { type: "query", query, month: monthAsked(t, today) };
       if (query === "spent_month") return { type: "query", query, month: monthAsked(t, today), filter: spendingFilter(t) };
       return query === "spent_on" || query === "income_on" ? { type: "query", query, date: findDate(t, today).date } : { type: "query", query };
     }

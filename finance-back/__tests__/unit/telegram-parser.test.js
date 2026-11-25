@@ -191,3 +191,31 @@ describe("Telegram parser: wish list", () => {
     expect(wishList(items, "LOW")).toContain("Nenhum desejo de prioridade baixa");
   });
 });
+
+describe("Telegram parser: more questions", () => {
+  it.each([
+    ["o que da lista dá pra comprar?", "wishes_fit"],
+    ["algum desejo cabe na sobra?", "wishes_fit"],
+    ["posso comprar algo da lista de desejos?", "wishes_fit"],
+    ["minhas contas fixas", "fixed_bills"],
+    ["quais assinaturas eu tenho", "fixed_bills"],
+    ["quanto eu devo?", "debts"],
+    ["minhas dívidas", "debts"],
+    ["quanto falta do empréstimo", "debts"],
+  ])("%s", (text, query) => {
+    expect(parse(text)).toEqual({ type: "query", query });
+  });
+
+  it.each([
+    ["quanto recebi esse mês?", "2026-11"],
+    ["entradas de outubro", "2026-10"],
+    ["quanto entrou mês passado", "2026-10"],
+  ])("%s → income of the month", (text, month) => {
+    expect(parse(text)).toEqual({ type: "query", query: "income_month", month });
+  });
+
+  it("paying a loan is not a question", () => {
+    expect(parse("paguei o empréstimo")).toEqual({ type: "unknown", reason: "no_amount" });
+    expect(parse("quanto gastei com contas fixas esse mês")).toMatchObject({ query: "spent_month", filter: "bills" });
+  });
+});

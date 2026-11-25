@@ -207,6 +207,31 @@ function AdvanceLine({ advance, account, onOpen }) {
   );
 }
 
+/** A card purchase made this month: spent now, paid in the invoice (usually next month's). Only shown; opens that invoice's month. */
+function CardPurchaseLine({ purchase, onOpen }) {
+  const parts = purchase.installmentCount > 1 ? ` · ${purchase.installmentCount}x` : "";
+  return (
+    <li>
+      <button type="button" onClick={onOpen} className="grid w-full grid-cols-[22px_1fr_auto] items-center gap-x-3 px-3 py-2.5 text-left transition-colors hover:bg-sunk sm:px-4 md:grid-cols-[28px_22px_1fr_96px_150px_120px_32px]">
+        <span className="hidden md:block" aria-hidden />
+        <CreditCard className="size-[18px] text-muted" aria-hidden />
+        <span className="min-w-0">
+          <span className="block truncate text-[14.5px] font-[500] text-ink">{purchase.description}</span>
+          <span className="block truncate text-[12px] text-faint">
+            {purchase.cardName ?? "cartão"}{parts} · fatura de {monthShort(purchase.invoiceMonth)} →
+          </span>
+        </span>
+        <span className="hidden text-[13px] text-muted tabular-nums md:block">
+          {purchase.date.slice(8, 10)}/{purchase.date.slice(5, 7)}
+        </span>
+        <span className="num pr-2 text-right text-[14.5px] text-muted">{formatBRL(purchase.totalCents)}</span>
+        <span className="hidden text-[12.5px] font-[540] text-muted md:block">na fatura</span>
+        <span className="hidden md:block" aria-hidden />
+      </button>
+    </li>
+  );
+}
+
 export function MonthPage() {
   const params = useParams();
   const navigate = useNavigate();
@@ -322,6 +347,7 @@ export function MonthPage() {
   const extras = newestFirst(items.filter((i) => i.kind === "EXTRA_INCOME" || i.kind === "LOAN_RECEIVED"));
   const s = data?.summary;
   const advancesOut = data?.month === month ? (data.advancesOut ?? []) : [];
+  const cardPurchases = data?.month === month ? (data.cardPurchases ?? []) : [];
   const toPay = [
     ...(data?.carryOver ?? []),
     ...[...bills.filter((i) => i.status === "PENDING")].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999")),
@@ -652,6 +678,19 @@ export function MonthPage() {
                       <SectionHead title="Saídas avulsas" note={oneOffBills.length > 1 ? "mais recente primeiro" : undefined} aside={oneOffBills.length > 0 && <GroupTotal items={oneOffBills} />} />
                       <AddLine onClick={() => setQuick("expense")}>{oneOffBills.length ? "nova saída" : "nenhuma saída avulsa · registrar saída"}</AddLine>
                       {oneOffBills.length > 0 && <ul className="divide-y divide-rule border-t border-rule stagger">{oneOffBills.map((item) => row(item))}</ul>}
+
+                      {cardPurchases.length > 0 && (
+                        <>
+                          <SectionHead
+                            title="Avulsos no cartão"
+                            note="gastos neste mês · pagos na fatura"
+                            aside={<span className="num text-[13px] text-muted">{formatBRL(cardPurchases.reduce((t, p) => t + p.totalCents, 0))}</span>}
+                          />
+                          <ul className="divide-y divide-rule">
+                            {cardPurchases.map((p) => <CardPurchaseLine key={p.id} purchase={p} onOpen={() => go(p.invoiceMonth)} />)}
+                          </ul>
+                        </>
+                      )}
                     </>
                   )}
 

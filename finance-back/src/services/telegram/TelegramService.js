@@ -14,7 +14,10 @@ import AccountService from "../AccountService.js";
 import CardService from "../CardService.js";
 import HistoryService from "../HistoryService.js";
 import logger from "../logger.js";
+import DebtService from "../DebtService.js";
+import LoanService from "../LoanService.js";
 import MonthService from "../MonthService.js";
+import RecurringService from "../RecurringService.js";
 import WishService from "../WishService.js";
 import AuthTokenService from "../security/AuthTokenService.js";
 import * as msg from "./messages.js";
@@ -185,6 +188,19 @@ class TelegramService {
       );
     }
     if (query === "spent_month") return msg.spentMonth(await this.monthSpending(user.id, q.month, today), q.month, q.filter ?? null, today);
+    if (query === "wishes_fit") {
+      const { leftCents } = await this.monthLeft(user.id);
+      return msg.wishesFit((await WishService.list(user.id, { leftCents })).items, leftCents);
+    }
+    if (query === "income_month") return msg.incomeMonth((await MonthService.get(user.id, q.month)).items, q.month, today);
+    if (query === "fixed_bills") {
+      const rules = await RecurringService.list(user.id, { status: "active" });
+      return msg.fixedBills(rules.filter((r) => r.kind === "EXPENSE" && r.isActive));
+    }
+    if (query === "debts") {
+      const [debtList, loans] = await Promise.all([DebtService.list(user.id), LoanService.list(user.id)]);
+      return msg.debts(debtList.items, loans);
+    }
     if (query === "wishes") return msg.wishList((await WishService.list(user.id)).items, q.priority ?? null);
     if (query === "income_on") return msg.incomeOn(await TelegramDao.incomeOn(user.id, date), date, today);
     if (query === "to_pay") return msg.toPay({ bills: await this.openBills(user.id) }, today);

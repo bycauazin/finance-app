@@ -43,6 +43,21 @@ describe("credit cards: monthly invoice with installments", () => {
     expect(await prisma.monthItem.count({ where: { cardId: c.id } })).toBe(3); // jan, mar, apr opened
   });
 
+  it("a purchase shows in the month it was made (spent) and is charged in the invoice", async () => {
+    const t = await setup();
+    const c = (await t.post("/cards", card())).body.data;
+    await t.post(`/cards/${c.id}/purchases`, purchase({ description: "Mercado", totalCents: 7_000, installmentCount: 1, purchaseDate: "2026-01-20" }));
+
+    const jan = await t.month("2026-01");
+    expect(jan.cardPurchases).toEqual([
+      expect.objectContaining({ description: "Mercado", cardName: "Nubank", totalCents: 7_000, date: "2026-01-20", invoiceMonth: "2026-02" }),
+    ]);
+    // Only shown here: the invoice of feb is what charges it.
+    expect(invoiceOf(jan, c.id).amountCents).toBe(0);
+    expect(invoiceOf(await t.month("2026-02"), c.id).amountCents).toBe(7_000);
+    expect((await t.month("2026-02")).cardPurchases).toEqual([]);
+  });
+
   it("a purchase added later updates invoices already opened (pending ones)", async () => {
     const t = await setup();
     const c = (await t.post("/cards", card())).body.data;
