@@ -1,5 +1,6 @@
 import { ArrowUpRight, MessageCircle, Send } from "lucide-react";
 import { useState } from "react";
+import { SectionRail } from "@/components/ui/SectionRail";
 import { cn } from "@/lib/cn";
 import { useTheme } from "@/lib/theme";
 import { BrandIcon } from "./landing/brand-icons";
@@ -40,7 +41,7 @@ export function ContactPage() {
     <div className="min-h-dvh overflow-x-clip bg-bg text-ink">
       <PublicHeader />
       <main>
-        <section data-no-trail className="px-3 pt-3 sm:px-5 sm:pt-5">
+        <section data-no-trail data-rail="Início" data-rail-icon="home" className="px-3 pt-3 sm:px-5 sm:pt-5">
           <div className="navy-panel">
             <NoteField className="panel-net" />
             <span className="panel-shade" aria-hidden />
@@ -63,7 +64,7 @@ export function ContactPage() {
           </div>
         </section>
 
-        <section className="mx-auto grid max-w-[1180px] gap-12 px-5 py-16 sm:px-8 md:py-24 lg:grid-cols-[1.25fr_1fr]">
+        <section id="contato" data-rail="Contato" data-rail-icon="mail" className="mx-auto grid max-w-[1180px] gap-12 px-5 py-16 sm:px-8 md:py-24 lg:grid-cols-[1.25fr_1fr]">
           <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
             <fieldset>
               <legend className="mb-3 text-[13.5px] font-[600]">Sobre o quê?</legend>
@@ -167,6 +168,7 @@ export function ContactPage() {
       <PublicFooter />
       <FloatingActions />
       <MoneyTrail />
+      <SectionRail fitSelector="#contato" />
     </div>
   );
 }

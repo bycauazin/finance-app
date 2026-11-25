@@ -1,10 +1,18 @@
-import { BarChart3, CalendarClock, CalendarDays, CalendarRange, CreditCard, Gauge, HandCoins, Landmark, Layers, ListChecks, PieChart, Receipt, Repeat, Scale, Settings, Tags, TrendingUp, Wallet } from "lucide-react";
+import {
+  BarChart3, CalendarClock, CalendarDays, CalendarRange, CreditCard, Gauge, HandCoins, House, Landmark, Layers, ListChecks, Mail, Monitor, PieChart, Receipt,
+  Repeat, Rocket, Scale, Send, Settings, ShieldCheck, Sparkles, Tags, TrendingUp, Wallet,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { cn } from "@/lib/cn";
 
 /** Icons a section can ask for with data-rail-icon="…". */
-const ICONS = { wallet: Wallet, receipt: Receipt, pie: PieChart, card: CreditCard, calendar: CalendarDays, list: ListChecks, gauge: Gauge, chart: BarChart3, trend: TrendingUp, clock: CalendarClock, range: CalendarRange, scale: Scale, layers: Layers, bank: Landmark, repeat: Repeat, loan: HandCoins, tags: Tags, settings: Settings };
+const ICONS = {
+  wallet: Wallet, receipt: Receipt, pie: PieChart, card: CreditCard, calendar: CalendarDays, list: ListChecks, gauge: Gauge, chart: BarChart3, trend: TrendingUp,
+  clock: CalendarClock, range: CalendarRange, scale: Scale, layers: Layers, bank: Landmark, repeat: Repeat, loan: HandCoins, tags: Tags, settings: Settings,
+  // public pages
+  home: House, send: Send, monitor: Monitor, shield: ShieldCheck, sparkles: Sparkles, rocket: Rocket, mail: Mail,
+};
 
 /** Unmarked cards get an icon from their title. */
 const BY_WORD = [
@@ -34,32 +42,55 @@ function findSections(root) {
     });
 }
 
+/** Room the rail needs between the content's right edge and the window's (bar + gap). */
+const RAIL_ROOM = 88;
+const MIN_HEIGHT = 520;
+
+/** Bottom of the fixed/sticky header, so a jump does not land under it. */
+function headerOffset() {
+  const header = document.querySelector("header");
+  if (!header || !["fixed", "sticky"].includes(getComputedStyle(header).position)) return 24;
+  return Math.max(0, header.getBoundingClientRect().bottom) + 16;
+}
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /**
- * Side rail on every page: a column of icons on the right, one per section of
- * the page; the one on screen is highlighted and a click scrolls to it. A small
- * bar under the icons shows how far down the page you are. Shown only where it
- * fits beside the content (≥ 1220px); smaller screens keep the page clean.
+ * Side rail: a column of icons fixed on the right, one per section of the
+ * page. The one on screen is highlighted (its background slides to it), a
+ * click scrolls there, the name shows on hover/focus and a small bar shows
+ * how far down the page you are. Only shown where it fits beside the content
+ * (≥ 88px free on the right, window ≥ 520px tall) and with 2+ sections.
+ * Looks: `.rail` in index.css.
+ *
+ * @param {{ rootRef?: { current: HTMLElement | null }, fitSelector?: string }} props
+ *   rootRef: where the sections live (default: the page's <main>).
+ *   fitSelector: element whose right edge is "the content" (default: the first section).
  */
-export function SectionRail({ rootRef }) {
+export function SectionRail({ rootRef, fitSelector }) {
   const { pathname } = useLocation();
   const [sections, setSections] = useState([]);
   const [active, setActive] = useState(0);
   const [progress, setProgress] = useState(0);
+  const [fits, setFits] = useState(false);
   const els = useRef([]);
+  const labels = useRef("");
 
+  // The stops: read again when the route or the content changes. The list is compared
+  // before setState, so re-rendering the rail itself never loops.
   useEffect(() => {
-    const root = rootRef.current;
+    const root = rootRef?.current ?? document.querySelector("main");
     if (!root) return undefined;
     let frame = 0;
     const scan = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const found = findSections(root);
-        const labels = found.map((s) => s.label).join("|");
-        const same = found.length === els.current.length && found.every((s, i) => s.el === els.current[i]) && labels === els.labels;
+        const nextLabels = found.map((s) => `${s.label}:${s.icon ?? ""}`).join("|");
+        const same = found.length === els.current.length && found.every((s, i) => s.el === els.current[i]) && nextLabels === labels.current;
         if (same) return;
         els.current = found.map((s) => s.el);
-        els.labels = labels;
+        labels.current = nextLabels;
         setSections(found.map((s) => ({ label: s.label, Icon: ICONS[s.icon] ?? Layers })));
       });
     };
@@ -84,47 +115,61 @@ export function SectionRail({ rootRef }) {
     setActive(current);
   }, []);
 
+  // Fits beside the content? Measured on resize and whenever the page's size changes.
   useEffect(() => {
-    measure();
-    window.addEventListener("scroll", measure, { passive: true });
-    window.addEventListener("resize", measure);
-    return () => {
-      window.removeEventListener("scroll", measure);
-      window.removeEventListener("resize", measure);
+    const root = rootRef?.current ?? document.querySelector("main");
+    const fit = () => {
+      const reference = (fitSelector && document.querySelector(fitSelector)) || els.current[0];
+      const right = reference?.getBoundingClientRect().right ?? window.innerWidth;
+      setFits(window.innerWidth - right >= RAIL_ROOM && window.innerHeight >= MIN_HEIGHT);
     };
-  }, [measure, sections]);
+    const onResize = () => {
+      fit();
+      measure();
+    };
+    onResize();
+    const observer = new ResizeObserver(onResize);
+    if (root) observer.observe(root);
+    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", onResize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [rootRef, fitSelector, measure, sections]);
 
-  if (sections.length < 2) return null;
+  if (!fits || sections.length < 2) return null;
 
   const go = (i) => {
     const el = els.current[i];
     if (!el) return;
-    const top = el.getBoundingClientRect().top + window.scrollY - 84; // below the sticky header
-    window.scrollTo({ top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    const top = el.getBoundingClientRect().top + window.scrollY - headerOffset();
+    window.scrollTo({ top: Math.max(0, top), behavior: reducedMotion() ? "auto" : "smooth" });
   };
 
   return (
-    <nav aria-label="Seções da página" className="fixed top-1/2 right-4 z-20 hidden -translate-y-1/2 min-[1220px]:block 2xl:right-8">
-      <ul className="flex flex-col gap-1 rounded-sm border border-rule bg-paper p-1.5 shadow-lg">
+    <nav aria-label="Seções da página" className="rail">
+      <ul style={{ "--active": active }}>
+        <li className="rail-marker" aria-hidden />
         {sections.map((s, i) => (
-          <li key={`${s.label}-${i}`} className="group/rail relative">
+          <li key={`${s.label}-${i}`} className="rail-item" style={{ "--i": i }}>
             <button
               type="button"
               onClick={() => go(i)}
               aria-label={s.label}
               aria-current={i === active ? "location" : undefined}
-              className={cn("grid size-10 place-items-center rounded-sm transition-colors", i === active ? "bg-accent-soft text-accent" : "text-muted hover:bg-sunk hover:text-ink")}
+              className={cn(i === active && "rail-active")}
             >
-              <s.Icon className="size-[19px]" aria-hidden />
+              <s.Icon strokeWidth={1.7} aria-hidden />
             </button>
-            {/* name on hover, to the left of the icon */}
-            <span className="pointer-events-none absolute top-1/2 right-full mr-2 -translate-y-1/2 rounded-sm bg-ink px-2 py-1 text-[12px] whitespace-nowrap text-bg opacity-0 transition-opacity group-focus-within/rail:opacity-100 group-hover/rail:opacity-100">
+            <span className="rail-tip" aria-hidden>
               {s.label}
             </span>
           </li>
         ))}
-        <li aria-hidden className="mx-auto mt-0.5 h-1 w-6 overflow-hidden rounded-full bg-rule">
-          <span className="block h-full bg-accent transition-[width] duration-150" style={{ width: `${progress * 100}%` }} />
+        <li className="rail-progress" aria-hidden>
+          <span style={{ transform: `scaleX(${progress})` }} />
         </li>
       </ul>
     </nav>

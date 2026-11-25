@@ -1,6 +1,7 @@
 import { ArrowRight, Download, EyeOff, KeyRound, Monitor, PiggyBank, RotateCcw, Send, ShieldCheck, Smartphone, TrendingDown, Wallet } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { SectionRail } from "@/components/ui/SectionRail";
 import { cn } from "@/lib/cn";
 import { useTheme } from "@/lib/theme";
 import { AreaChart, CategoryLegend, Kpi, RadialTicks, ShareBars } from "./landing/charts";
@@ -72,7 +73,7 @@ const SectionTitle = ({ kicker, children, className }) => (
 
 function Hero() {
   return (
-    <section data-no-trail className="px-3 pt-3 sm:px-5 sm:pt-5" aria-labelledby="hero-title">
+    <section data-no-trail data-rail="Início" data-rail-icon="home" className="px-3 pt-3 sm:px-5 sm:pt-5" aria-labelledby="hero-title">
       <div className="navy-panel">
         <div className="panel-photo" aria-hidden>
           <BrowserFrame>
@@ -198,7 +199,7 @@ function TelegramDemo() {
 
 function Telegram() {
   return (
-    <section id="telegram" className="mx-auto max-w-[1180px] px-5 pt-12 pb-16 sm:px-8 sm:pt-16 sm:pb-20 md:pt-20">
+    <section id="telegram" data-rail="Telegram" data-rail-icon="send" className="mx-auto max-w-[1180px] px-5 pt-12 pb-16 sm:px-8 sm:pt-16 sm:pb-20 md:pt-20">
       <div className="grid items-center gap-10 sm:gap-14 lg:grid-cols-[1.1fr_1fr]">
         <div className="contents lg:block">
           <SectionTitle kicker="Lançar pelo Telegram">
@@ -280,7 +281,7 @@ function Showcase() {
   const Desk = s.desk;
   const Mobile = s.phone;
   return (
-    <section id="telas" className="lazy-section border-y border-rule bg-sunk/60">
+    <section id="telas" data-rail="Telas" data-rail-icon="monitor" className="lazy-section border-y border-rule bg-sunk/60">
       <div ref={ref} className="mx-auto max-w-[1180px] px-5 py-16 sm:px-8 sm:py-20 md:py-28">
         <div className="flex flex-col justify-between gap-6 sm:gap-8 md:flex-row md:items-end">
           <SectionTitle kicker="No computador e no celular">
@@ -358,7 +359,7 @@ function Showcase() {
 function Charts() {
   const last = HISTORY.at(-1);
   return (
-    <section id="graficos" className="lazy-section mx-auto max-w-[1180px] px-5 py-16 sm:px-8 sm:py-20 md:py-28">
+    <section id="graficos" data-rail="Gráficos" data-rail-icon="chart" className="lazy-section mx-auto max-w-[1180px] px-5 py-16 sm:px-8 sm:py-20 md:py-28">
       <div className="grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
         <SectionTitle kicker="Relatórios">
           Gráficos que mostram <em className="accent-word">para onde foi</em> o dinheiro.
@@ -427,7 +428,7 @@ const FEATURES = [
 
 function Features() {
   return (
-    <section id="recursos" className="lazy-section border-t border-rule">
+    <section id="recursos" data-rail="Recursos" data-rail-icon="sparkles" className="lazy-section border-t border-rule">
       <div className="mx-auto grid max-w-[1180px] gap-8 px-5 py-16 sm:gap-12 sm:px-8 sm:py-20 md:py-28 lg:grid-cols-[0.8fr_1.2fr]">
         <div className="lg:sticky lg:top-28 lg:self-start">
           <SectionTitle kicker="Recursos">
@@ -467,7 +468,7 @@ const SECURITY = [
 
 function Security() {
   return (
-    <section id="seguranca" className="lazy-section border-t border-rule bg-sunk/60">
+    <section id="seguranca" data-rail="Segurança" data-rail-icon="shield" className="lazy-section border-t border-rule bg-sunk/60">
       <div className="mx-auto max-w-[1180px] px-5 py-16 sm:px-8 sm:py-20 md:py-28">
         <SectionTitle kicker="Segurança" className="max-w-[640px]">
           Dados financeiros pedem <em className="accent-word">cuidado de verdade.</em>
@@ -492,7 +493,7 @@ function Security() {
 
 function FinalCall() {
   return (
-    <section className="px-3 pb-6 sm:px-5">
+    <section data-rail="Começar" data-rail-icon="rocket" className="px-3 pb-6 sm:px-5">
       <div data-reveal data-no-trail className="navy-panel">
         <NoteField className="panel-net" />
         <span className="panel-shade panel-shade-center" aria-hidden />
@@ -541,6 +542,8 @@ export function LandingPage() {
       <PublicFooter />
       <FloatingActions />
       <MoneyTrail />
+      {/* "the content" for the fits-beside rule: the 1180px column, not the full-width bands */}
+      <SectionRail fitSelector="#telegram > *" />
     </div>
   );
 }
