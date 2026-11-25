@@ -1,0 +1,87 @@
+/* Scope the variants to the copy of the monthly view rendered in the preview. */
+.month-preview-content:is([data-layout="sheet"], [data-layout="statement"]) {
+  --radius-lg: 0px;
+  --radius-sm: 0px;
+}
+
+.month-preview-content[data-layout="previous"] {
+  --radius-lg: 14px;
+}
+
+.month-preview-content[data-layout="previous"] [data-tour="actions"] {
+  border-radius: var(--radius-lg);
+}
+
+.month-preview-content[data-layout="previous"] [aria-label="Partes do Início"] {
+  border-radius: 12px;
+}
+
+.month-preview-content[data-layout="previous"] [aria-label="Partes do Início"] > button {
+  border-radius: 9px;
+}
+
+.month-preview-content:is([data-layout="sheet"], [data-layout="statement"]) :is([role="tablist"], [role="tab"]) {
+  border-radius: 0;
+}
+
+.month-preview-content:is([data-layout="sheet"], [data-layout="statement"]) .sheet {
+  box-shadow: none;
+}
+
+.month-preview-content:is([data-layout="sheet"], [data-layout="statement"]) [aria-label="Partes do Início"] {
+  gap: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--rule-strong);
+  background: transparent;
+}
+
+.month-preview-content:is([data-layout="sheet"], [data-layout="statement"]) [aria-label="Partes do Início"] > button {
+  border-bottom: 2px solid transparent;
+}
+
+.month-preview-content:is([data-layout="sheet"], [data-layout="statement"]) [aria-label="Partes do Início"] > button[aria-selected="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: transparent;
+  box-shadow: none;
+}
+
+.month-preview-content[data-layout="sheet"] [data-tour="balance"] + [data-tour="summary"] {
+  margin-top: -1rem;
+  border-top: 0;
+}
+
+.month-preview-content[data-layout="statement"] .sheet {
+  border-inline-width: 0;
+  background: transparent;
+}
+
+.month-preview-content[data-layout="statement"] [data-tour="balance"] {
+  border-top: 2px solid var(--accent);
+  background: var(--paper);
+}
+
+@media (min-width: 48rem) {
+  .month-preview-content[data-layout="sheet"] [data-tour="balance"] + [data-tour="summary"] {
+    margin-top: -1.5rem;
+  }
+
+  .month-preview-content[data-layout="statement"] > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .month-preview-content[data-layout="statement"] > div > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .month-preview-content[data-layout="statement"] > div > [data-tour="balance"] {
+    grid-column: 1;
+  }
+
+  .month-preview-content[data-layout="statement"] > div > [data-tour="summary"] {
+    grid-column: 2;
+  }
+}

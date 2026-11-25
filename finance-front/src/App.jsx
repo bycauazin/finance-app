@@ -21,6 +21,17 @@ const router = createBrowserRouter([
   // Links from the e-mails (work signed in or not).
   { path: "/confirmar-email", lazy: page(() => import("@/pages/EmailLinkPages"), "VerifyEmailPage") },
   { path: "/confirmar-novo-email", lazy: page(() => import("@/pages/EmailLinkPages"), "ConfirmEmailChangePage") },
+  ...(import.meta.env.DEV
+    ? [{
+        path: "/dev/inicio/:month?",
+        lazy: page(() => import("@/features/month/MonthLayoutPreview"), "MonthPreviewGate"),
+        HydrateFallback: () => <Spinner className="p-10" />,
+        children: [{
+          element: <AppLayout />,
+          children: [{ index: true, lazy: page(() => import("@/features/month/MonthLayoutPreview"), "MonthLayoutPreview") }],
+        }],
+      }]
+    : []),
   {
     element: <RequireAuth />,
     children: [

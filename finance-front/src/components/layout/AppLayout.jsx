@@ -2,6 +2,7 @@ import { CircleHelp, Compass, Globe, LogOut, Presentation, Settings } from "luci
 import { useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
+import { useOpenDemo } from "@/auth/useOpenDemo";
 import { Menu } from "@/components/ui/Menu";
 import { SectionRail } from "@/components/ui/SectionRail";
 import { HelpLauncher, TourProvider, useTour } from "@/features/tour/Tour";
@@ -44,6 +45,7 @@ function UserMenu() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const leaveDemo = useLeaveDemo();
+  const { openDemo } = useOpenDemo();
   const tour = useTour();
   const initials = user?.name?.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   const items = [
@@ -51,6 +53,7 @@ function UserMenu() {
     { label: "Como usar", icon: CircleHelp, onSelect: () => navigate("/ajuda") },
     { label: "Configurações", icon: Settings, onSelect: () => navigate("/configuracoes") },
     { label: "Página de apresentação", icon: Globe, onSelect: () => navigate("/") },
+    { label: "Ver demonstração", icon: Presentation, onSelect: openDemo, hidden: user?.demo },
     user?.demo
       ? { label: "Sair da demonstração", icon: LogOut, danger: true, onSelect: leaveDemo }
       : {

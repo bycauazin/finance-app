@@ -1,6 +1,7 @@
 import { ArrowRight, Download, EyeOff, KeyRound, Monitor, PiggyBank, RotateCcw, Send, ShieldCheck, Smartphone, TrendingDown, Wallet } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { DemoButton } from "@/components/ui/DemoButton";
 import { SectionRail } from "@/components/ui/SectionRail";
 import { cn } from "@/lib/cn";
 import { useTheme } from "@/lib/theme";
@@ -105,6 +106,7 @@ function Hero() {
             </p>
             <div className="mt-7 flex flex-row flex-wrap items-center gap-2.5 animate-[fade-up_700ms_ease_800ms_backwards] sm:mt-9 sm:gap-3">
               <StartButton compact />
+              <DemoButton variant="ghost" className={cn(btnGhost, "h-10 border-ink/30 text-[13.5px] text-ink hover:border-ink hover:bg-ink/8 sm:h-12 sm:text-[14.5px]")} />
               <a href="#telegram" className={cn(btnGhost, "h-10 text-[13.5px] border-ink/30 sm:h-12 sm:text-[14.5px] text-ink hover:border-ink hover:bg-ink/8")}>
                 <Send className="size-4 text-accent" aria-hidden /> Ver o bot no Telegram
               </a>

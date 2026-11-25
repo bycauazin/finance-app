@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Início do Finance · estudo visual</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101b33; --paper: #16243f; --raised: #1b2a48; --ink: #f4ede0;
+      --muted: #b9c0cc; --rule: #2a3a56; --strong: #405473; --accent: #c8f25a;
+      --paid: #55d3bd; --paid-bg: #193749; --cash: #6cc5a0; --card: #c8f25a;
+      --original-cash: #b4b4b1; --original-card: #6b8cf0;
+      font: 14px/1.5 "Segoe UI", system-ui, sans-serif;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f4ede0; --paper: #fbf7f0; --raised: #fffdf8; --ink: #14213d;
+      --muted: #46536b; --rule: #dfd5c3; --strong: #ab9b82; --accent: #4f7100;
+      --paid: #126d5c; --paid-bg: #e5eee0; --cash: #49856b; --card: #759b24;
+      --original-cash: #707680; --original-card: #496bc5;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--ink); }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    a:hover { text-decoration-thickness: 2px; }
+    button, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 3px;
+    }
+    h1, h2, h3, p, dl, dd, ul, figure { margin: 0; }
+    h1 { font-size: clamp(25px, 4vw, 38px); letter-spacing: -.044em; line-height: 1.08; }
+    h2 { font-size: 18px; letter-spacing: -.025em; }
+    h3 { font-size: 15px; }
+    .wrap { width: min(1080px, calc(100% - 36px)); margin-inline: auto; }
+    .num, time { font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+    .muted, dt { color: var(--muted); }
+    .study { padding: 30px 0 21px; border-bottom: 1px solid var(--rule); background: var(--paper); }
+    .study-head, .toolbar, .app-head, .section-head, .result, .chart-status {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px;
+    }
+    .study-head p { margin-top: 6px; }
+    .toolbar { justify-content: flex-start; margin-top: 21px; }
+    .variants { display: flex; flex-wrap: wrap; gap: 5px; }
+    .variants button, select {
+      min-height: 37px; padding: 5px 10px; border: 1px solid var(--strong);
+      border-radius: 3px; background: transparent;
+    }
+    .variants button:hover, select:hover { background: var(--raised); }
+    .variants button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 650; }
+    .theme { display: flex; align-items: center; gap: 7px; margin-inline-start: auto; }
+    .note { margin-top: 8px; font-size: 13px; min-height: 20px; }
+    .app-head { padding-block: 19px 13px; }
+    .brand { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 720; letter-spacing: -.04em; }
+    .brand img { width: 30px; height: 30px; border-radius: 6px; }
+    .brand small { color: var(--muted); font-size: 11px; font-weight: 500; letter-spacing: 0; }
+    .demo { font-size: 13px; }
+    .actions { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-weight: 620; }
+    .actions span { padding: 10px 4px; }
+    .actions span + span { border-left: 1px solid var(--rule); }
+    .actions b { margin-right: 4px; color: var(--accent); }
+    .actions span:nth-child(2) b { color: var(--paid); }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; gap: 3px; margin-top: 14px; }
+    .tabs button { border: 0; background: transparent; padding: 8px 3px; color: var(--muted); border-radius: var(--tab-corner); }
+    .tabs button[aria-selected="true"] { background: var(--raised); color: var(--ink); font-weight: 700; }
+    .tabs button:hover { color: var(--ink); }
+    .month-line { margin: 13px 0 10px; color: var(--muted); font-size: 13px; }
+    .month-line time { color: var(--accent); }
+    .preview { --corner: 14px; --tab-corner: 8px; --gap: 14px; }
+    .preview[data-layout="quatro"] { --corner: 4px; --tab-corner: 3px; }
+    .preview[data-layout="planilha"], .preview[data-layout="extrato"] { --corner: 0px; --tab-corner: 0px; }
+    .sheet { border: 1px solid var(--rule); border-radius: var(--corner); background: var(--paper); }
+    .summary-grid, .list-stack { display: grid; gap: var(--gap); }
+    .preview:not([data-layout="extrato"]) .list-stack {
+      gap: 0; border: 1px solid var(--rule); border-radius: var(--corner); background: var(--paper); overflow: hidden;
+    }
+    .preview:not([data-layout="extrato"]) .list-stack > .sheet { border: 0; border-radius: 0; }
+    .preview:not([data-layout="extrato"]) .list-stack > .sheet + .sheet { border-top: 1px solid var(--rule); }
+    .balance { padding: clamp(16px, 3vw, 27px); }
+    .balance h2 { margin-bottom: 12px; }
+    .balance h2 span { font-weight: 450; }
+    .balances { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: end; }
+    .balances dd { font-size: 20px; font-weight: 650; letter-spacing: -.025em; line-height: 1.16; }
+    .balances .lead dd { font-size: clamp(31px, 6vw, 49px); letter-spacing: -.052em; }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .metrics > div { padding: 13px clamp(7px, 2vw, 19px); }
+    .metrics > div + div { border-left: 1px solid var(--rule); }
+    .metrics dd { font-size: clamp(15px, 2.5vw, 23px); font-weight: 650; letter-spacing: -.025em; }
+    .positive { color: var(--paid); }
+    .result { border-top: 1px solid var(--rule); background: var(--paid-bg); color: var(--paid); padding: 11px 17px; border-radius: 0 0 var(--corner) var(--corner); }
+    .result strong { font-size: 20px; }
+    .section-head { padding: 12px 16px; }
+    .section-head h2 { font-size: 16px; }
+    .paid-empty { border-top: 1px solid var(--rule); padding: 10px 16px; color: var(--paid); }
+    details.wishes summary { list-style: none; cursor: pointer; }
+    details.wishes summary::-webkit-details-marker { display: none; }
+    .arrow { display: inline-block; color: var(--accent); margin-left: 6px; }
+    details[open] .arrow { transform: rotate(180deg); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+    th, td { padding: 8px 13px; border-top: 1px solid var(--rule); }
+    th { color: var(--muted); font-weight: 550; }
+    .amount { text-align: right; }
+    .state { color: var(--paid); white-space: nowrap; }
+    .preview[data-layout="planilha"] .tabs, .preview[data-layout="extrato"] .tabs {
+      border-width: 0 0 1px; padding: 0; background: transparent;
+    }
+    .preview[data-layout="planilha"] .tabs button, .preview[data-layout="extrato"] .tabs button { border-bottom: 2px solid transparent; }
+    .preview[data-layout="planilha"] .tabs button[aria-selected="true"], .preview[data-layout="extrato"] .tabs button[aria-selected="true"] {
+      border-color: var(--accent); color: var(--accent); background: transparent;
+    }
+    .preview[data-layout="planilha"] .summary-grid { gap: 0; }
+    .preview[data-layout="planilha"] .summary-grid > .sheet + .sheet { border-top: 0; }
+    .preview[data-layout="planilha"] th { background: var(--raised); }
+    .preview[data-layout="extrato"] .sheet:not(.actions, .tabs) { border-width: 1px 0 0; background: transparent; }
+    .preview[data-layout="extrato"] .sheet.balance { background: var(--paper); border-top: 2px solid var(--accent); }
+    .preview[data-layout="extrato"] .section-head, .preview[data-layout="extrato"] .paid-empty { padding-left: 0; padding-right: 0; }
+    .preview[data-layout="extrato"] tr > :first-child { padding-left: 0; }
+    .preview[data-layout="extrato"] tr > :last-child { padding-right: 0; }
+    @media (min-width: 780px) {
+      .preview[data-layout="extrato"] .summary-grid { grid-template-columns: 1.12fr 1fr; align-items: start; }
+      .preview[data-layout="extrato"] .wishes { grid-row: 2; grid-column: 1; }
+      .preview[data-layout="extrato"] .to-pay { grid-row: 2; grid-column: 2; }
+      .preview[data-layout="extrato"] .balances { gap: 11px 18px; }
+      .preview[data-layout="extrato"] .balance dd { font-size: 18px; }
+      .preview[data-layout="extrato"] .balance .lead dd { font-size: clamp(31px, 5vw, 43px); }
+    }
+    .chart-section { margin-top: 34px; padding: 14px 0 0; border-top: 1px solid var(--strong); }
+    .chart-section .section-head, .refs .section-head { padding: 0 0 10px; }
+    .chart-section[data-palette="original"] { --cash: var(--original-cash); --card: var(--original-card); }
+    .chart { padding: 14px; background: var(--paper); border: 1px solid var(--rule); }
+    .chart-status { align-items: start; min-height: 23px; }
+    .legend { display: flex; gap: 6px 14px; flex-wrap: wrap; padding: 0; list-style: none; color: var(--muted); font-size: 12px; }
+    .sample { display: inline-block; width: 9px; height: 9px; margin-right: 4px; background: var(--cash); }
+    .sample.card, .card-bar { background: var(--card); }
+    .plot { position: relative; margin: 19px 0 0 47px; }
+    .gridlines { position: absolute; inset: 0 0 23px; pointer-events: none; }
+    .gridline { position: absolute; width: 100%; border-top: 1px dashed var(--rule); }
+    .gridline span { position: absolute; right: calc(100% + 7px); transform: translateY(-55%); font-size: 10px; color: var(--muted); }
+    .days { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 2px; position: relative; }
+    .day { display: grid; min-width: 0; grid-template-rows: clamp(112px, 22vw, 190px) 23px; padding: 0; background: transparent; border: 0; }
+    .bar-area { display: flex; align-items: end; border-bottom: 1px solid var(--strong); }
+    .day:hover .bar-area, .day[aria-pressed="true"] .bar-area { background: color-mix(in srgb, var(--strong) 33%, transparent); }
+    .stack { display: flex; flex-direction: column; justify-content: end; width: 100%; }
+    .cash-bar { background: var(--cash); }
+    .zero { height: 2px; width: 100%; background: var(--strong); }
+    .day:disabled { cursor: default; }
+    .day:disabled .zero { background: var(--rule); }
+    .tick { align-self: center; font-size: 10px; color: var(--muted); }
+    .day[aria-pressed="true"] .tick, .day.today .tick { color: var(--accent); font-weight: 750; }
+    .chart-help { margin-top: 8px; font-size: 12px; }
+    .refs { margin: 34px 0 38px; padding-top: 14px; border-top: 1px solid var(--strong); }
+    .ref-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .ref-grid figure { border-top: 1px solid var(--rule); padding-top: 10px; }
+    .ref-grid img { width: 100%; height: 147px; object-fit: contain; display: block; background: var(--paper); margin-bottom: 8px; }
+    .ref-grid figcaption p { margin-bottom: 4px; font-size: 13px; }
+    @media (max-width: 620px) {
+      .wrap { width: calc(100% - 24px); }
+      .study { padding-top: 20px; }
+      .theme { margin-inline-start: 0; }
+      .balances .lead { flex-basis: 100%; }
+      .ref-grid { grid-template-columns: 1fr; }
+      .ref-grid img { height: auto; max-height: 235px; }
+      .day:not(.major):not(.today):not([aria-pressed="true"]) .tick { visibility: hidden; }
+      .days { gap: 1px; }
+      .chart { padding-inline: 8px; }
+      .plot { margin-left: 39px; }
+      th, td { padding: 7px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="study">
+    <div class="wrap">
+      <div class="study-head">
+        <div>
+          <h1>Início do Finance</h1>
+          <p class="muted">Estudo visual com a conta de demonstração de novembro de 2026.</p>
+        </div>
+        <a href="#referencias">Ver referências ↓</a>
+      </div>
+      <div class="toolbar">
+        <div class="variants" role="group" aria-label="Layout">
+          <button type="button" data-choice="atual" aria-pressed="true">Atual · 14 px</button>
+          <button type="button" data-choice="quatro" aria-pressed="false">Cantos discretos · 4 px</button>
+          <button type="button" data-choice="planilha" aria-pressed="false">Planilha · 0 px</button>
+          <button type="button" data-choice="extrato" aria-pressed="false">Extrato · 0 px</button>
+        </div>
+        <label class="theme">Tema
+          <select id="theme"><option value="dark">Escuro</option><option value="light">Claro</option></select>
+        </label>
+      </div>
+      <p id="layout-note" class="note muted" aria-live="polite">Cartões separados com os cantos arredondados do Finance.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="preview" data-layout="atual" aria-label="Prévia do Início">
+      <div class="app-head">
+        <div class="brand"><img src="../finance-front/public/logo.svg" alt="" width="30" height="30">Finance <small>bycauazin</small></div>
+        <p class="demo muted">Júlia Andrade · Conta de demonstração</p>
+      </div>
+      <div class="actions sheet" aria-label="Atalhos ilustrativos do Início">
+        <span><b aria-hidden="true">↗</b> Saída</span>
+        <span><b aria-hidden="true">↙</b> Entrada</span>
+        <span><b aria-hidden="true">↧</b> Guardar</span>
+        <span><b aria-hidden="true">···</b> Mais</span>
+      </div>
+      <div class="tabs sheet" role="tablist" aria-label="Abas do Início">
+        <button id="tab-resumo" type="button" role="tab" aria-selected="true" aria-controls="resumo">Resumo</button>
+        <button id="tab-saidas" type="button" role="tab" aria-selected="false" aria-controls="saidas" tabindex="-1">Saídas <small>7</small></button>
+        <button id="tab-entradas" type="button" role="tab" aria-selected="false" aria-controls="entradas" tabindex="-1">Entradas <small>1</small></button>
+      </div>
+      <p class="month-line">Período <time datetime="2026-11">Novembro 2026</time></p>
+
+      <div id="resumo" role="tabpanel" aria-labelledby="tab-resumo" tabindex="0">
+        <div class="summary-grid">
+          <section class="balance sheet" aria-labelledby="month-title">
+            <h2 id="month-title">Novembro <span class="muted">2026</span></h2>
+            <dl class="balances">
+              <div class="lead"><dt>Saldo no Nubank</dt><dd class="num">R$ 10.449,90</dd></div>
+              <div><dt>Caju</dt><dd class="num">R$ 1.435,90</dd></div>
+              <div><dt>Itaú</dt><dd class="num">R$ 1.550,00</dd></div>
+            </dl>
+          </section>
+          <section class="sheet" aria-label="Resumo do mês">
+            <dl class="metrics">
+              <div><dt>Entrou</dt><dd class="num positive">R$ 5.200,00</dd></div>
+              <div><dt>Saiu</dt><dd class="num">R$ 3.221,10</dd></div>
+              <div><dt>A pagar</dt><dd class="num">R$ 0,00</dd></div>
+            </dl>
+            <p class="result"><span>✓ <b>Mês no azul</b> · sobra</span><strong class="num">R$ 1.978,90</strong></p>
+          </section>
+          <details class="wishes sheet">
+            <summary class="section-head"><h2>Lista de desejos</h2><span class="muted">Ver itens <span class="arrow" aria-hidden="true">⌄</span></span></summary>
+            <div class="table-wrap" id="wish-table"></div>
+          </details>
+          <section class="to-pay sheet" aria-labelledby="pay-title">
+            <div class="section-head"><h2 id="pay-title">Para pagar</h2></div>
+            <p class="paid-empty">✓ Tudo pago neste mês.</p>
+          </section>
+        </div>
+      </div>
+      <div id="saidas" role="tabpanel" aria-labelledby="tab-saidas" tabindex="0" hidden>
+        <div class="list-stack" id="expense-tables"></div>
+      </div>
+      <div id="entradas" role="tabpanel" aria-labelledby="tab-entradas" tabindex="0" hidden>
+        <div class="list-stack" id="income-tables"></div>
+      </div>
+    </section>
+
+    <section class="chart-section" data-palette="verde" aria-labelledby="chart-title">
+      <div class="section-head">
+        <h2 id="chart-title">Gastos por dia</h2>
+        <label>Paleta
+          <select id="palette"><option value="verde">Verde + lima</option><option value="original">Cinza + azul</option></select>
+        </label>
+      </div>
+      <div class="chart">
+        <div class="chart-status">
+          <p id="day-detail" aria-live="polite"></p>
+          <ul class="legend" aria-label="Legenda do gráfico">
+            <li><span class="sample" aria-hidden="true"></span> Pix, débito ou dinheiro</li>
+            <li><span class="sample card" aria-hidden="true"></span> Cartão à vista</li>
+          </ul>
+        </div>
+        <div class="plot">
+          <div class="gridlines" aria-hidden="true">
+            <div class="gridline" style="bottom:100%"><span class="num">R$ 300</span></div>
+            <div class="gridline" style="bottom:66.67%"><span class="num">R$ 200</span></div>
+            <div class="gridline" style="bottom:33.33%"><span class="num">R$ 100</span></div>
+          </div>
+          <div class="days" role="group" aria-label="Dias de novembro de 2026"></div>
+        </div>
+      </div>
+      <p class="chart-help muted">Selecione um dia para ver os valores por forma de pagamento. O gráfico é de Relatórios e aparece aqui para comparar as cores.</p>
+    </section>
+
+    <section class="refs" id="referencias" aria-labelledby="refs-title">
+      <div class="section-head"><h2 id="refs-title">Referências visuais</h2></div>
+      <div class="ref-grid">
+        <figure>
+          <a href="https://actualbudget.org/docs/tour/accounts/" target="_blank" rel="noopener">
+            <img loading="lazy" src="https://actualbudget.org/assets/images/tour-accounts-register%402x-e2af97a7adbfc518ee983bf44b8da1d6.webp" alt="Tela de lançamentos do Actual Budget">
+          </a>
+          <figcaption><h3>Actual Budget</h3><p class="muted">Linhas de tabela e cifras alinhadas para leitura rápida.</p><a href="https://actualbudget.org/docs/tour/accounts/" target="_blank" rel="noopener">Abrir tela original ↗</a></figcaption>
+        </figure>
+        <figure>
+          <a href="https://www.copilot.money/dispatch/web-app" target="_blank" rel="noopener">
+            <img loading="lazy" src="https://www.copilot.money/img/dispatch/screens/web-app-light.webp" alt="Painel financeiro da versão web do Copilot Money">
+          </a>
+          <figcaption><h3>Copilot Money</h3><p class="muted">Saldo em destaque e seções que se leem de cima para baixo.</p><a href="https://www.copilot.money/dispatch/web-app" target="_blank" rel="noopener">Abrir tela original ↗</a></figcaption>
+        </figure>
+        <figure>
+          <a href="https://help.monarch.com/hc/en-us/articles/21846787088916-Using-Reports" target="_blank" rel="noopener">
+            <img loading="lazy" src="https://help.monarch.com/hc/article_attachments/52206069459220" alt="Demonstração do seletor de gráficos do Monarch Money">
+          </a>
+          <figcaption><h3>Monarch Money</h3><p class="muted">Barras empilhadas com detalhe por período.</p><a href="https://help.monarch.com/hc/en-us/articles/21846787088916-Using-Reports" target="_blank" rel="noopener">Abrir tela original ↗</a></figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+    const money = cents => brl.format(cents / 100);
+    const layoutNotes = {
+      atual: "Cartões separados com os cantos arredondados do Finance.",
+      quatro: "Mesma composição do Início, com cantos de 4 px.",
+      planilha: "Uma superfície contínua de cantos retos, dividida por linhas.",
+      extrato: "Saldo em destaque, divisórias horizontais e duas colunas em telas largas."
+    };
+
+    for (const button of document.querySelectorAll("[data-choice]")) {
+      button.addEventListener("click", () => {
+        document.querySelector("[data-choice][aria-pressed=true]").setAttribute("aria-pressed", "false");
+        button.setAttribute("aria-pressed", "true");
+        document.querySelector(".preview").dataset.layout = button.dataset.choice;
+        document.querySelector("#layout-note").textContent = layoutNotes[button.dataset.choice];
+      });
+    }
+
+    const tabs = Array.from(document.querySelectorAll("[role=tab]"));
+    function selectTab(selected) {
+      for (const tab of tabs) {
+        const active = tab === selected;
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
+        document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+      }
+    }
+    for (const [index, tab] of tabs.entries()) {
+      tab.addEventListener("click", () => selectTab(tab));
+      tab.addEventListener("keydown", event => {
+        const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        const target = tabs[(next + tabs.length) % tabs.length];
+        selectTab(target);
+        target.focus();
+      });
+    }
+    document.querySelector("#theme").addEventListener("change", event => {
+      document.documentElement.dataset.theme = event.target.value;
+    });
+    document.querySelector("#palette").addEventListener("change", event => {
+      document.querySelector(".chart-section").dataset.palette = event.target.value;
+    });
+
+    // Valores fictícios da conta de demonstração, em centavos.
+    const fixed = [
+      [7, "Academia", 9990], [10, "Aluguel", 140000], [12, "Faculdade", 39000],
+      [15, "Internet", 11000], [20, "Conta de luz", 16000]
+    ];
+    const card = [[12, "Presente de aniversário", 15000], [8, "Uber", 2510], [3, "iFood", 7290]];
+    const cardActivity = [card[0], [12, "Netflix", 4490], [12, "Spotify", 2190], ...card.slice(1)];
+    const account = [[6, "Mercado", 26420]];
+    const expenses = [
+      ["Contas fixas", fixed, "Pago"], ["Cartões e empréstimos", [[10, "Nubank", 79700]], "Pago"],
+      ["No cartão neste mês", cardActivity, "No cartão"], ["Saídas avulsas", account, "Pago"]
+    ];
+    const wishes = [
+      ["Bica para o banheiro", "Alta", 12990], ["Armário de banheiro com espelho", "Alta", 45990],
+      ["Saco de pancadas", "Média", 34990], ["Alexa", "Baixa", 29990], ["PS5", "Baixa", 379990]
+    ];
+    const date = day => String(day).padStart(2, "0") + "/11";
+    const table = (label, columns, rows) => `<table aria-label="${label}"><thead><tr>${columns.map((column, index) =>
+      `<th scope="col" class="${index === columns.length - 1 ? "amount" : ""}">${column}</th>`).join("")}</tr></thead><tbody>
+      ${rows.map(row => `<tr>${row.map((cell, index) => `<td class="${index === row.length - 1 ? "amount num" : ""}">${cell}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    function tables(container, groups) {
+      document.getElementById(container).innerHTML = groups.map(([label, rows, state]) => `
+        <section class="sheet"><div class="section-head"><h2>${label}</h2>
+        <strong class="num">${money(rows.reduce((total, row) => total + row[2], 0))}</strong></div>
+        <div class="table-wrap">${table(label, ["Lançamento", "Dia", "Situação", "Valor"],
+          rows.map(([day, name, cents]) => [name, `<time datetime="2026-11-${String(day).padStart(2, "0")}">${date(day)}</time>`,
+          `<span class="${state === "No cartão" ? "muted" : "state"}">${state === "No cartão" ? state : "✓ " + state}</span>`, money(cents)]))}</div></section>`).join("");
+    }
+    tables("expense-tables", expenses);
+    tables("income-tables", [["Salário", [[5, "Salário", 520000]], "Recebido"]]);
+    const wishTable = document.getElementById("wish-table");
+    wishTable.innerHTML = table("Para comprar", ["Item", "Prioridade", "Estimativa"],
+      wishes.map(([name, priority, cents]) => [name, priority, money(cents)]));
+    wishTable.insertAdjacentHTML("beforeend", '<p class="paid-empty">✓ Conquista · Tênis de corrida <strong class="num">R$ 450,00</strong></p>');
+    document.getElementById("income-tables").insertAdjacentHTML("beforeend",
+      '<section class="sheet"><div class="section-head"><h2>Entradas avulsas</h2></div><p class="paid-empty muted">Nenhuma entrada avulsa neste mês.</p></section>');
+
+    const days = document.querySelector(".days");
+    const currentDay = 25;
+    const chartMax = 30000;
+    const dateTotals = Array.from({length: 30}, () => ({cash: 0, card: 0}));
+    for (const [day, , amount] of account) dateTotals[day - 1].cash += amount;
+    for (const [day, , amount] of card) dateTotals[day - 1].card += amount;
+
+    function selectDay(button, {cash, card}) {
+      days.querySelector("[aria-pressed=true]")?.setAttribute("aria-pressed", "false");
+      button.setAttribute("aria-pressed", "true");
+      document.getElementById("day-detail").innerHTML =
+        `<strong>Dia ${button.dataset.day} · <span class="num">${money(cash + card)}</span></strong>
+        <span class="muted"> · ${money(cash)} na conta · ${money(card)} no cartão</span>`;
+    }
+    for (const [index, total] of dateTotals.entries()) {
+      const day = index + 1;
+      const {cash, card} = total;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `day${[1, 5, 10, 15, 20, 25, 30].includes(day) ? " major" : ""}${day === currentDay ? " today" : ""}`;
+      button.dataset.day = day;
+      button.disabled = day > currentDay;
+      button.setAttribute("aria-label", day > currentDay ? `Dia ${day}, data futura` : `Dia ${day}, ${money(cash + card)}`);
+      button.setAttribute("aria-pressed", "false");
+      button.innerHTML = `<span class="bar-area" aria-hidden="true">${cash + card > 0 ?
+        `<span class="stack" style="height:${100 * (cash + card) / chartMax}%">
+          <span class="card-bar" style="flex:${card}"></span><span class="cash-bar" style="flex:${cash}"></span>
+        </span>` : '<span class="zero"></span>'}</span><span class="tick" aria-hidden="true">${day}</span>`;
+      button.addEventListener("click", () => selectDay(button, total));
+      days.append(button);
+      if (day === 6) selectDay(button, total);
+    }
+  </script>
+</body>
+</html>

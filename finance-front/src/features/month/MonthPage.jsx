@@ -232,7 +232,7 @@ function CardPurchaseLine({ purchase, onOpen }) {
   );
 }
 
-export function MonthPage() {
+export function MonthPage({ monthPath = "/mes" }) {
   const params = useParams();
   const navigate = useNavigate();
   const toast = useToast();
@@ -269,7 +269,7 @@ export function MonthPage() {
   // Slide direction when changing months (set when navigating).
   const [direction, setDirection] = useState("none");
 
-  if (!isYearMonth(month)) return <Navigate to="/mes" replace />;
+  if (!isYearMonth(month)) return <Navigate to={monthPath} replace />;
 
   const refresh = () => {
     reload();
@@ -333,7 +333,7 @@ export function MonthPage() {
 
   const go = (ym) => {
     setDirection(ym > month ? "right" : ym < month ? "left" : "none");
-    navigate(ym === currentMonth() ? "/mes" : `/mes/${ym}`);
+    navigate(ym === currentMonth() ? monthPath : `${monthPath}/${ym}`);
   };
   const timing = data?.timing;
   const items = data?.month === month ? data.items : [];
