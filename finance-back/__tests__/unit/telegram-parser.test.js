@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMessage } from "../../src/services/telegram/parser.js";
+import { wishList } from "../../src/services/telegram/messages.js";
 
 const today = "2026-11-22";
 const cards = [{ id: "card-nu", name: "Nubank" }, { id: "card-inter", name: "Inter" }];
@@ -157,5 +158,36 @@ describe("Telegram parser: spending of a month", () => {
     expect(parse("quanto gastei hoje")).toMatchObject({ query: "spent_on" });
     expect(parse("quanto posso gastar esse mês")).toMatchObject({ query: "can_spend" });
     expect(parse("gastei 30 no mercado esse mês")).toMatchObject({ type: "entry", amountCents: 3000 });
+  });
+});
+
+describe("Telegram parser: wish list", () => {
+  it.each([
+    ["listar lista de desejos", null],
+    ["mostrar lista de desejos", null],
+    ["Lista de desejos", null],
+    ["meus desejos", null],
+    ["quais são os meus desejos?", null],
+    ["/desejos", null],
+    ["lista de desejos prioridade alta", "HIGH"],
+    ["desejos de prioridade média", "MEDIUM"],
+  ])("%s → the list", (text, priority) => {
+    expect(parse(text)).toEqual({ type: "query", query: "wishes", priority });
+  });
+
+  it("adding one still adds", () => {
+    expect(parse("lista de desejos: alexa 350")).toMatchObject({ type: "wish", name: "Alexa", estimatedCents: 35000 });
+  });
+
+  it("the answer shows the pending ones and the sum of the estimates", () => {
+    const items = [
+      { name: "PS5", priority: "HIGH", estimatedCents: 400000, purchasedOn: null },
+      { name: "Alexa", priority: "MEDIUM", estimatedCents: 35000, purchasedOn: null },
+      { name: "Livro", priority: "HIGH", estimatedCents: null, purchasedOn: null },
+      { name: "Tênis", priority: "HIGH", estimatedCents: 50000, purchasedOn: "2026-11-01" },
+    ];
+    expect(wishList(items)).toContain("3 itens · R$ 4.350,00");
+    expect(wishList(items, "HIGH")).toContain("(prioridade alta): 2 itens · R$ 4.000,00");
+    expect(wishList(items, "LOW")).toContain("Nenhum desejo de prioridade baixa");
   });
 });

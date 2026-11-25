@@ -10,6 +10,7 @@ import { addDays, isCivilDate, parseCivilDate, toCivilDate } from "../../utils/d
  * Result:
  *   { type: "query", query: "spent_on" | "income_on", date } (the day asked about: hoje, ontem, dia 20, 20/11)
  *   { type: "query", query: "spent_month", month: "YYYY-MM", filter: "one_off" | "card" | "bills" | null }
+ *   { type: "query", query: "wishes", priority: "HIGH" | "MEDIUM" | "LOW" | null } (the pending wish list)
  *   { type: "query", query: "balance" | "to_pay" | "can_spend" | "help" }
  *   { type: "entry", kind: "EXPENSE" | "EXTRA_INCOME", amountCents, description,
  *     date, method: "account" | "card", cardId, accountId, installments }
@@ -56,7 +57,18 @@ export function monthAsked(t, today) {
   return today.slice(0, 7);
 }
 
+/** "prioridade alta", "desejos de média": which priority of the wish list to show (null = all). */
+export function wishPriority(text) {
+  const t = strip(String(text ?? ""));
+  if (/\b(alta|altas|urgentes?)\b/.test(t)) return "HIGH";
+  if (/\b(media|medias)\b/.test(t)) return "MEDIUM";
+  if (/\b(baixa|baixas)\b/.test(t)) return "LOW";
+  return null;
+}
+
 const QUERIES = [
+  // "mostrar lista de desejos", "meus desejos", "/desejos" (adding one is "quero comprar X" / "lista de desejos: X")
+  ["wishes", /^\/desejos\b|^desejos?$|\blistas? de desejos?\b|\b(meus|minhas|os|quais) (sao )?(os )?(meus )?desejos\b|\bdesejos (pendentes|de prioridade)\b/],
   ["help", /^\/?(ajuda|help|comandos|menu|exemplos?)\b|^\/start$|\bo que (voce|vc) (faz|sabe)\b|\bcomo (te )?(uso|usar|funciona)\b/],
   // "minhas faturas", "qual o valor da fatura?" (paying one is "paguei a fatura…", handled as a bill)
   ["invoices", /^(?!.*\b(paguei|pago|paga|quitei|pagar)\b).*\bfaturas?\b/],
@@ -110,6 +122,8 @@ function parseWish(original) {
   const m = original.match(WISH_RE);
   if (!m) return null;
   let rest = m[1].trim();
+  // "lista de desejos prioridade alta", "lista de desejos completa": asking to see it, not adding.
+  if (/^(?:de\s+|com\s+)?(?:prioridade\s+)?(?:alta|m[eé]dia|baixa|completa|toda|inteira|pendentes?)[?!.]*$/i.test(rest)) return null;
   const amount = findAmount(rest.toLowerCase());
   if (amount) {
     const at = rest.toLowerCase().indexOf(amount.text);
@@ -225,6 +239,7 @@ export function parseMessage(message, { today, cards = [], accounts = [] }) {
   if (!amount) {
     for (const [query, re] of QUERIES) {
       if (!re.test(t)) continue;
+      if (query === "wishes") return { type: "query", query, priority: wishPriority(t) };
       if (query === "spent_month") return { type: "query", query, month: monthAsked(t, today), filter: spendingFilter(t) };
       return query === "spent_on" || query === "income_on" ? { type: "query", query, date: findDate(t, today).date } : { type: "query", query };
     }

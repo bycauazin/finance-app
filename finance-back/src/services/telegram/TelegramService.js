@@ -18,7 +18,7 @@ import MonthService from "../MonthService.js";
 import WishService from "../WishService.js";
 import AuthTokenService from "../security/AuthTokenService.js";
 import * as msg from "./messages.js";
-import { paymentDetails, parseMessage, spendingFilter } from "./parser.js";
+import { paymentDetails, parseMessage, spendingFilter, wishPriority } from "./parser.js";
 import { matchBills, paymentPlan } from "./bills.js";
 import { aiEnabled, interpret } from "./ai.js";
 import { telegramApi } from "./telegramApi.js";
@@ -126,7 +126,9 @@ class TelegramService {
       if (reading?.type === "limit") {
         if (parsed.type === "unknown") return telegramApi.sendMessage(chatId, msg.aiLimit());
       } else if (reading) {
-        parsed = reading.query === "spent_month" ? { ...reading, filter: spendingFilter(text) } : reading;
+        parsed = reading.query === "spent_month" ? { ...reading, filter: spendingFilter(text) }
+          : reading.query === "wishes" ? { ...reading, priority: wishPriority(text) }
+          : reading;
         // The AI's cleaner description may name a bill the typo hid ("profesora de ingles").
         if (parsed.type === "entry" && parsed.kind === "EXPENSE") {
           const handled = await this.tryBill(chatId, user, parsed.description, parsed, ctx, text);
@@ -183,6 +185,7 @@ class TelegramService {
       );
     }
     if (query === "spent_month") return msg.spentMonth(await this.monthSpending(user.id, q.month, today), q.month, q.filter ?? null, today);
+    if (query === "wishes") return msg.wishList((await WishService.list(user.id)).items, q.priority ?? null);
     if (query === "income_on") return msg.incomeOn(await TelegramDao.incomeOn(user.id, date), date, today);
     if (query === "to_pay") return msg.toPay({ bills: await this.openBills(user.id) }, today);
     if (query === "can_spend") return msg.canSpend(await this.monthLeft(user.id));

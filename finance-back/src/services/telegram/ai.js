@@ -28,7 +28,7 @@ import logger from "../logger.js";
  */
 const TIMEOUT_MS = 10_000;
 
-const INTENTS = ["entry", "spent", "spent_month", "income", "balance", "to_pay", "can_spend", "invoices", "none"];
+const INTENTS = ["entry", "spent", "spent_month", "income", "balance", "to_pay", "can_spend", "invoices", "wishes", "none"];
 
 const Reading = z.object({
   intent: z.enum(INTENTS),
@@ -70,6 +70,7 @@ intent:
 - "can_spend": a question about how much is left to spend this month.
 - "invoices": a question about credit card bills ("qual o valor da minha fatura?", "quanto tá o cartão?"): the answer lists every card's bill and the total.
 - "spent_month": a question about how much was spent in a whole month ("quanto gastei no mês?", "gastos de outubro", "quanto foi de avulsos?"). Put any day of that month in "date" (this month when none is named).
+- "wishes": asks to see the wish list ("listar lista de desejos", "mostrar meus desejos", "o que tem na minha lista?", "desejos de prioridade alta"). Adding an item to it is "none".
 - Questions about a whole week are "none" (not supported yet).
 - "none": anything else (greetings, unclear text, several different purchases in one message, no amount). Never guess an amount.
 
@@ -100,7 +101,7 @@ const byName = (items, name) => (name ? (items.find((i) => strip(i.name) === str
 export function toParsed(r, { today, cards = [], accounts = [] }) {
   if (!r) return null;
   const validDay = (d) => (isCivilDate(d) && d <= today && d >= addDays(today, -366) ? d : null);
-  if (r.intent === "balance" || r.intent === "to_pay" || r.intent === "can_spend" || r.intent === "invoices") return { type: "query", query: r.intent, viaAI: true };
+  if (r.intent === "balance" || r.intent === "to_pay" || r.intent === "can_spend" || r.intent === "invoices" || r.intent === "wishes") return { type: "query", query: r.intent, viaAI: true };
   if (r.intent === "spent" || r.intent === "income") {
     const date = validDay(r.date);
     return date ? { type: "query", query: r.intent === "spent" ? "spent_on" : "income_on", date, viaAI: true } : null;

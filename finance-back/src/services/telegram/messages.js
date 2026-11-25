@@ -21,7 +21,7 @@ export function dayLabel(date, today) {
 
 export const EXAMPLES = ["gastei 35 no almoço", "uber 22 ontem", "tênis 450 em 3x no nubank", "recebi 200 do freela", "paguei a internet", "paguei 45 da professora de inglês", "quero comprar uma alexa de 350"];
 /** Shown as examples, not as the only way to ask: any similar sentence works. */
-export const QUESTION_EXAMPLES = ["Quanto eu gastei hoje?", "Quanto gastei esse mês?", "O que falta pagar esse mês?", "Quanto ainda posso gastar?", "Minhas faturas", "Qual o saldo das minhas contas?"];
+export const QUESTION_EXAMPLES = ["Quanto eu gastei hoje?", "Quanto gastei esse mês?", "O que falta pagar esse mês?", "Quanto ainda posso gastar?", "Minhas faturas", "Qual o saldo das minhas contas?", "Mostrar minha lista de desejos"];
 
 export function help(name) {
   return [
@@ -187,6 +187,23 @@ export const wishAdded = (w) =>
     "Prioridade média. Mude a prioridade e a categoria no app, na Lista de desejos.",
     "Quando comprar, é só me mandar o gasto (ex.: <i>comprei a alexa 320</i>) que eu ofereço marcar como conquista.",
   ].join("\n");
+
+const PRIORITY_MARK = { HIGH: "🔴", MEDIUM: "🟡", LOW: "⚪" };
+const PRIORITY_NAME = { HIGH: "alta", MEDIUM: "média", LOW: "baixa" };
+const WISHES_SHOWN = 30;
+
+/** Pending wishes (optionally one priority), in the app's order, with the sum of the estimates. */
+export function wishList(items, priority = null) {
+  const pending = items.filter((w) => !w.purchasedOn && (!priority || w.priority === priority));
+  const scope = priority ? ` (prioridade ${PRIORITY_NAME[priority]})` : "";
+  if (pending.length === 0) {
+    return priority ? `⭐ Nenhum desejo de prioridade ${PRIORITY_NAME[priority]}.` : "⭐ Sua lista de desejos está vazia. Mande, por exemplo: <i>quero comprar uma alexa de 350</i>";
+  }
+  const total = pending.reduce((sum, w) => sum + (w.estimatedCents ?? 0), 0);
+  const rows = pending.slice(0, WISHES_SHOWN).map((w) => `${PRIORITY_MARK[w.priority] ?? "•"} ${esc(w.name)}${w.estimatedCents ? ` — ${formatBRL(w.estimatedCents)}` : ""}`);
+  if (pending.length > WISHES_SHOWN) rows.push(`… e mais ${pending.length - WISHES_SHOWN} no app`);
+  return [`⭐ <b>Lista de desejos${scope}: ${pending.length} ${pending.length === 1 ? "item" : "itens"}${total ? ` · ${formatBRL(total)}` : ""}</b>`, "", ...rows].join("\n");
+}
 
 export function incomeOn(items, date, today) {
   const total = items.reduce((t, i) => t + i.amountCents, 0);

@@ -29,6 +29,13 @@ function wishValue(item) {
   return item.purchasedOn && item.actualCents !== null ? item.actualCents : item.estimatedCents;
 }
 
+/** Sum of the shown items (paid or estimated), next to each section's count; nothing when no item has a value. */
+function SectionTotal({ items }) {
+  const total = items.reduce((sum, item) => sum + (wishValue(item) ?? 0), 0);
+  if (!total) return null;
+  return <> · <span className="num">{formatBRL(total)}</span></>;
+}
+
 function matchesPrice(item, filters) {
   if (!filters.priceCents) return true;
   const value = wishValue(item);
@@ -366,14 +373,14 @@ export function WishList({ accounts, cards, onExpenseSaved }) {
               <WishFilters filters={filters} setFilters={setFilters} categories={filteredCategories} />
               {pending.length > 0 && (
                 <section>
-                  <h3 className="mb-1 text-sm font-[650]">Para comprar <span className="ml-1 text-muted">· {pending.length}</span></h3>
+                  <h3 className="mb-1 text-sm font-[650]">Para comprar <span className="ml-1 text-muted">· {pending.length}<SectionTotal items={pending} /></span></h3>
                   <ul className="divide-y divide-rule">{pending.map(renderRow)}</ul>
                 </section>
               )}
               {bought.length > 0 && (
                 <section>
                   <h3 className="mb-1 flex flex-wrap items-center gap-2 text-sm font-[650]">
-                    <Trophy className="size-4 text-paid" aria-hidden /> Conquistas <span className="text-muted">· {bought.length}</span>
+                    <Trophy className="size-4 text-paid" aria-hidden /> Conquistas <span className="text-muted">· {bought.length}<SectionTotal items={bought} /></span>
                     {totals?.boughtDifferenceCents !== null && totals?.boughtDifferenceCents !== undefined && (
                       <Difference cents={totals.boughtDifferenceCents} className="ml-auto text-[12px]" />
                     )}
