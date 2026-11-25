@@ -1,0 +1,73 @@
+# finance-app · estado atual
+
+
+## Ponto de retomada (2026-11-25, tarde)
+
+- Tudo publicado na main: bot entende pedidos livres de desejo, também pela IA com o intent add_wish (1708a5a); a demo mostra todas as telas (96e2861); PWA instalável (cace7b9); barra lateral de seções no app, na landing e no contato (7f1416a); botão de demonstração e prévia /dev/inicio; memória .agents e READMEs.
+- Conferir depois do deploy: "Instalar app" no Android e tela cheia no iPhone (só em https); abrir o app instalado sem internet já logado (não testado localmente por causa do limite de demonstrações por IP).
+- Migração de produção dos desejos: já feita em 23/11 (registro 13:44, commit 67a7175). Nenhuma migração nova desde então.
+- Pendências antigas que continuam: lembrete de vencimento no bot, não renomear Finance → Cacau ainda.
+
+## Bot do Telegram e lista de desejos (2026-11-25)
+
+- Corrigido localmente: “colocar na lista de desejos escova eletrica com valor estimado de 30 reais” caía no fluxo de despesa. O parser agora retorna desejo “Escova eletrica” com 3.000 centavos. Aceita também o item antes da lista e preserva números do nome quando o valor estimado é explícito.
+- Adicionados testes de parser, regressão pelo webhook e mapa da documentação. Os 111 testes direcionados do parser passaram. Uma tentativa de integração concorrente encontrou impasses no banco finance_test enquanto a suíte anterior ainda executava.
+- Próximo passo: depois que a suíte anterior terminar, rodar a integração do Telegram sozinha no finance_test e confirmar a persistência do desejo pelo webhook. A correção está no workspace local e não foi publicada. As mudanças anteriores da demonstração e da prévia continuam no workspace.
+
+## Acesso à demonstração (2026-11-25)
+
+- Implementado no frontend local: botão na landing com ou sem sessão, botão no login e item no avatar das contas reais. useOpenDemo compartilha o POST /api/v1/auth/demo e o recarregamento de /mes. A saída da demonstração segue para /login.
+- O backend já aceitava sessão autenticada no endpoint. Sem alterações no servidor. No Chrome local, conferidos landing anônima, login, avatar autenticado e landing autenticada. Conferidos também item oculto na conta fictícia, saída para o login e dados preservados da conta sintética.
+- Front: lint terminou com avisos do projeto e sem erros; 35 testes e build passaram. A verificação de navegador foi feita em etapas após o limite de requisições local.
+- Alterações no workspace, sem commit ou deploy. A prévia do estudo visual continua separada.
+
+## Ponto de retomada (2026-11-25)
+
+- Produção confirmada na Vercel. A main e a origin/main estão em 4801a8d, com cantos de 4 px nos painéis e controles retangulares. O gráfico Relatórios → Dia a dia usa verde floresta e verde oliva nos dois temas desde 28b7487.
+- A prévia da conta de demonstração fica só em dev, em http://127.0.0.1:5180/dev/inicio, com API local na porta 3344. A rota e a API responderam HTTP 200 na rechecagem. As mudanças locais desse estudo e sua documentação estão fora de commit.
+- Validação já feita: 35 testes do frontend, build e Chrome. Os arquivos públicos da Vercel confirmaram os cantos, a paleta e a ausência da rota de prévia.
+- Nenhuma pendência de publicação para este ajuste.
+
+## Objetivos anteriores
+1. Bot: corrigir travamento (504) e responder "quanto gastei no mês" — FEITO localmente, aguardando o usuário autorizar commit/push só desses arquivos.
+2. Lista de desejos (feita pelo Codex): ajustes pedidos pelo usuário + 4 ideias novas — EM ANDAMENTO.
+
+## Status
+Bot e lista de desejos prontos localmente (356 testes back, 35 front, build ok). Prévia local para o usuário: http://localhost:5180 (back na 3344, banco local de dev). Aguardando: (1) ok do usuário na prévia; (2) autorização de commit/push + migração de produção.
+
+## Feito
+- Bot: causa do travamento = SDK do Gemini tentava de novo até 4x (429/5xx), passava dos 30s da Vercel → 504 → Telegram reenviava a mesma mensagem e segurava as seguintes. Agora: sem retry, 10s + prazo total; mesmo update_id é ignorado (request_counters `telegram-update:<id>`); "digitando…" enquanto a IA lê.
+- Bot: nova pergunta `spent_month` ("quanto gastei no mês", "…com avulsos", "…no cartão", "…em contas", "mês passado", "em outubro", "/mes"). Regras em parser.js + intent na IA. Total = avulsos + cartão à vista (igual à pergunta do dia); contas/faturas pagas à parte.
+- Desejos: 4 migrações viraram 2 (20261123160000_wish_category_kind, 20261123160100_wishes). O ADD VALUE do enum precisa de migração própria. Banco de teste recriado; banco local de dev recebeu as 2 (antes não tinha as tabelas de desejos).
+- Desejos: "Registrar saída" começa com o valor estimado.
+
+- 2026-11-24: bot lista os desejos ("listar/mostrar lista de desejos", "meus desejos", "/desejos", "desejos de prioridade alta") por regra e por IA (intent "wishes"); resposta curta com N itens + soma das estimativas. Antes a IA não tinha esse intent (respondia "none"). Na janela da lista de desejos: soma dos itens filtrados ao lado da contagem ("Para comprar · 3 · R$ 1.200", conquistas somam o pago). Commit 30deaed, push na main (deploy Vercel).
+
+- 2026-11-24 (2): mês mostra "Avulsos no cartão" (compras no cartão feitas no mês, só informativo, abre o mês da fatura; API /months/:ym devolve cardPurchases). Bot: 4 perguntas novas por regra + IA: wishes_fit (o que da lista cabe na sobra), income_month, fixed_bills, debts (dívidas + empréstimos). Decisão do usuário: IA continua só escolhendo a pergunta (sem receber dados); cada pergunta nova vira rota. 380 back, 35 front. Commit 68d35b5, push na main.
+
+- 2026-11-24 (3): bloco virou "No cartão neste mês", logo depois de Adiantamentos (antes das Saídas avulsas). Inclui assinaturas no cartão cobradas no mês (MonthService.subscriptionsChargedIn: dia da assinatura + fechamento → fatura; sem dia = depois do fechamento, data null). 382 back, 35 front. Commit ba8d523, push na main.
+
+## Próximos passos
+1. Usuário: autorizar commit+push dos arquivos do bot (telegram/*, TelegramDao, testes telegram*) separado da lista de desejos.
+2. ~~Ideias da lista de desejos~~ feitas: "cabe na sobra do mês" (MonthService.leftThisMonth, por prioridade, API calcula), "na lista há N dias", pago × estimado (por item e total das conquistas), bot "quero comprar X [valor]" cria desejo e gasto parecido oferece botão "⭐ É o desejo X". Lista fica sempre visível em todos os meses (decisão do usuário).
+3. ~~Desejos: commit e `npm run db:deploy:prod`~~ feito em 23/11 (67a7175).
+4. NÃO renomear Finance → Cacau ainda (usuário está fazendo a logo). Ao renomear: nunca mudar os rótulos "finance:..." em src/services/security/secrets.js.
+5. Bot: lembrete de vencimento (tarefa diária na Vercel).
+
+## Problemas conhecidos / pendências
+- Testes no Windows: rodar de um caminho com "C:" maiúsculo (PowerShell Set-Location C:\...). Com "c:" minúsculo o vitest falha em todos os arquivos ("Cannot read properties of undefined (reading 'config')").
+- Landing page: publicar no Firebase (precisa de `npx firebase-tools login` do usuário).
+- Arquivos de memória (`.agents/`, `AGENTS.md`, `CLAUDE.md`) ainda não commitados — decisão do usuário.
+
+## Testes
+Back 354 passando (2026-11-23 13:10). Front não rodado desde a mudança de 1 linha no QuickEntryDialog.
+
+## Estudo visual do início do Finance (2026-11-25)
+- Prévia interativa pronta em http://127.0.0.1:5180/dev/inicio (API local na 3344). Rota exclusiva de dev com a conta de demonstração e as três abas reais do Início. Quatro layouts: Atual, Cantos discretos, Planilha e Extrato. Validada no Chrome, incluindo tema e navegação de mês. Mudanças da prévia ficaram no workspace para avaliação.
+- Gráfico Relatórios > Dia a dia publicado com dois tons de verde (claro e escuro), commit c524f50 na main. CSS confirmado na Vercel, 35 testes do front e build passaram. Prévia ausente do bundle de produção.
+
+## Cantos discretos no Finance (2026-11-25)
+- Aplicado raio de 4 px em painéis e controles do frontend, incluindo telas públicas e autenticadas. A prévia continua em http://127.0.0.1:5180/dev/inicio e abre no padrão aprovado. 35 testes, build e Chrome passaram. As mudanças globais estão no workspace.
+- Nova paleta do gráfico: verde floresta e oliva, ajustados por tema. Commit isolado 28b7487 enviado à main.
+- A nova paleta foi confirmada no CSS público da Vercel. A prévia local respondeu HTTP 200 na rechecagem.
+- Cantos de 4 px publicados no commit 4801a8d. CSS público da Vercel confirmou os raios, a paleta verde do gráfico e o bundle sem a rota temporária.

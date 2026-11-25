@@ -29,7 +29,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `src/routes/` | URL → auth → Form → Controller |
 | `src/forms/` | validação de entrada (`req.validated`) |
 | `src/controllers/` | handlers HTTP finos |
-| `src/services/` | regras de negócio, transações, logger |
+| [`src/services/`](src/services/README.md) | regras de negócio, transações, logger e [bot do Telegram](src/services/telegram/README.md) |
 | `src/daos/` | todo acesso ao banco |
 | `src/database/` | Prisma Client e `withTransaction` |
 | `src/middlewares/` | sessão, limite de requisições, CSRF, cache, erros |
@@ -37,7 +37,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `src/shared/` | erros e constantes de domínio |
 | `prisma/` | schema e migrations |
 | `scripts/` | criar usuário, e-mail de teste, copiar dados, desligar 2FA |
-| `__tests__/` | unitários e de integração (Vitest + Supertest) |
+| [`__tests__/`](__tests__/README.md) | unitários e de integração (Vitest + Supertest) |
 
 ## Módulos
 

@@ -11,7 +11,13 @@ finance-app/
 
 Tudo em **JavaScript**. Decisões técnicas e regras contábeis: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+Em [docs/README.md](docs/README.md) está o mapa da documentação. A [prévia interativa do Início em desenvolvimento](finance-front/README.md#prévia-do-início) usa a conta de demonstração do Finance.
+
 Os [estilos compartilhados do frontend](finance-front/src/README.md) definem cantos de 4 px para painéis e controles retangulares.
+
+O botão **Ver demonstração** aparece na página de apresentação, no login e, para contas reais, no menu do avatar. Abrir a demonstração troca a sessão atual por uma conta fictícia temporária.
+
+O [bot do Telegram](finance-back/src/services/telegram/README.md) aceita pedidos como “colocar na lista de desejos escova elétrica com valor estimado de 30 reais”.
 
 ## Requisitos
 
