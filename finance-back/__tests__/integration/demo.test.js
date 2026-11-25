@@ -45,6 +45,22 @@ describe("demonstration accounts", () => {
     expect(past.filter((i) => i.dueDate && i.status !== "PAID")).toEqual([]);
     expect(past.some((i) => i.kind === "SALARY" && i.status === "PAID")).toBe(true);
     expect(await prisma.cardPurchase.count({ where: { userId: demo.id } })).toBeGreaterThan(5);
+
+    // Every screen has something to show: debts, a loan, wishes listed days ago, this month's one-offs and an invoice advance.
+    const debts = (await agent.get("/api/v1/debts").expect(200)).body;
+    expect(debts.meta?.totals ?? debts.data.totals).toBeDefined();
+    const debtRows = debts.data.items ?? debts.data;
+    expect(debtRows.map((d) => d.person)).toEqual(expect.arrayContaining(["Pedro (irmão)", "Mãe"]));
+    expect(debtRows.find((d) => d.person === "Pedro (irmão)")).toMatchObject({ paidInAppCents: 18_000, remainingCents: 18_000 });
+
+    const loans = (await agent.get("/api/v1/loans").expect(200)).body.data;
+    const loanRows = loans.items ?? loans;
+    expect(loanRows).toHaveLength(1);
+    expect(loanRows[0]).toMatchObject({ name: "Empréstimo pessoal" });
+    expect(past.some((i) => i.source === "LOAN" && i.status === "PAID")).toBe(true);
+
+    expect(wishes.data.filter((w) => !w.purchasedOn).every((w) => w.addedOn < new Date().toISOString().slice(0, 10))).toBe(true);
+    expect(await prisma.accountEntry.count({ where: { userId: demo.id, invoiceItemId: { not: null } } })).toBe(1);
   });
 
   it("gives each visitor their own copy, and leaving deletes it", { timeout: 90_000 }, async () => {

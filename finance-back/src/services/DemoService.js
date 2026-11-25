@@ -1,10 +1,13 @@
 import { randomBytes } from "node:crypto";
 import UserDao from "../daos/UserDao.js";
+import WishDao from "../daos/WishDao.js";
 import { DEMO_EMAIL_DOMAIN, DEMO_LIFETIME_HOURS, DEMO_MAX_ACCOUNTS, DEMO_NAME } from "../shared/constants.js";
 import { addMonthsToYearMonth, currentYearMonth, dueDateIn, monthRange, todayIn } from "../utils/dateUtils.js";
 import AccountService from "./AccountService.js";
 import CardService from "./CardService.js";
 import CategoryService from "./CategoryService.js";
+import DebtService from "./DebtService.js";
+import LoanService from "./LoanService.js";
 import logger from "./logger.js";
 import MonthService from "./MonthService.js";
 import RecurringService from "./RecurringService.js";
@@ -43,12 +46,21 @@ const PURCHASES = {
   ],
 };
 
+/** daysAgo: how long it has been on the list ("na lista há N dias"). */
 const PLANNED_WISHES = [
-  { name: "Bica para o banheiro", categoryName: "Casa", priority: "HIGH", estimatedCents: 12_990 },
-  { name: "Armário de banheiro com espelho", categoryName: "Casa", priority: "HIGH", estimatedCents: 45_990 },
-  { name: "Saco de pancadas", categoryName: "Esporte", priority: "MEDIUM", estimatedCents: 34_990 },
-  { name: "Alexa", categoryName: "Tecnologia", priority: "LOW", estimatedCents: 29_990 },
-  { name: "PS5", categoryName: "Lazer", priority: "LOW", estimatedCents: 379_990 },
+  { name: "Bica para o banheiro", categoryName: "Casa", priority: "HIGH", estimatedCents: 12_990, daysAgo: 9 },
+  { name: "Armário de banheiro com espelho", categoryName: "Casa", priority: "HIGH", estimatedCents: 45_990, daysAgo: 23 },
+  { name: "Saco de pancadas", categoryName: "Esporte", priority: "MEDIUM", estimatedCents: 34_990, daysAgo: 41 },
+  { name: "Alexa", categoryName: "Tecnologia", priority: "LOW", estimatedCents: 29_990, daysAgo: 58 },
+  { name: "PS5", categoryName: "Lazer", priority: "LOW", estimatedCents: 379_990, daysAgo: 80 },
+];
+
+/** One-off expenses from the main account in the current month (the "Saídas avulsas"): [day, name, cents, category, icon, color]. */
+const ONE_OFFS = [
+  [2, "Padaria", 1_850, "Lanches e delivery", "utensils", "#e0843c"],
+  [9, "Cabeleireiro", 6_000, "Compras", "shopping-bag", "#d16570"],
+  [15, "Presente da Bia", 8_990, "Família", "gift", "#c98a5a"],
+  [21, "Farmácia", 3_470, "Saúde", "heart-pulse", "#2ba39a"],
 ];
 
 /** Market paid with the meal benefit card (Caju), by month offset: [day, cents]. */
@@ -147,11 +159,22 @@ class DemoService {
     await fixed({ kind: "EXPENSE", name: "Netflix", amountCents: 4_490, dayOfMonth: 12, icon: "tv", color: "#4fa3a3", categoryId: subscriptions, cardId: card.id });
     await fixed({ kind: "EXPENSE", name: "Spotify", amountCents: 2_190, dayOfMonth: 12, icon: "music", color: "#4fa3a3", categoryId: subscriptions, cardId: card.id });
 
-    for (const { categoryName, ...wish } of PLANNED_WISHES) {
-      await WishService.create(userId, { ...wish, categoryId: await category("WISH", categoryName) });
+    const listedAt = (daysAgo) => new Date(Date.now() - daysAgo * 86_400_000);
+    for (const { categoryName, daysAgo, ...wish } of PLANNED_WISHES) {
+      const { id } = await WishService.create(userId, { ...wish, categoryId: await category("WISH", categoryName) });
+      await WishDao.updateOwned(userId, id, { createdAt: listedAt(daysAgo) });
     }
     const shoes = await WishService.create(userId, {
       name: RUNNING_SHOES, categoryId: await category("WISH", "Esporte"), priority: "MEDIUM", estimatedCents: 49_990,
+    });
+    // On the list a while before it was bought (two months ago).
+    await WishDao.updateOwned(userId, shoes.id, { createdAt: new Date(`${firstDay}T12:00:00Z`) });
+
+    // ───── A personal loan (installments are paid month by month below) ─────
+    await LoanService.create(userId, {
+      name: "Empréstimo pessoal", icon: "landmark", color: "#7b8cde", principalCents: 300_000, installmentCents: 29_500, installmentCount: 12,
+      firstMonth: addMonthsToYearMonth(first, 1), dueDay: 15, received: { accountId: main.id, date: dateIn(first, 2) },
+      notes: "Para a entrada da moto.",
     });
 
     // ───── Card purchases (all before any invoice is paid) ─────
@@ -212,6 +235,28 @@ class DemoService {
       if (offset < 0 && happened(saved)) {
         await AccountService.transfer(userId, { fromAccountId: main.id, toAccountId: reserve.id, amountCents: 50_000, date: saved, description: "Guardar na reserva" });
       }
+    }
+
+    // ───── This month: one-off expenses from the account ─────
+    for (const [day, name, amountCents, cat, icon, color] of ONE_OFFS) {
+      const date = dateIn(current, day);
+      if (!happened(date)) continue;
+      await MonthService.createItem(userId, current, { kind: "EXPENSE", name, amountCents, dueDate: date, icon, color, categoryId: purchaseCategory[cat], paid: true, paidAt: date, accountId: main.id });
+    }
+
+    // ───── Money owed to people: one half paid, one paid outside the app ─────
+    const brother = await DebtService.create(userId, { person: "Pedro (irmão)", description: "Ingresso do show", amountCents: 36_000 });
+    await DebtService.pay(userId, brother.id, { amountCents: 18_000, date: dateIn(addMonthsToYearMonth(current, -1), 28), accountId: main.id });
+    await DebtService.create(userId, {
+      person: "Mãe", description: "Ajuda com o conserto do carro", amountCents: 120_000, paidOutsideCents: 40_000,
+      dueDate: dateIn(addMonthsToYearMonth(current, 2), 10),
+    });
+
+    // ───── Part of next month's card invoice paid ahead (shows in "Adiantamentos") ─────
+    const next = await MonthService.get(userId, addMonthsToYearMonth(current, 1));
+    const invoice = next.items.find((i) => i.source === "CARD_INVOICE" && i.status === "PENDING");
+    if (invoice && invoice.amountCents > 10_000) {
+      await MonthService.addAdvance(userId, invoice.id, { amountCents: Math.min(15_000, Math.floor(invoice.amountCents / 2)), accountId: main.id, date: today });
     }
 
     return userId;

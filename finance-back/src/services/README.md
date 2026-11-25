@@ -31,5 +31,6 @@ Regras de negócio e orquestração dos casos de uso: o "como" e o "quando" do d
 | `MonthService` | a planilha do mês: materialização (fixas, faturas, parcelas), pagar, pular, avulsos |
 | `CardService` | cartões, compras parceladas, valor e detalhe de cada fatura |
 | `LoanService` | empréstimos: parcelas por mês, saldo devedor, quitação |
+| `DemoService` | conta de demonstração: pessoa fictícia com 3 meses de histórico, que mostra cada tela (contas, cartão e assinaturas, fixas, avulsos, adiantamento de fatura, empréstimo, dívidas, desejos e conquista). Ao criar uma tela nova, dê dados a ela aqui. Teste: [demo.test.js](../../__tests__/integration/demo.test.js) |
 | `AuditService` | trilha de auditoria |
 | `logger` | log estruturado (o único lugar que escreve no console) |
