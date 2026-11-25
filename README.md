@@ -11,6 +11,8 @@ finance-app/
 
 Tudo em **JavaScript**. Decisões técnicas e regras contábeis: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+Os [estilos compartilhados do frontend](finance-front/src/README.md) definem cantos de 4 px para painéis e controles retangulares.
+
 ## Requisitos
 
 - Node.js 24+

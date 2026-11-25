@@ -124,7 +124,7 @@ function DesktopNav() {
       <ul ref={listRef} data-tour="nav" className="relative flex w-fit items-center gap-0.5">
         {pill && (
           <span
-            className="absolute inset-y-0 rounded-[8px] bg-accent-soft transition-[left,width] duration-300 ease-out-soft"
+            className="absolute inset-y-0 rounded-sm bg-accent-soft transition-[left,width] duration-300 ease-out-soft"
             style={{ left: pill.left, width: pill.width }}
             aria-hidden
           />
@@ -135,7 +135,7 @@ function DesktopNav() {
               to={item.to}
               className={({ isActive }) =>
                 cn(
-                  "group flex items-center gap-2 rounded-[8px] px-3 py-1.5 text-[13.5px] font-[520] transition-colors duration-200",
+                  "group flex items-center gap-2 rounded-sm px-3 py-1.5 text-[13.5px] font-[520] transition-colors duration-200",
                   isActive ? "text-accent" : "text-muted hover:text-ink",
                 )
               }

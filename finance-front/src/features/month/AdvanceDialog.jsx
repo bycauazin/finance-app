@@ -102,7 +102,7 @@ export function AdvanceDialog({ open, onClose, onSaved, item, accounts }) {
       }
     >
       <div className="flex flex-col gap-5">
-        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-[12px] border border-rule bg-rule text-[13px]">
+        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-sm border border-rule bg-rule text-[13px]">
           {[
             [invoice ? "Fatura" : "Total", current.amountCents, "text-ink"],
             [invoice ? "Adiantado" : "Já pago", advanced, "text-paid"],

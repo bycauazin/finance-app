@@ -102,7 +102,7 @@ export function DebtFormDialog({ open, onClose, onSaved, debt }) {
           )}
         </div>
         {amount > 0 && paidOutside <= amount && (
-          <p className="rounded-[10px] bg-sunk px-3.5 py-2.5 text-[13px] text-muted">
+          <p className="rounded-sm bg-sunk px-3.5 py-2.5 text-[13px] text-muted">
             {paidOutside === amount ? (
               "Já está quitada: fica só como registro."
             ) : (
@@ -170,7 +170,7 @@ export function DebtPayDialog({ open, onClose, onSaved, debt, accounts }) {
       }
     >
       <form id="debt-pay-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <div role="radiogroup" aria-label="Quando pagou" className="grid grid-cols-2 gap-1 rounded-[10px] bg-sunk p-1">
+        <div role="radiogroup" aria-label="Quando pagou" className="grid grid-cols-2 gap-1 rounded-sm bg-sunk p-1">
           {[
             ["now", "Saiu da conta agora"],
             ["before", "Já tinha pago antes"],
@@ -181,7 +181,7 @@ export function DebtPayDialog({ open, onClose, onSaved, debt, accounts }) {
               role="radio"
               aria-checked={when === value}
               onClick={() => setWhen(value)}
-              className={cn("rounded-[7px] px-2 py-2 text-[13px] transition-colors", when === value ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink")}
+              className={cn("rounded-sm px-2 py-2 text-[13px] transition-colors", when === value ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink")}
             >
               {label}
             </button>
@@ -209,7 +209,7 @@ export function DebtPayDialog({ open, onClose, onSaved, debt, accounts }) {
             )}
           </Field>
         )}
-        <p className="rounded-[10px] bg-sunk px-3.5 py-2.5 text-[13px] text-muted">
+        <p className="rounded-sm bg-sunk px-3.5 py-2.5 text-[13px] text-muted">
           {when === "now" ? (
             <>
               <strong className="text-ink">Sai do seu saldo</strong> e aparece no mês como “Pago a {debt.person}”.

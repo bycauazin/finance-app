@@ -207,7 +207,7 @@ function TourOverlay({ index, onIndex, onClose }) {
       {/* Spotlight: a hole in the dark veil that glides between targets. */}
       <div
         className={cn(
-          "pointer-events-none fixed rounded-[16px] outline-2 outline-accent transition-[top,left,width,height,opacity] duration-500 ease-out-soft",
+          "pointer-events-none fixed rounded-sm outline-2 outline-accent transition-[top,left,width,height,opacity] duration-500 ease-out-soft",
           searching && "opacity-80",
         )}
         style={
@@ -232,7 +232,7 @@ function TourOverlay({ index, onIndex, onClose }) {
         aria-modal="true"
         aria-labelledby="tour-title"
         tabIndex={-1}
-        className="fixed w-[min(360px,calc(100vw-24px))] rounded-[18px] border border-rule bg-paper p-5 text-ink shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)] outline-none transition-[top,left,opacity] duration-500 ease-out-soft"
+        className="fixed w-[min(360px,calc(100vw-24px))] rounded-sm border border-rule bg-paper p-5 text-ink shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)] outline-none transition-[top,left,opacity] duration-500 ease-out-soft"
         style={cardPos ? { top: cardPos.top, left: cardPos.left } : { opacity: 0 }}
       >
         <div className="flex items-center justify-between gap-3">
@@ -343,13 +343,13 @@ export function HelpLauncher() {
     };
   }, [open]);
 
-  const item = "flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left text-[14px] transition-colors hover:bg-sunk";
+  const item = "flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left text-[14px] transition-colors hover:bg-sunk";
   return (
     <div ref={ref} className="fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 md:right-6 md:bottom-6">
       {open && (
         <div
           role="menu"
-          className="absolute right-0 bottom-14 w-[230px] rounded-[16px] border border-rule bg-paper p-1.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,.55)] animate-[fade-up_220ms_ease]"
+          className="absolute right-0 bottom-14 w-[230px] rounded-sm border border-rule bg-paper p-1.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,.55)] animate-[fade-up_220ms_ease]"
         >
           <button
             type="button"

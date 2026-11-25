@@ -11,7 +11,7 @@ function Card({ icon: Icon, tone = "accent", title, children }) {
   const tones = { accent: "bg-accent-soft text-accent", paid: "bg-paid-soft text-paid", late: "bg-late-soft text-late" };
   return (
     <div className="sheet flex gap-3.5 px-5 py-4">
-      <span className={`grid size-9 shrink-0 place-items-center rounded-[10px] ${tones[tone]}`} aria-hidden>
+      <span className={`grid size-9 shrink-0 place-items-center rounded-sm ${tones[tone]}`} aria-hidden>
         <Icon className="size-[18px]" />
       </span>
       <div className="min-w-0 text-[14px] leading-relaxed text-ink-2 [&_strong]:font-[600] [&_strong]:text-ink">

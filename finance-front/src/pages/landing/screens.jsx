@@ -36,7 +36,7 @@ export function Scaled({ width, height, className, children }) {
 
 export function BrowserFrame({ children, url = "financebycauazin.vercel.app/mes", className }) {
   return (
-    <div className={cn("overflow-hidden rounded-[14px] border border-rule-strong bg-bg shadow-[0_40px_90px_-40px_rgba(0,0,0,.6)]", className)}>
+    <div className={cn("overflow-hidden rounded-sm border border-rule-strong bg-bg shadow-[0_40px_90px_-40px_rgba(0,0,0,.6)]", className)}>
       <div className="flex h-8 items-center gap-1.5 border-b border-rule bg-sunk px-3">
         <span className="size-2.5 rounded-full bg-late/70" />
         <span className="size-2.5 rounded-full bg-warn/70" />
@@ -74,7 +74,7 @@ function MiniLogo() {
 function Tick({ on }) {
   return (
     <span
-      className={cn("grid size-[18px] shrink-0 place-items-center rounded-[5px] border-[1.5px]", on ? "border-paid bg-paid text-paper" : "border-rule-strong")}
+      className={cn("grid size-[18px] shrink-0 place-items-center rounded-sm border-[1.5px]", on ? "border-paid bg-paid text-paper" : "border-rule-strong")}
       aria-hidden
     >
       {on && <Check className="size-3" strokeWidth={3} />}
@@ -112,7 +112,7 @@ const ACTIONS = [
 
 function ActionBar() {
   return (
-    <div className="grid grid-cols-4 overflow-hidden rounded-[12px] border border-rule bg-paper text-[12.5px] font-[580]">
+    <div className="grid grid-cols-4 overflow-hidden rounded-sm border border-rule bg-paper text-[12.5px] font-[580]">
       {ACTIONS.map(([Icon, label, color]) => (
         <span key={label} className="flex flex-col items-center gap-1 border-r border-rule py-2.5 last:border-r-0">
           <Icon className={cn("size-4", color)} aria-hidden />
@@ -125,7 +125,7 @@ function ActionBar() {
 
 function SheetRows({ dense = false }) {
   return (
-    <ul className="divide-y divide-rule overflow-hidden rounded-[12px] border border-rule bg-paper">
+    <ul className="divide-y divide-rule overflow-hidden rounded-sm border border-rule bg-paper">
       {MONTH.rows.map((r, i) => (
         <li key={r.name} className={cn("flex items-center gap-3 px-3", dense ? "py-2" : "py-2.5")}>
           {!dense && <span className="w-4 text-right text-[11px] text-faint tabular-nums">{i + 1}</span>}
@@ -157,7 +157,7 @@ function MonthSummary({ compact = false }) {
     ["A pagar", MONTH.toPay, "text-late"],
   ];
   return (
-    <div className="rounded-[12px] border border-rule bg-paper p-3.5">
+    <div className="rounded-sm border border-rule bg-paper p-3.5">
       <div className="grid grid-cols-3 gap-2">
         {cells.map(([label, cents, color]) => (
           <div key={label}>
@@ -235,16 +235,16 @@ export function DesktopReports() {
           <Kpi icon={Receipt} label="Do salário" value={`${last.share}%`} tone="ink" />
           <Kpi icon={PiggyBank} label={`Sobrou em ${HISTORY.length} meses`} value={`R$ ${brl(SAVED_TOTAL)}`} tone="paid" />
         </div>
-        <div className="rounded-[12px] border border-rule bg-paper p-4">
+        <div className="rounded-sm border border-rule bg-paper p-4">
           <p className="text-[13px] font-[620]">Sobra por mês</p>
           <AreaChart data={HISTORY} valueKey="left" width={520} height={200} className="mt-1 w-full" />
         </div>
-        <div className="row-span-2 rounded-[12px] border border-rule bg-paper p-4">
+        <div className="row-span-2 rounded-sm border border-rule bg-paper p-4">
           <p className="text-[13px] font-[620]">Para onde foi · outubro</p>
           <RadialTicks items={CATEGORIES} total={`R$ ${brlShort(OCT_SPENT)}`} caption="gastos no mês" className="mx-auto mt-1 w-[200px]" />
           <CategoryLegend items={CATEGORIES} compact />
         </div>
-        <div className="rounded-[12px] border border-rule bg-paper p-4">
+        <div className="rounded-sm border border-rule bg-paper p-4">
           <p className="mb-2 text-[13px] font-[620]">Quanto do salário foi embora</p>
           <ShareBars data={HISTORY} height={110} />
         </div>
@@ -258,12 +258,12 @@ export function PhoneReports() {
     <div className="flex flex-col gap-3 text-ink">
       <p className="pt-1 text-[15px] font-[650]">Relatórios</p>
       <Kpi icon={TrendingDown} label="Gasto em outubro" value={`R$ ${brl(OCT_SPENT)}`} />
-      <div className="rounded-[12px] border border-rule bg-paper p-3">
+      <div className="rounded-sm border border-rule bg-paper p-3">
         <p className="text-[12.5px] font-[620]">Para onde foi</p>
         <RadialTicks items={CATEGORIES} total={`R$ ${brlShort(OCT_SPENT)}`} caption="outubro" className="mx-auto w-[170px]" />
         <CategoryLegend items={CATEGORIES.slice(0, 4)} compact />
       </div>
-      <div className="rounded-[12px] border border-rule bg-paper p-3">
+      <div className="rounded-sm border border-rule bg-paper p-3">
         <p className="text-[12.5px] font-[620]">Sobra por mês</p>
         <AreaChart data={HISTORY} valueKey="left" width={300} height={150} className="w-full" />
       </div>
@@ -299,7 +299,7 @@ export function DesktopMoney() {
           <Kpi icon={TrendingDown} label="A pagar no mês" value={`R$ ${brl(MONTH.toPay)}`} tone="late" />
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <div className="rounded-[12px] border border-rule bg-paper">
+          <div className="rounded-sm border border-rule bg-paper">
             <p className="border-b border-rule px-4 py-2.5 text-[13px] font-[620]">Contas</p>
             {ACCOUNTS.map((a) => (
               <div key={a.name} className="flex items-center gap-3 border-b border-rule px-4 py-3 last:border-b-0">
@@ -318,7 +318,7 @@ export function DesktopMoney() {
               <span className="num font-[650]">{brl(AVAILABLE)}</span>
             </div>
           </div>
-          <div className="rounded-[12px] border border-rule bg-paper">
+          <div className="rounded-sm border border-rule bg-paper">
             <p className="border-b border-rule px-4 py-2.5 text-[13px] font-[620]">Reserva e investimentos</p>
             {SAVINGS.map((s) => (
               <div key={s.name} className="flex flex-col gap-2 border-b border-rule px-4 py-3 last:border-b-0">
@@ -341,7 +341,7 @@ export function PhoneMoney() {
     <div className="flex flex-col gap-3 text-ink">
       <p className="pt-1 text-[15px] font-[650]">Meu dinheiro</p>
       <Kpi icon={Wallet} label="Disponível" value={`R$ ${brl(AVAILABLE)}`} />
-      <div className="rounded-[12px] border border-rule bg-paper">
+      <div className="rounded-sm border border-rule bg-paper">
         {ACCOUNTS.map((a) => (
           <div key={a.name} className="flex items-center gap-2.5 border-b border-rule px-3 py-2.5 last:border-b-0">
             <span className="grid size-7 place-items-center rounded-full text-[11px] font-[700] text-white" style={{ background: a.color }}>
@@ -353,7 +353,7 @@ export function PhoneMoney() {
         ))}
       </div>
       <Kpi icon={PiggyBank} label="Reserva e investimentos" value={`R$ ${brl(SAVED)}`} tone="warn" />
-      <div className="rounded-[12px] border border-rule bg-paper p-3">
+      <div className="rounded-sm border border-rule bg-paper p-3">
         <ReserveBar item={SAVINGS[0]} />
       </div>
     </div>
@@ -386,7 +386,7 @@ export function ChatThread({ shown = CHAT.length, typing = false }) {
             {m.actions && (
               <div className="mt-2 grid grid-cols-2 gap-1.5 text-center text-[11.5px] font-[600]">
                 {m.actions.map((a) => (
-                  <span key={a} className="rounded-[8px] bg-sunk py-1.5">
+                  <span key={a} className="rounded-sm bg-sunk py-1.5">
                     {a}
                   </span>
                 ))}

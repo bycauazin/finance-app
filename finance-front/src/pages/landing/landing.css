@@ -17,7 +17,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 32px;
+  border-radius: var(--radius-sm);
   background: #14213d;
   color: #f4ede0;
 }

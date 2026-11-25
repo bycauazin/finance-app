@@ -39,7 +39,7 @@ export function AuthShell({ eyebrow, title, children }) {
 
       <main className="flex flex-1 items-center justify-center px-4 py-10">
         <div className="w-full max-w-[420px] animate-[fade-up_520ms_cubic-bezier(.2,.8,.2,1)]">
-          <div data-trail className="rounded-[26px] border border-rule bg-paper px-6 py-8 text-ink shadow-[var(--shadow-lg)] sm:px-9 sm:py-10">
+          <div data-trail className="rounded-sm border border-rule bg-paper px-6 py-8 text-ink shadow-[var(--shadow-lg)] sm:px-9 sm:py-10">
             <Link to="/" className="group mb-7 inline-flex w-fit items-center gap-1.5 text-[13.5px] font-[540] text-muted transition-colors hover:text-accent">
               <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" aria-hidden />
               Voltar para o início

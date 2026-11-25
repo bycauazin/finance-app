@@ -100,10 +100,10 @@ export function PublicHeader() {
         <nav
           id="public-menu"
           aria-label="Seções"
-          className="mx-auto mt-2 flex max-w-[1180px] flex-col rounded-[22px] border border-ink/12 bg-bg p-2 text-ink shadow-xl md:hidden animate-[fade-up_240ms_ease]"
+          className="mx-auto mt-2 flex max-w-[1180px] flex-col rounded-sm border border-ink/12 bg-bg p-2 text-ink shadow-xl md:hidden animate-[fade-up_240ms_ease]"
         >
           {SECTIONS.map(([to, label]) => (
-            <Link key={to} to={to} onClick={close} className="rounded-[14px] px-4 py-3 text-[15px] hover:bg-ink/8">
+            <Link key={to} to={to} onClick={close} className="rounded-sm px-4 py-3 text-[15px] hover:bg-ink/8">
               {label}
             </Link>
           ))}

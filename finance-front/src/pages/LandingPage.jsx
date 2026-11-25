@@ -383,7 +383,7 @@ function Charts() {
           />
         </div>
 
-        <figure data-reveal className="w-[86%] shrink-0 snap-center rounded-[18px] border border-rule bg-paper p-5 sm:w-auto md:col-span-4" style={{ "--reveal-delay": "60ms" }}>
+        <figure data-reveal className="w-[86%] shrink-0 snap-center rounded-sm border border-rule bg-paper p-5 sm:w-auto md:col-span-4" style={{ "--reveal-delay": "60ms" }}>
           <figcaption className="flex items-baseline justify-between">
             <span className="text-[15px] font-[620]">Sobra por mês</span>
             <span className="text-[12.5px] text-muted">salário − gastos</span>
@@ -392,17 +392,17 @@ function Charts() {
           <AreaChart data={HISTORY} valueKey="left" width={340} height={250} className="mt-3 w-full sm:hidden" />
         </figure>
 
-        <figure data-reveal className="flex w-[86%] shrink-0 snap-center flex-col rounded-[18px] border border-rule bg-paper p-5 sm:w-auto md:col-span-2" style={{ "--reveal-delay": "120ms" }}>
+        <figure data-reveal className="flex w-[86%] shrink-0 snap-center flex-col rounded-sm border border-rule bg-paper p-5 sm:w-auto md:col-span-2" style={{ "--reveal-delay": "120ms" }}>
           <figcaption className="text-[15px] font-[620]">Para onde foi · outubro</figcaption>
           <RadialTicks items={CATEGORIES} total={`R$ ${brlShort(OCT_SPENT)}`} caption="em 5 categorias" className="mx-auto my-3 w-full max-w-[230px]" />
         </figure>
 
-        <figure data-reveal className="w-[86%] shrink-0 snap-center rounded-[18px] border border-rule bg-paper p-5 sm:w-auto md:col-span-3" style={{ "--reveal-delay": "60ms" }}>
+        <figure data-reveal className="w-[86%] shrink-0 snap-center rounded-sm border border-rule bg-paper p-5 sm:w-auto md:col-span-3" style={{ "--reveal-delay": "60ms" }}>
           <figcaption className="mb-4 text-[15px] font-[620]">Categorias que mais pesaram</figcaption>
           <CategoryLegend items={CATEGORIES} />
         </figure>
 
-        <figure data-reveal className="w-[86%] shrink-0 snap-center rounded-[18px] border border-rule bg-paper p-5 sm:w-auto md:col-span-3" style={{ "--reveal-delay": "120ms" }}>
+        <figure data-reveal className="w-[86%] shrink-0 snap-center rounded-sm border border-rule bg-paper p-5 sm:w-auto md:col-span-3" style={{ "--reveal-delay": "120ms" }}>
           <figcaption className="mb-4 flex items-baseline justify-between">
             <span className="text-[15px] font-[620]">Quanto do salário foi embora</span>
             <span className="text-[12.5px] text-muted">por mês</span>
@@ -472,7 +472,7 @@ function Security() {
         <SectionTitle kicker="Segurança" className="max-w-[640px]">
           Dados financeiros pedem <em className="accent-word">cuidado de verdade.</em>
         </SectionTitle>
-        <ul className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-[18px] border border-rule bg-rule sm:mt-12 lg:grid-cols-3">
+        <ul className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-rule bg-rule sm:mt-12 lg:grid-cols-3">
           {SECURITY.map(([Icon, title, text], i) => (
             <li key={title} data-reveal className="flex flex-col gap-2.5 bg-paper p-4 sm:flex-row sm:gap-4 sm:p-6" style={{ "--reveal-delay": `${(i % 3) * 70}ms` }}>
               <Icon className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />

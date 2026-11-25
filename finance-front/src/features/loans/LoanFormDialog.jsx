@@ -164,7 +164,7 @@ export function LoanFormDialog({ open, onClose, onSaved, loan }) {
         </Field>
 
         {total > 0 && firstShown && (
-          <div className="rounded-[10px] border border-rule bg-sunk/60 px-4 py-3 text-[13px] sm:col-span-2">
+          <div className="rounded-sm border border-rule bg-sunk/60 px-4 py-3 text-[13px] sm:col-span-2">
             <p>
               Total <strong className="num font-[620]">{formatBRL(total)}</strong>
               {interest !== null && (
@@ -181,7 +181,7 @@ export function LoanFormDialog({ open, onClose, onSaved, loan }) {
         )}
 
         {!editing && (
-          <div className="flex flex-col gap-3 rounded-[12px] border border-rule px-3 py-3 sm:col-span-2">
+          <div className="flex flex-col gap-3 rounded-sm border border-rule px-3 py-3 sm:col-span-2">
             <label className="flex items-center gap-2 text-[13.5px] font-[560]">
               <input type="checkbox" className="size-4 accent-[var(--accent)]" {...register("received")} />
               O dinheiro já caiu na conta

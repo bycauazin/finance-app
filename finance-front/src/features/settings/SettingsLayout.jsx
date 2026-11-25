@@ -50,14 +50,14 @@ export function SettingsLayout() {
           aria-label="Seções de configurações"
           className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 md:sticky md:top-24 md:overflow-visible [&::-webkit-scrollbar]:hidden"
         >
-          <ul className="flex w-max gap-1 rounded-[12px] bg-sunk p-1 md:w-full md:flex-col">
+          <ul className="flex w-max gap-1 rounded-sm bg-sunk p-1 md:w-full md:flex-col">
             {tabs.map((tab) => (
               <li key={tab.to}>
                 <NavLink
                   to={tab.to}
                   className={({ isActive }) =>
                     cn(
-                      "flex items-center gap-2 rounded-[8px] px-3 py-2 text-[13.5px] whitespace-nowrap transition-colors",
+                      "flex items-center gap-2 rounded-sm px-3 py-2 text-[13.5px] whitespace-nowrap transition-colors",
                       isActive ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink",
                     )
                   }

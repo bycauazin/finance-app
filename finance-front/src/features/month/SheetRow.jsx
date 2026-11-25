@@ -246,7 +246,7 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
                   setEditing(false);
                 }
               }}
-              className="num w-[130px] rounded-[7px] border-2 border-accent bg-paper-2 px-2 py-1 text-right text-[14.5px] text-ink shadow-[0_0_0_4px_var(--focus-ring)] outline-none"
+              className="num w-[130px] rounded-sm border-2 border-accent bg-paper-2 px-2 py-1 text-right text-[14.5px] text-ink shadow-[0_0_0_4px_var(--focus-ring)] outline-none"
             />
           ) : (
             <button
@@ -255,7 +255,7 @@ export function SheetRow({ item, index, timing, busy, fresh, monthTag, onToggle,
               disabled={skipped || saving}
               title={skipped ? undefined : "Clique para editar o valor"}
               className={cn(
-                "num rounded-[7px] px-2 py-1 text-right text-[14.5px] transition-colors",
+                "num rounded-sm px-2 py-1 text-right text-[14.5px] transition-colors",
                 !skipped && "cursor-text hover:bg-paper-2 hover:ring-1 hover:ring-rule-strong",
                 income && !skipped && "text-paid",
                 paid && !income && "text-muted",

@@ -47,7 +47,7 @@ export function MonthTabs({ month, onChange, variant = "tabs" }) {
             className={cn(
               pills
                 ? "relative shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-[520] transition-colors duration-200"
-                : "relative -mb-px shrink-0 rounded-t-[10px] border border-b-0 px-4 pt-2 pb-2.5 text-[13px] font-[520] transition-all duration-200",
+                : "relative -mb-px shrink-0 rounded-t-sm border border-b-0 px-4 pt-2 pb-2.5 text-[13px] font-[520] transition-all duration-200",
               pills
                 ? selected
                   ? "bg-paper font-[600] text-ink shadow-sm"

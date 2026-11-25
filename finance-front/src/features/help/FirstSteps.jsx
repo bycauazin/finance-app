@@ -157,7 +157,7 @@ export function FirstSteps({ accounts, rules, cards, items, onAddSalary, onAddBi
                     {!step.done && isNext && <p className="mt-0.5 text-[13px] text-muted">{step.text}</p>}
                     {!step.done && step.action && (() => {
                       const cls = cn(
-                        "mt-2 inline-flex h-8 items-center gap-1 rounded-[8px] px-3 text-[13px] font-[560] transition",
+                        "mt-2 inline-flex h-8 items-center gap-1 rounded-sm px-3 text-[13px] font-[560] transition",
                         isNext ? "bg-accent text-accent-ink hover:brightness-110" : "border border-rule-strong text-ink hover:bg-sunk",
                       );
                       const content = (

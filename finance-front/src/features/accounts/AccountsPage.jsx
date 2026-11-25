@@ -238,7 +238,7 @@ export function AccountsPage({ manage = false }) {
       ) : (
         <>
           {!manage && (
-            <div role="tablist" aria-label="Meu dinheiro" className="-mt-2 grid grid-cols-3 gap-1 rounded-[12px] bg-sunk p-1">
+            <div role="tablist" aria-label="Meu dinheiro" className="-mt-2 grid grid-cols-3 gap-1 rounded-sm bg-sunk p-1">
               {[
                 ["accounts", "Contas"],
                 ["savings", "Reserva e investimentos"],
@@ -250,7 +250,7 @@ export function AccountsPage({ manage = false }) {
                   role="tab"
                   aria-selected={tab === key}
                   onClick={() => setTab(key)}
-                  className={cn("rounded-[9px] px-2 py-2 text-[13px] leading-tight transition-colors sm:text-[14px]", tab === key ? "bg-paper font-[600] text-ink shadow-sm" : "text-muted hover:text-ink")}
+                  className={cn("rounded-sm px-2 py-2 text-[13px] leading-tight transition-colors sm:text-[14px]", tab === key ? "bg-paper font-[600] text-ink shadow-sm" : "text-muted hover:text-ink")}
                 >
                   {label}
                 </button>

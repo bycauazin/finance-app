@@ -94,7 +94,7 @@ const PARTS = [
 
 function PartTabs({ part, onChange, counts }) {
   return (
-    <div role="tablist" aria-label="Partes do Início" className="grid grid-cols-3 gap-1 rounded-[12px] bg-sunk p-1">
+    <div role="tablist" aria-label="Partes do Início" className="grid grid-cols-3 gap-1 rounded-sm bg-sunk p-1">
       {PARTS.map((p) => (
         <button
           key={p.key}
@@ -103,7 +103,7 @@ function PartTabs({ part, onChange, counts }) {
           aria-selected={part === p.key}
           onClick={() => onChange(p.key)}
           className={cn(
-            "flex items-center justify-center gap-1.5 rounded-[9px] px-2 py-2 text-[13.5px] transition-colors sm:text-[14px]",
+            "flex items-center justify-center gap-1.5 rounded-sm px-2 py-2 text-[13.5px] transition-colors sm:text-[14px]",
             part === p.key ? "bg-paper font-[600] text-ink shadow-sm" : "text-muted hover:text-ink",
           )}
         >
@@ -401,7 +401,7 @@ export function MonthPage() {
   return (
     <div className="flex flex-col gap-4 md:gap-6">
       {/* Everyday shortcuts: on top of every part, so registering is always one tap away */}
-      <div data-tour="actions" className="grid grid-cols-4 divide-x divide-rule overflow-hidden rounded-[14px] border border-rule bg-paper">
+      <div data-tour="actions" className="grid grid-cols-4 divide-x divide-rule overflow-hidden rounded-sm border border-rule bg-paper">
         <ActionCell icon={ArrowUpRight} tone="text-accent" nudge="up-right" onClick={() => setQuick("expense")}>
           Saída
         </ActionCell>
@@ -526,7 +526,7 @@ export function MonthPage() {
               </div>
             </section>
           ) : (
-            !error && <Skeleton className="h-[150px] rounded-[14px] md:h-[124px]" />
+            !error && <Skeleton className="h-[150px] rounded-sm md:h-[124px]" />
           )}
 
           {debts.meta?.totals?.owedCents > 0 && (

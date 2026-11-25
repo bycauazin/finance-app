@@ -20,5 +20,5 @@ export function HelpButton({ open, onClick, about }) {
 }
 
 export function HelpPanel({ children, className }) {
-  return <p className={cn("rounded-[8px] bg-sunk px-3 py-2 text-[13px] leading-snug font-[450] tracking-normal text-ink-2 animate-[fade-up_160ms_ease-out]", className)}>{children}</p>;
+  return <p className={cn("rounded-sm bg-sunk px-3 py-2 text-[13px] leading-snug font-[450] tracking-normal text-ink-2 animate-[fade-up_160ms_ease-out]", className)}>{children}</p>;
 }

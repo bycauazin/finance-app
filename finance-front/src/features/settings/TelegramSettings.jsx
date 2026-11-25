@@ -85,7 +85,7 @@ export function TelegramSettings() {
             </>
           ) : link ? (
             <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-              <div className="hidden rounded-[12px] bg-white p-2 sm:block">
+              <div className="hidden rounded-sm bg-white p-2 sm:block">
                 <QrCode value={link.url} size={152} label="QR code para abrir o bot no celular" />
               </div>
               <div className="flex flex-col gap-3">
@@ -125,7 +125,7 @@ export function TelegramSettings() {
             <p className="label mb-2">Para lançar</p>
             <ul className="flex flex-col gap-1.5 text-sm">
               {EXAMPLES.map((e) => (
-                <li key={e} className="rounded-[8px] bg-sunk px-3 py-2 font-mono text-[13px]">
+                <li key={e} className="rounded-sm bg-sunk px-3 py-2 font-mono text-[13px]">
                   {e}
                 </li>
               ))}
@@ -139,7 +139,7 @@ export function TelegramSettings() {
             <p className="label mb-2">Para perguntar</p>
             <ul className="flex flex-col gap-1.5 text-sm">
               {QUESTIONS.map((q) => (
-                <li key={q} className="rounded-[8px] bg-sunk px-3 py-2 font-mono text-[13px]">
+                <li key={q} className="rounded-sm bg-sunk px-3 py-2 font-mono text-[13px]">
                   {q}
                 </li>
               ))}

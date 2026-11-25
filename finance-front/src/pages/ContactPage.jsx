@@ -12,7 +12,7 @@ import "./landing/landing.css";
 const TOPICS = ["Dúvida", "Sugestão", "Problema no app", "Outro assunto"];
 
 const field =
-  "w-full rounded-[12px] border border-rule-strong bg-paper px-3.5 py-3 text-[15px] text-ink outline-none transition-[border-color,box-shadow] placeholder:text-faint focus:border-accent focus:shadow-[0_0_0_3px_var(--focus-ring)]";
+  "w-full rounded-sm border border-rule-strong bg-paper px-3.5 py-3 text-[15px] text-ink outline-none transition-[border-color,box-shadow] placeholder:text-faint focus:border-accent focus:shadow-[0_0_0_3px_var(--focus-ring)]";
 
 /**
  * "Fale comigo": no server involved — the form writes the message and opens
@@ -119,7 +119,7 @@ export function ContactPage() {
               href={WHATSAPP}
               target="_blank"
               rel="noreferrer"
-              className="group flex items-center gap-4 rounded-[18px] border border-rule bg-paper p-5 transition-colors hover:border-accent"
+              className="group flex items-center gap-4 rounded-sm border border-rule bg-paper p-5 transition-colors hover:border-accent"
             >
               <span className="grid size-11 place-items-center rounded-full bg-[#25d366] text-[#062d18]">
                 <MessageCircle className="size-5" aria-hidden />
@@ -133,7 +133,7 @@ export function ContactPage() {
                 aria-hidden
               />
             </a>
-            <ul className="overflow-hidden rounded-[18px] border border-rule bg-paper">
+            <ul className="overflow-hidden rounded-sm border border-rule bg-paper">
               {SOCIALS.map(([label, href]) => {
                 return (
                   <li key={label} className="border-b border-rule last:border-b-0">

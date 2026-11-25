@@ -43,7 +43,7 @@ export function ShareBars({ data, height = 120 }) {
         <div key={d.m} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
           <span className="text-[11px] text-muted tabular-nums">{d.share}%</span>
           <span
-            className={`grow-y w-full rounded-t-[6px] ${i === data.length - 1 ? "bg-accent" : "bg-ink/15"}`}
+            className={`grow-y w-full rounded-t-sm ${i === data.length - 1 ? "bg-accent" : "bg-ink/15"}`}
             style={{
               height: `${d.share * 0.8}%`,
               "--grow-delay": `${350 + i * 80}ms`,
@@ -66,7 +66,7 @@ export function Kpi({ icon: Icon, label, value, tone = "accent", className = "" 
     ink: "bg-ink text-bg",
   };
   return (
-    <div className={`flex items-center gap-3 rounded-[12px] border border-rule bg-paper px-3 py-2.5 ${className}`}>
+    <div className={`flex items-center gap-3 rounded-sm border border-rule bg-paper px-3 py-2.5 ${className}`}>
       <span className={`grid size-9 shrink-0 place-items-center rounded-full ${tones[tone]}`}>
         <Icon className="size-[18px]" aria-hidden />
       </span>

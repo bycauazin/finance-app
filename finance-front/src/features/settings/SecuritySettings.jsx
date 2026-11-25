@@ -62,7 +62,7 @@ function RecoveryCodes({ codes, onDone }) {
         Se perder o celular, você entra com um destes códigos. <strong className="font-[620]">Eles não aparecem de novo:</strong> guarde num gerenciador de senhas ou
         num papel.
       </p>
-      <ul className="grid grid-cols-2 gap-2 rounded-[10px] bg-sunk p-3 font-mono text-[14px] sm:grid-cols-2">
+      <ul className="grid grid-cols-2 gap-2 rounded-sm bg-sunk p-3 font-mono text-[14px] sm:grid-cols-2">
         {codes.map((c) => (
           <li key={c} className="text-center">
             {c}
@@ -151,7 +151,7 @@ function EnableFlow({ onClose, onEnabled }) {
           <details className="text-[13px] text-muted">
             <summary className="cursor-pointer font-[540] text-accent">Não consigo escanear</summary>
             <p className="mt-2">No app, escolha digitar a chave e use:</p>
-            <p className="mt-1 rounded-[8px] bg-sunk px-3 py-2 text-center font-mono text-[14px] break-all text-ink select-all">{setup.manualKey}</p>
+            <p className="mt-1 rounded-sm bg-sunk px-3 py-2 text-center font-mono text-[14px] break-all text-ink select-all">{setup.manualKey}</p>
           </details>
           <Field label="Código do app" error={codeForm.formState.errors.code?.message}>
             {(a11y) => (
@@ -419,7 +419,7 @@ function DeleteAccountDialog({ onClose }) {
   return (
     <Dialog open onClose={onClose} title="Excluir conta" size="sm">
       <form onSubmit={form.handleSubmit(submit)} noValidate className="flex flex-col gap-4">
-        <p className="rounded-[8px] bg-late-soft px-3 py-2 text-sm text-late">
+        <p className="rounded-sm bg-late-soft px-3 py-2 text-sm text-late">
           Isto apaga para sempre sua conta e tudo o que está nela: contas, cartões, lançamentos e relatórios. Não dá para desfazer. Se quiser uma cópia, baixe seus dados antes.
         </p>
         <Field label="Senha atual" error={errors.currentPassword?.message}>

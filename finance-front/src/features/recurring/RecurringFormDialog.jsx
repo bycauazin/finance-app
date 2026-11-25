@@ -207,7 +207,7 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
         {!isSalary && activeCards.length > 0 && (
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <span className="text-[13px] font-[560]">Como é paga</span>
-            <div role="radiogroup" aria-label="Como é paga" className="grid grid-cols-2 gap-1 rounded-[10px] bg-sunk p-1">
+            <div role="radiogroup" aria-label="Como é paga" className="grid grid-cols-2 gap-1 rounded-sm bg-sunk p-1">
               {[
                 ["account", "Pix / Débito / Boleto"],
                 ["card", "No cartão"],
@@ -218,7 +218,7 @@ export function RecurringFormDialog({ open, onClose, onSaved, rule, kind = "EXPE
                   role="radio"
                   aria-checked={payWith === value}
                   onClick={() => choosePayWith(value)}
-                  className={cn("rounded-[7px] px-3 py-2 text-[13.5px] transition-colors", payWith === value ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink")}
+                  className={cn("rounded-sm px-3 py-2 text-[13.5px] transition-colors", payWith === value ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink")}
                 >
                   {label}
                 </button>

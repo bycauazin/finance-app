@@ -61,7 +61,7 @@ export function CategoryPicker({ categories, value, onChange, suggested = false,
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex items-center justify-between gap-2.5 rounded-[10px] border border-dashed border-rule-strong px-3 py-2 text-left text-[14px] text-muted hover:border-accent hover:text-ink"
+          className="flex items-center justify-between gap-2.5 rounded-sm border border-dashed border-rule-strong px-3 py-2 text-left text-[14px] text-muted hover:border-accent hover:text-ink"
         >
           Escolher categoria
           <ChevronDown className="size-4 shrink-0" aria-hidden />
@@ -69,7 +69,7 @@ export function CategoryPicker({ categories, value, onChange, suggested = false,
       )}
 
       {selected && !expanded && (
-        <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-2.5 rounded-[10px] border border-rule bg-paper px-3 py-2 text-left hover:border-accent">
+        <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-2.5 rounded-sm border border-rule bg-paper px-3 py-2 text-left hover:border-accent">
           <ItemChip name={selected.icon} color={selected.color} size="sm" />
           <span className="min-w-0 flex-1 truncate text-[14px] font-[540]">
             {selected.name}
@@ -80,7 +80,7 @@ export function CategoryPicker({ categories, value, onChange, suggested = false,
       )}
 
       {expanded && (
-        <div role="radiogroup" aria-label="Categoria" className="flex max-h-[38dvh] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-[12px] border border-rule bg-sunk/40 p-2.5 animate-[fade-up_160ms_ease-out] sm:max-h-none">
+        <div role="radiogroup" aria-label="Categoria" className="flex max-h-[38dvh] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-sm border border-rule bg-sunk/40 p-2.5 animate-[fade-up_160ms_ease-out] sm:max-h-none">
           {groups.map((root) => (
             <div key={root.id}>
               <p className="mb-1 text-[11.5px] font-[560] text-faint">{root.name}</p>

@@ -51,7 +51,7 @@ function IconRow({ options, value, onChange, color }) {
             title={name}
             onClick={() => onChange(name)}
             className={cn(
-              "grid size-10 place-items-center rounded-[10px] border transition-colors duration-150",
+              "grid size-10 place-items-center rounded-sm border transition-colors duration-150",
               selected ? "border-transparent" : "border-rule text-muted hover:border-rule-strong hover:text-ink",
             )}
             style={selected ? { backgroundColor: `${color}26`, color, borderColor: color } : undefined}
@@ -96,7 +96,7 @@ export function AppearanceField({ control, options, suggested = false, className
   const shownIcons = options ?? ICON_GROUPS.find((g) => g.key === group)?.icons ?? [];
 
   return (
-    <div className={cn("overflow-hidden rounded-[12px] border border-rule sm:col-span-2", className)}>
+    <div className={cn("overflow-hidden rounded-sm border border-rule sm:col-span-2", className)}>
       <button type="button" onClick={toggle} aria-expanded={open} className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-sunk">
         <ItemChip name={icon.value} color={color.value} size="md" className="transition-colors duration-300" />
         <span className="min-w-0 flex-1">

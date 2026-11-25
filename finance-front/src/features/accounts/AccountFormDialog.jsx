@@ -155,13 +155,13 @@ export function AccountFormDialog({ open, onClose, account, onSaved, defaultType
         </Field>
 
         {type === "BENEFIT" && (
-          <p className="rounded-[8px] bg-sunk px-3 py-2 text-[13px] text-muted sm:col-span-2" role="note">
+          <p className="rounded-sm bg-sunk px-3 py-2 text-[13px] text-muted sm:col-span-2" role="note">
             Todo mês, lance o valor que caiu pelo botão <strong className="text-ink">Entrada → Benefício</strong>.
           </p>
         )}
 
         {balanceChanged && (
-          <p className="rounded-[8px] border border-warning/30 bg-warning-soft px-3 py-2 text-[13px] text-warning sm:col-span-2" role="note">
+          <p className="rounded-sm border border-warning/30 bg-warning-soft px-3 py-2 text-[13px] text-warning sm:col-span-2" role="note">
             Alterar o saldo inicial muda o saldo atual calculado. A alteração fica registrada no histórico de auditoria.
           </p>
         )}

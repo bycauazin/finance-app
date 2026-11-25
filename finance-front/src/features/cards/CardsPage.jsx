@@ -52,7 +52,7 @@ function UpcomingInvoices({ card }) {
           key={inv.month}
           to={inv.month === now ? "/mes" : `/mes/${inv.month}`}
           className={cn(
-            "rounded-[10px] border px-3 py-2 transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-accent",
+            "rounded-sm border px-3 py-2 transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-accent",
             inv.month === now ? "border-accent/40 bg-accent-soft" : "border-rule bg-paper",
           )}
         >

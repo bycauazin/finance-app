@@ -190,7 +190,7 @@ export function AdjustDialog({ open, onClose, onSaved, account }) {
         <Field label="Saldo real hoje" error={errors.balanceCents ?? errors.date}>
           {(a11y) => <MoneyInput {...a11y} value={balance} onChange={setBalance} allowNegative autoFocus />}
         </Field>
-        <div className="rounded-[10px] bg-sunk px-4 py-3 text-[13px]">
+        <div className="rounded-sm bg-sunk px-4 py-3 text-[13px]">
           <p className="flex justify-between text-muted">
             No app <span className="num text-ink">{formatBRL(account.currentBalanceCents)}</span>
           </p>

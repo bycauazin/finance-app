@@ -105,7 +105,7 @@ export function SectionRail({ rootRef }) {
 
   return (
     <nav aria-label="Seções da página" className="fixed top-1/2 right-4 z-20 hidden -translate-y-1/2 min-[1220px]:block 2xl:right-8">
-      <ul className="flex flex-col gap-1 rounded-[18px] border border-rule bg-paper p-1.5 shadow-lg">
+      <ul className="flex flex-col gap-1 rounded-sm border border-rule bg-paper p-1.5 shadow-lg">
         {sections.map((s, i) => (
           <li key={`${s.label}-${i}`} className="group/rail relative">
             <button
@@ -113,12 +113,12 @@ export function SectionRail({ rootRef }) {
               onClick={() => go(i)}
               aria-label={s.label}
               aria-current={i === active ? "location" : undefined}
-              className={cn("grid size-10 place-items-center rounded-[12px] transition-colors", i === active ? "bg-accent-soft text-accent" : "text-muted hover:bg-sunk hover:text-ink")}
+              className={cn("grid size-10 place-items-center rounded-sm transition-colors", i === active ? "bg-accent-soft text-accent" : "text-muted hover:bg-sunk hover:text-ink")}
             >
               <s.Icon className="size-[19px]" aria-hidden />
             </button>
             {/* name on hover, to the left of the icon */}
-            <span className="pointer-events-none absolute top-1/2 right-full mr-2 -translate-y-1/2 rounded-[8px] bg-ink px-2 py-1 text-[12px] whitespace-nowrap text-bg opacity-0 transition-opacity group-focus-within/rail:opacity-100 group-hover/rail:opacity-100">
+            <span className="pointer-events-none absolute top-1/2 right-full mr-2 -translate-y-1/2 rounded-sm bg-ink px-2 py-1 text-[12px] whitespace-nowrap text-bg opacity-0 transition-opacity group-focus-within/rail:opacity-100 group-hover/rail:opacity-100">
               {s.label}
             </span>
           </li>

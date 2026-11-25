@@ -184,7 +184,7 @@ export function PurchaseFormDialog({ open, onClose, onSaved, cards, cardId, purc
         <fieldset disabled={locked} className="contents">
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <span className="text-[13px] font-[560]">Você sabe</span>
-            <div role="radiogroup" aria-label="Tipo de valor" className="grid grid-cols-2 gap-1 rounded-[10px] bg-sunk p-1">
+            <div role="radiogroup" aria-label="Tipo de valor" className="grid grid-cols-2 gap-1 rounded-sm bg-sunk p-1">
               {[
                 ["total", "O valor total"],
                 ["installment", "O valor da parcela"],
@@ -196,7 +196,7 @@ export function PurchaseFormDialog({ open, onClose, onSaved, cards, cardId, purc
                   aria-checked={v.mode === value}
                   onClick={() => setValue("mode", value)}
                   className={cn(
-                    "rounded-[7px] px-3 py-2 text-[13.5px] transition-colors",
+                    "rounded-sm px-3 py-2 text-[13.5px] transition-colors",
                     v.mode === value ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink",
                   )}
                 >
@@ -236,7 +236,7 @@ export function PurchaseFormDialog({ open, onClose, onSaved, cards, cardId, purc
 
         {/* Preview */}
         {parts.length > 0 && firstMonth && (
-          <div className="rounded-[10px] border border-rule bg-sunk/60 px-4 py-3 text-[13px] sm:col-span-2">
+          <div className="rounded-sm border border-rule bg-sunk/60 px-4 py-3 text-[13px] sm:col-span-2">
             <p className="text-ink">
               <strong className="num font-[620]">
                 {count}× {formatBRL(parts[parts.length - 1], { reveal: true })}

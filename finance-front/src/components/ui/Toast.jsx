@@ -96,7 +96,7 @@ export function ToastProvider({ children }) {
             onMouseEnter={() => pause(t.id)}
             onMouseLeave={() => resume(t)}
             className={cn(
-              "pointer-events-auto relative flex w-full max-w-sm items-center gap-3 overflow-hidden rounded-[12px] border border-rule bg-paper py-3 pr-3 pl-3.5 text-ink shadow-lg",
+              "pointer-events-auto relative flex w-full max-w-sm items-center gap-3 overflow-hidden rounded-sm border border-rule bg-paper py-3 pr-3 pl-3.5 text-ink shadow-lg",
               t.leaving ? "animate-[toast-out_200ms_ease-in_both]" : "animate-[toast-up_380ms_cubic-bezier(.2,.8,.2,1)_both]",
             )}
           >

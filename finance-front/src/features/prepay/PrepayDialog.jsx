@@ -95,7 +95,7 @@ export function PrepayDialog({ open, onClose, onSaved, title, path, count, candi
       <form id="prepay-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
         <div>
           <p className="mb-1.5 text-[13px] font-[560]">Parcelas</p>
-          <ul className="max-h-[220px] divide-y divide-rule overflow-y-auto rounded-[10px] border border-rule">
+          <ul className="max-h-[220px] divide-y divide-rule overflow-y-auto rounded-sm border border-rule">
             {fromLast.map((i, index) => {
               const on = index < selected;
               return (
@@ -107,7 +107,7 @@ export function PrepayDialog({ open, onClose, onSaved, title, path, count, candi
                     onClick={() => setSelected(on && index === selected - 1 ? Math.max(1, index) : index + 1)}
                     className={cn("flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors", on ? "bg-accent-soft" : "hover:bg-sunk")}
                   >
-                    <span className={cn("grid size-5 shrink-0 place-items-center rounded-[6px] border", on ? "border-accent bg-accent text-accent-ink" : "border-rule-strong")} aria-hidden>
+                    <span className={cn("grid size-5 shrink-0 place-items-center rounded-sm border", on ? "border-accent bg-accent text-accent-ink" : "border-rule-strong")} aria-hidden>
                       {on && <Check className="size-3.5" />}
                     </span>
                     <span className="min-w-0 flex-1 text-[14px]">
@@ -131,7 +131,7 @@ export function PrepayDialog({ open, onClose, onSaved, title, path, count, candi
 
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-[560]">Você sabe</span>
-          <div role="radiogroup" aria-label="Tipo de valor" className="grid grid-cols-2 gap-1 rounded-[10px] bg-sunk p-1">
+          <div role="radiogroup" aria-label="Tipo de valor" className="grid grid-cols-2 gap-1 rounded-sm bg-sunk p-1">
             {[
               ["paid", "Quanto paguei"],
               ["discount", "O desconto"],
@@ -146,7 +146,7 @@ export function PrepayDialog({ open, onClose, onSaved, title, path, count, candi
                   setAmount(0);
                   setErrors({});
                 }}
-                className={cn("rounded-[7px] px-3 py-2 text-[13.5px] transition-colors", mode === value ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink")}
+                className={cn("rounded-sm px-3 py-2 text-[13.5px] transition-colors", mode === value ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink")}
               >
                 {label}
               </button>
@@ -159,7 +159,7 @@ export function PrepayDialog({ open, onClose, onSaved, title, path, count, candi
         </Field>
 
         {amount > 0 && paidCents > 0 && paidCents <= originalCents && (
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-rule bg-rule text-[13px]">
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-rule bg-rule text-[13px]">
             <div className="bg-paper px-3.5 py-2.5">
               <dt className="text-muted">Vai pagar</dt>
               <dd className="num text-[16px] font-[620]">{formatBRL(paidCents)}</dd>
@@ -195,7 +195,7 @@ export function PrepayDialog({ open, onClose, onSaved, title, path, count, candi
           </div>
         )}
 
-        <p className="rounded-[10px] bg-sunk px-3.5 py-2.5 text-[13px] text-muted">{note}</p>
+        <p className="rounded-sm bg-sunk px-3.5 py-2.5 text-[13px] text-muted">{note}</p>
       </form>
     </Dialog>
   );

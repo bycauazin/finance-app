@@ -78,7 +78,7 @@ export function BudgetSettings() {
                 key={p.key}
                 type="button"
                 onClick={() => choose(p)}
-                className={cn("flex items-center gap-3 rounded-[12px] border px-4 py-3 text-left transition-colors", active ? "border-accent bg-accent-soft" : "border-rule hover:bg-sunk")}
+                className={cn("flex items-center gap-3 rounded-sm border px-4 py-3 text-left transition-colors", active ? "border-accent bg-accent-soft" : "border-rule hover:bg-sunk")}
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-[620] tabular-nums">
@@ -94,7 +94,7 @@ export function BudgetSettings() {
           <button
             type="button"
             onClick={() => setCustom(true)}
-            className={cn("flex items-center gap-3 rounded-[12px] border px-4 py-3 text-left transition-colors", custom ? "border-accent bg-accent-soft" : "border-rule hover:bg-sunk")}
+            className={cn("flex items-center gap-3 rounded-sm border px-4 py-3 text-left transition-colors", custom ? "border-accent bg-accent-soft" : "border-rule hover:bg-sunk")}
           >
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-[620]">Personalizado</span>
@@ -130,7 +130,7 @@ export function BudgetSettings() {
       <section className="sheet px-4 py-4">
         <p className="text-[15px] font-[600]">Reserva de emergência</p>
         <p className="text-[12.5px] text-muted">Quantos meses de contas fixas a reserva deve cobrir. O comum é de 3 a 6.</p>
-        <div className="mt-3 grid grid-cols-3 gap-1 rounded-[10px] bg-sunk p-1" role="radiogroup" aria-label="Meta da reserva">
+        <div className="mt-3 grid grid-cols-3 gap-1 rounded-sm bg-sunk p-1" role="radiogroup" aria-label="Meta da reserva">
           {RESERVE_OPTIONS.map((m) => (
             <button
               key={m}
@@ -138,7 +138,7 @@ export function BudgetSettings() {
               role="radio"
               aria-checked={reserve === m}
               onClick={() => setReserve(m)}
-              className={cn("rounded-[7px] px-3 py-2 text-[13.5px] transition-colors", reserve === m ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink")}
+              className={cn("rounded-sm px-3 py-2 text-[13.5px] transition-colors", reserve === m ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink")}
             >
               {m} meses
             </button>

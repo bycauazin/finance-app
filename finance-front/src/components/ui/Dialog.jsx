@@ -35,7 +35,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       }}
       aria-labelledby="dialog-title"
       className={cn(
-        "m-0 mt-auto w-full max-w-none rounded-t-[18px] border border-rule bg-paper text-ink shadow-lg backdrop:bg-overlay backdrop:backdrop-blur-[3px]",
+        "m-0 mt-auto w-full max-w-none rounded-t-sm border border-rule bg-paper text-ink shadow-lg backdrop:bg-overlay backdrop:backdrop-blur-[3px]",
         "sm:m-auto sm:rounded-lg",
         size === "sm" ? "sm:max-w-md" : "sm:max-w-xl",
         "max-h-[92dvh] open:animate-[dialog-in_240ms_cubic-bezier(.2,.8,.2,1)]",

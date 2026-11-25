@@ -265,7 +265,7 @@ export function ReportsPage() {
       <div
         role="tablist"
         aria-label="Janelas"
-        className="-mt-2 grid grid-cols-3 gap-1 rounded-[12px] bg-sunk p-1"
+        className="-mt-2 grid grid-cols-3 gap-1 rounded-sm bg-sunk p-1"
       >
         {WINDOWS.map((w) => (
           <button
@@ -278,7 +278,7 @@ export function ReportsPage() {
               window.history.replaceState(null, "", `#${w.hash}`);
             }}
             className={cn(
-              "rounded-[9px] px-2 py-2 text-[13px] transition-colors sm:text-[14px]",
+              "rounded-sm px-2 py-2 text-[13px] transition-colors sm:text-[14px]",
               view === w.key
                 ? "bg-paper font-[600] text-ink shadow-sm"
                 : "text-muted hover:text-ink",

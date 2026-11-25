@@ -37,7 +37,7 @@ function rememberCard(id) {
 
 function Segmented({ value, onChange, options, label }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-[10px] bg-sunk p-1">
+    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-sm bg-sunk p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -47,7 +47,7 @@ function Segmented({ value, onChange, options, label }) {
           disabled={o.disabled}
           onClick={() => onChange(o.value)}
           className={cn(
-            "flex items-center justify-center gap-2 rounded-[7px] px-3 py-2 text-[13.5px] transition-colors disabled:opacity-40",
+            "flex items-center justify-center gap-2 rounded-sm px-3 py-2 text-[13.5px] transition-colors disabled:opacity-40",
             value === o.value ? "bg-paper font-[580] text-ink shadow-sm" : "text-muted hover:text-ink",
           )}
         >
@@ -203,7 +203,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
       }
     >
       <form id="quick-form" onSubmit={submit} noValidate className="flex flex-col gap-4 sm:gap-5">
-        <div className="flex flex-col items-center gap-0.5 rounded-[12px] bg-sunk px-4 py-2.5 sm:gap-1 sm:py-4">
+        <div className="flex flex-col items-center gap-0.5 rounded-sm bg-sunk px-4 py-2.5 sm:gap-1 sm:py-4">
           <span className={cn("flex items-center gap-1.5 text-[13px] font-[560]", income ? "text-paid" : "text-accent")}>
             {income ? <ArrowDownLeft className="size-3.5" aria-hidden /> : <ArrowUpRight className="size-3.5" aria-hidden />}
             {income ? "Entrou" : perInstallment ? "Valor de cada parcela" : wish ? "Valor real da compra" : "Saiu"}
@@ -366,7 +366,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
         </Field>
 
         {/* What will happen */}
-        <p className="rounded-[10px] bg-sunk px-3.5 py-2.5 text-[13px] text-muted">
+        <p className="rounded-sm bg-sunk px-3.5 py-2.5 text-[13px] text-muted">
           {credit && card && firstInvoice && parts.length > 0 ? (
             count === 1 ? (
               <>

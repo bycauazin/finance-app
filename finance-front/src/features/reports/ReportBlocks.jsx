@@ -179,7 +179,7 @@ export function WhereItGoes({ rows, change, total }) {
                 onMouseEnter={() => setRing(i)}
                 onMouseLeave={() => setRing(null)}
                 className={cn(
-                  "flex items-center gap-2 rounded-[8px] px-2 py-1.5 text-[13.5px] transition-[background,opacity] duration-200",
+                  "flex items-center gap-2 rounded-sm px-2 py-1.5 text-[13.5px] transition-[background,opacity] duration-200",
                   ring === i && "bg-sunk",
                   ring !== null && ring !== i && "opacity-45",
                 )}
@@ -414,7 +414,7 @@ export function DailySpending({ items, month, isCurrent, cards }) {
     <Section
       icon={CalendarDays}
       title="Dia a dia"
-      className="[--d1:color-mix(in_srgb,var(--ink)_72%,transparent)] [--d2:#6b8cf0]"
+      className="[--d1:#21624c] [--d2:#687638] dark:[--d1:#38845e] dark:[--d2:#80904c]"
       help="Quanto você gastou em cada dia: Pix, débito, dinheiro e compras à vista no cartão. Parcelas, faturas e contas fixas não entram. Toque numa barra para ver o dia."
     >
       <dl className="grid grid-cols-3 gap-px border-y border-rule bg-rule">
@@ -653,7 +653,7 @@ export function Commitments({ cards, loans, from }) {
           Parcelas que ainda correm
           <HelpButton open={help} onClick={() => setHelp((v) => !v)} about="Parcelas que ainda correm" />
         </h2>
-        <div role="tablist" aria-label="Ordenar por" className="flex rounded-[9px] bg-sunk p-0.5 text-[12.5px]">
+        <div role="tablist" aria-label="Ordenar por" className="flex rounded-sm bg-sunk p-0.5 text-[12.5px]">
           {COMMITMENT_SORTS.map(([key, label]) => (
             <button
               key={key}
@@ -661,7 +661,7 @@ export function Commitments({ cards, loans, from }) {
               role="tab"
               aria-selected={mode === key}
               onClick={() => setMode(key)}
-              className={cn("rounded-[7px] px-2.5 py-1 whitespace-nowrap", mode === key ? "bg-paper font-[600] text-ink shadow-sm" : "text-muted hover:text-ink")}
+              className={cn("rounded-sm px-2.5 py-1 whitespace-nowrap", mode === key ? "bg-paper font-[600] text-ink shadow-sm" : "text-muted hover:text-ink")}
             >
               {label}
             </button>

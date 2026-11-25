@@ -4,7 +4,7 @@ import { Button } from "./Button";
 
 /** Placeholder while loading: a calm pulse. */
 export function Skeleton({ className }) {
-  return <div className={cn("rounded-[10px] bg-rule animate-[skeleton-pulse_1.6s_ease-in-out_infinite]", className)} aria-hidden />;
+  return <div className={cn("rounded-sm bg-rule animate-[skeleton-pulse_1.6s_ease-in-out_infinite]", className)} aria-hidden />;
 }
 
 export function Spinner({ label = "Carregando…", className }) {

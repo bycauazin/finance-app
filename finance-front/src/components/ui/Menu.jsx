@@ -67,7 +67,7 @@ export function Menu({ trigger, items, align = "right", className }) {
           role="menu"
           style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: "hidden" }}
           className={cn(
-            "fixed z-50 min-w-52 rounded-[10px] border border-rule bg-paper p-1 shadow-lg",
+            "fixed z-50 min-w-52 rounded-sm border border-rule bg-paper p-1 shadow-lg",
             pos && (pos.up ? "origin-bottom" : "origin-top"),
             pos && "animate-[fade-up_160ms_cubic-bezier(.2,.8,.2,1)]",
           )}
@@ -83,7 +83,7 @@ export function Menu({ trigger, items, align = "right", className }) {
                 item.onSelect();
               }}
               className={cn(
-                "group/item flex w-full items-center gap-2.5 rounded-[7px] px-2.5 py-2 text-left text-[13.5px] whitespace-nowrap transition-colors hover:bg-sunk",
+                "group/item flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-[13.5px] whitespace-nowrap transition-colors hover:bg-sunk",
                 item.danger && "text-negative",
               )}
             >
