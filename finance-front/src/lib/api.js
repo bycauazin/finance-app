@@ -5,6 +5,9 @@ import { rememberAction } from "./history";
  * carry the HttpOnly session cookie automatically and exchange JSON only.
  */
 
+/** Shown when a call fails for lack of network (the app itself still opens: PWA cache). */
+export const OFFLINE_MESSAGE = "Sem conexão. Seus dados aparecem quando a internet voltar.";
+
 export class ApiError extends Error {
   /**
    * @param {number} status
@@ -52,7 +55,7 @@ export async function api(path, { method = "GET", body, query, signal } = {}) {
     });
   } catch (error) {
     if (error.name === "AbortError") throw error;
-    throw new ApiError(0, { code: "NETWORK_ERROR", message: "Sem conexão com o servidor. Tente novamente." });
+    throw new ApiError(0, { code: "NETWORK_ERROR", message: OFFLINE_MESSAGE });
   }
 
   // An action that changed money data: it can be undone (Histórico / "Desfazer" in the toast).

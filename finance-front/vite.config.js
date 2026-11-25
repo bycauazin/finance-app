@@ -2,11 +2,48 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
+
+/**
+ * Installable app (PWA). The service worker caches only the build (JS, CSS,
+ * fonts, icons) and serves index.html for the React Router routes. Nothing
+ * from /api is ever cached: those answers are private money data tied to the
+ * session cookie, so they always go to the network (NetworkOnly).
+ */
+const pwa = VitePWA({
+  registerType: "autoUpdate",
+  injectRegister: false, // registered in src/lib/pwa.js (shows "Atualizado")
+  devOptions: { enabled: false }, // no service worker in npm run dev
+  includeAssets: ["favicon.ico", "favicon.svg", "apple-touch-icon.png"],
+  manifest: {
+    name: "Finance",
+    short_name: "Finance",
+    description: "Gestão financeira pessoal",
+    lang: "pt-BR",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    theme_color: "#101b33",
+    background_color: "#101b33",
+    icons: [
+      { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
+      { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },
+      { src: "maskable-icon-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+  },
+  workbox: {
+    globPatterns: ["**/*.{js,css,html,woff2,svg,png,ico}"],
+    navigateFallback: "/index.html",
+    navigateFallbackDenylist: [/^\/api(?:\/|$)/],
+    cleanupOutdatedCaches: true,
+    runtimeCaching: [{ urlPattern: ({ url }) => url.pathname.startsWith("/api/"), handler: "NetworkOnly" }],
+  },
+});
 
 const API_TARGET = process.env.FINANCE_API_URL ?? "http://localhost:3333";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), pwa],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

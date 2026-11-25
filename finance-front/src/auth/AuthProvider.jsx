@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api, onUnauthorized } from "@/lib/api";
 
 const AuthContext = createContext(null);
@@ -6,28 +6,43 @@ const AuthContext = createContext(null);
 /**
  * Holds the signed-in user. The session itself lives in an HttpOnly cookie
  * the JavaScript cannot read; the UI only knows what /auth/me returns.
- * status: "loading" | "authenticated" | "anonymous"
+ * status: "loading" | "authenticated" | "anonymous" | "offline"
+ * ("offline": no network to ask, so it is not known yet; asked again when the
+ * connection comes back. Nothing about the account is kept on the device.)
  */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [status, setStatus] = useState("loading");
   const [sessionExpired, setSessionExpired] = useState(false);
+  const statusRef = useRef(status);
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   useEffect(() => {
     let cancelled = false;
-    api("/auth/me")
-      .then((res) => {
-        if (cancelled) return;
-        setUser(res.data.user);
-        setStatus("authenticated");
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setUser(null);
-        setStatus("anonymous");
-      });
+    const check = () =>
+      api("/auth/me")
+        .then((res) => {
+          if (cancelled) return;
+          setUser(res.data.user);
+          setStatus("authenticated");
+        })
+        .catch((error) => {
+          if (cancelled) return;
+          setUser(null);
+          setStatus(error?.code === "NETWORK_ERROR" ? "offline" : "anonymous");
+        });
+    check();
+    const retry = () => {
+      if (statusRef.current !== "offline") return;
+      setStatus("loading");
+      check();
+    };
+    window.addEventListener("online", retry);
     return () => {
       cancelled = true;
+      window.removeEventListener("online", retry);
     };
   }, []);
 

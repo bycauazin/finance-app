@@ -1,8 +1,9 @@
 import { Undo2, X } from "lucide-react";
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { announceDataChanged, takeRecentAction } from "@/lib/history";
+import { takeUpdatedNotice } from "@/lib/pwa";
 
 const ToastContext = createContext(null);
 
@@ -82,6 +83,11 @@ export function ToastProvider({ children }) {
     setToasts((list) => list.map((x) => (x.id === t.id ? { ...x, paused: false, restart: (x.restart ?? 0) + 1 } : x)));
     schedule(t.id, t.undoId ? DURATION.undo : DURATION[t.type]);
   };
+
+  // The app just reloaded into a new version (src/lib/pwa.js).
+  useEffect(() => {
+    if (takeUpdatedNotice()) push("success", "Atualizado. Você está na versão mais nova do Finance.");
+  }, [push]);
 
   const toast = useMemo(() => ({ success: (m) => push("success", m, takeRecentAction()), error: (m) => push("error", m) }), [push]);
 

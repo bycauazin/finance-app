@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router";
-import { Spinner } from "@/components/ui/States";
+import { ErrorState, Spinner } from "@/components/ui/States";
+import { OFFLINE_MESSAGE } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
 
 /**
@@ -14,6 +15,14 @@ export function RequireAuth() {
     return (
       <div className="grid min-h-dvh place-items-center">
         <Spinner label="Verificando sessão…" />
+      </div>
+    );
+  }
+  // No network when the app opened (installed app, offline): say so instead of sending to the login.
+  if (status === "offline") {
+    return (
+      <div className="grid min-h-dvh place-items-center p-6">
+        <ErrorState className="w-full max-w-md" error={{ message: OFFLINE_MESSAGE }} onRetry={() => window.location.reload()} />
       </div>
     );
   }
