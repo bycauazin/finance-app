@@ -9,6 +9,7 @@ import { HelpLauncher, TourProvider, useTour } from "@/features/tour/Tour";
 import { cn } from "@/lib/cn";
 import { usePrivacy } from "@/lib/privacy";
 import { useTheme } from "@/lib/theme";
+import { MoneyTrail } from "@/pages/landing/money-motion";
 import { Brand } from "./Brand";
 import { NAV_ITEMS } from "./navigation";
 import { PrivacyToggle } from "./PrivacyToggle";
@@ -232,6 +233,8 @@ function AppShell() {
         </ul>
       </nav>
       <HelpLauncher />
+      {/* The cursor trail of the landing, mouse only: no notes while tapping or typing on a phone; off inside dialogs. */}
+      <MoneyTrail solid mouseOnly />
     </div>
   );
 }

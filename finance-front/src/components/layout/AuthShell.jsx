@@ -54,7 +54,7 @@ export function AuthShell({ eyebrow, title, children }) {
         </div>
       </main>
       {/* the landing cursor (lime dot); notes fall from it only over the sign-in window */}
-      <MoneyTrail onlyOver="[data-trail]" solid />
+      <MoneyTrail solid />
     </div>
   );
 }

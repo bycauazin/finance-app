@@ -104,7 +104,7 @@ export function CoinRun({ className }) {
  * the pointer everywhere. `solid`: notes with an opaque paper, so they show over the green button
  * of the sign-in window (on the landing they stay translucent).
  */
-export function MoneyTrail({ onlyOver, solid = false } = {}) {
+export function MoneyTrail({ onlyOver, solid = false, mouseOnly = false } = {}) {
   const theme = useResolvedTheme();
   const dotRef = useRef(null);
   const canvasRef = useRef(null);
@@ -229,8 +229,10 @@ export function MoneyTrail({ onlyOver, solid = false } = {}) {
       dot.dataset.shown = "false";
     };
     window.addEventListener("pointermove", onMove, { passive: true });
-    window.addEventListener("touchstart", onTouch, { passive: true });
-    window.addEventListener("touchmove", onTouch, { passive: true });
+    if (!mouseOnly) {
+      window.addEventListener("touchstart", onTouch, { passive: true });
+      window.addEventListener("touchmove", onTouch, { passive: true });
+    }
     window.addEventListener("touchend", onTouchEnd, { passive: true });
     window.addEventListener("touchcancel", onTouchEnd, { passive: true });
     window.addEventListener("resize", size);
@@ -245,7 +247,7 @@ export function MoneyTrail({ onlyOver, solid = false } = {}) {
       window.removeEventListener("resize", size);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };
-  }, [theme, onlyOver, solid]);
+  }, [theme, onlyOver, solid, mouseOnly]);
   return (
     <>
       <canvas ref={canvasRef} className="money-trail" aria-hidden />

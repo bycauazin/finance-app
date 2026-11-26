@@ -482,6 +482,55 @@ dialog[open]::backdrop {
   border-bottom: 1px solid var(--rule);
   background: var(--sunk);
 }
+/* Cursor trail (MoneyTrail): landing, sign-in screens and the app. */
+/* Cursor: banknotes thrown behind the pointer, and a small lime dot that follows it. */
+.money-trail {
+  position: fixed;
+  inset: 0;
+  z-index: 79;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+.money-trail-dot {
+  position: fixed;
+  top: -4px;
+  left: -4px;
+  z-index: 80;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+  will-change: transform;
+}
+.money-trail-dot[data-shown="true"] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .money-trail,
+  .money-trail-dot {
+    display: none;
+  }
+}
+
+/* Phones: fields at 16px, or iOS Safari zooms in on every tap into a field (the dialogs
+   then jump around while typing). Unlayered so it wins over text-sm on the fields. */
+@media (max-width: 639px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* An open dialog freezes the page behind it (no scroll chaining dragging the sheet). */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 /* Group headers in lists (Salário, Contas, card and loan groups): a cacau detail. */
 .section-head .label {
   color: var(--cacau);

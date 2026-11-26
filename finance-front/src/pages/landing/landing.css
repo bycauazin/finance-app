@@ -338,35 +338,4 @@
   }
 }
 
-/* Cursor: banknotes thrown behind the pointer, and a small lime dot that follows it. */
-.money-trail {
-  position: fixed;
-  inset: 0;
-  z-index: 79;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-}
-.money-trail-dot {
-  position: fixed;
-  top: -4px;
-  left: -4px;
-  z-index: 80;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--accent);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 200ms ease;
-  will-change: transform;
-}
-.money-trail-dot[data-shown="true"] {
-  opacity: 1;
-}
-@media (prefers-reduced-motion: reduce) {
-  .money-trail,
-  .money-trail-dot {
-    display: none;
-  }
-}
+/* The cursor trail styles (.money-trail) live in index.css: the app uses the trail too. */
