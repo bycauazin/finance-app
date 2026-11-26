@@ -1,5 +1,13 @@
 # finance-app · estado atual
 
+## Ponto de retomada (2026-11-26, madrugada)
+
+- Cacau no ar em https://cacaubc.vercel.app (financebycauazin.vercel.app redireciona com 308). main em f8c05ef.
+- Publicado nesta sessão: rename Finance→Cacau, visual (carvão #222222, verde original, marrom #694633 em detalhes), logo adesivo + CACAU (DM Serif Display) + <bycauazin/>, abertura animada (toda carga da landing), ícones verdes, CSRF aceita o próprio host (582d72c), janelas no celular acompanham o teclado e rastro do cursor no app (1a8bddd), ícone da aba sem fundo (f8c05ef).
+- Conferido em 2026-11-26: APP_ORIGIN na Vercel já é o domínio novo (o antigo é recusado) e o webhook do Telegram está em https://cacaubc.vercel.app/api/telegram/webhook (pending 0, sem erro). Falta só o usuário conferir o nome do bot no BotFather e testar as janelas no celular.
+- Prompt de revisão de segurança/visual guardado em .agents/prompts/revisao-seguranca-visual.md: só rodar com ok do usuário.
+- Testes do front: rodar a partir de C:\ maiúsculo (ver DECISIONS).
+
 ## Tarefa atual (2026-11-25, noite): Finance → Cacau · branch feat/cacau → main
 
 Pedido do usuário: renomear para **Cacau**, logo oficial (adesivo do landing-page), assinatura `<bycauazin/>`, abertura animada, e o visual: **manter o original do Finance trocando só o azul-marinho pelo carvão `#222222`; o verde continua igual; marrom `#694633` como detalhe (~10%)**. Ver DECISIONS.md (2026-11-25 · Visual do Cacau).
