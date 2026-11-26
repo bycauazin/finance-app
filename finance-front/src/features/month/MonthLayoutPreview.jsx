@@ -41,13 +41,13 @@ export function MonthPreviewGate() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Prévia do Início</h1>
           <p className="mt-1 text-sm text-muted">
-            Compare propostas de layout na conta de demonstração do Finance.
+            Compare propostas de layout na conta de demonstração do Cacau.
           </p>
         </div>
         {status === "authenticated" ? (
           <>
             <p className="text-sm text-muted">Abra este endereço em uma janela anônima para preservar sua sessão atual.</p>
-            <Link to="/mes" className="text-sm font-semibold text-accent">Voltar ao Finance</Link>
+            <Link to="/mes" className="text-sm font-semibold text-accent">Voltar ao Cacau</Link>
           </>
         ) : (
           <Button onClick={openDemo} loading={opening}>Abrir conta de demonstração</Button>

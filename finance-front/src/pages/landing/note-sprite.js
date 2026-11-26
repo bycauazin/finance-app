@@ -5,7 +5,7 @@
  * Light: only the deep green of the light theme (never the bright lime): faint at rest, strong near the pointer.
  */
 export const NOTE_PALETTES = {
-  dark: { idle: [226, 226, 218], lit: [200, 242, 90], alpha: 0.5, paper: 0.07, solid: [22, 36, 63] },
+  dark: { idle: [226, 226, 218], lit: [200, 242, 90], alpha: 0.5, paper: 0.07, solid: [43, 43, 43] },
   light: { idle: [79, 127, 0], lit: [62, 104, 0], alpha: 0.3, paper: 0.035, solid: [251, 247, 240] },
 };
 /** The palette for the theme around `el` (a [data-theme] ancestor, usually <html>). */

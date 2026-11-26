@@ -1,7 +1,7 @@
 {
   "name": "finance-back",
   "version": "0.1.0",
-  "description": "Finance — API (Node.js + Express + PostgreSQL)",
+  "description": "Cacau — API (Node.js + Express + PostgreSQL)",
   "private": true,
   "type": "module",
   "engines": {

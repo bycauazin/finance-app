@@ -1,4 +1,4 @@
-# Finance · bycauazin
+# Cacau · bycauazin
 
 Controle financeiro pessoal no formato da planilha do mês: contas fixas e salário, faturas de cartão com compras parceladas, parcelas de empréstimo, avulsos e extras, cada um com pago/não pago. Mais saldos (disponível, reserva, investido, benefício) e relatórios com previsão.
 
@@ -11,7 +11,7 @@ finance-app/
 
 Tudo em **JavaScript**. Decisões técnicas e regras contábeis: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-Em [docs/README.md](docs/README.md) está o mapa da documentação. A [prévia interativa do Início em desenvolvimento](finance-front/README.md#prévia-do-início) usa a conta de demonstração do Finance.
+Em [docs/README.md](docs/README.md) está o mapa da documentação. A [prévia interativa do Início em desenvolvimento](finance-front/README.md#prévia-do-início) usa a conta de demonstração do Cacau.
 
 Os [estilos compartilhados do frontend](finance-front/src/README.md) definem cantos de 4 px para painéis e controles retangulares.
 

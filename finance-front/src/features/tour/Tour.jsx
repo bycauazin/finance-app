@@ -11,7 +11,7 @@ import { cn } from "@/lib/cn";
  */
 const STEPS = [
   {
-    title: "Bem-vindo ao Finance",
+    title: "Bem-vindo ao Cacau",
     text: "Um passeio rápido pelas telas, menos de um minuto. Use as setas do teclado ou os botões abaixo.",
   },
   {

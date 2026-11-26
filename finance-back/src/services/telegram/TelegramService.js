@@ -323,7 +323,7 @@ class TelegramService {
     };
 
     if (parsed.method === "card") {
-      if (cards.length === 0) return telegramApi.sendMessage(chatId, "Você não tem cartão ativo no Finance. Cadastre em Configurações → Cartões, ou mande como Pix/débito.");
+      if (cards.length === 0) return telegramApi.sendMessage(chatId, "Você não tem cartão ativo no Cacau. Cadastre em Configurações → Cartões, ou mande como Pix/débito.");
       if (!draft.cardId && cards.length === 1) draft.cardId = cards[0].id;
       if (!draft.cardId) {
         const row = await this.saveDraft(user.id, draft);
@@ -381,7 +381,7 @@ class TelegramService {
     const messageId = query.message?.message_id;
     const [action, draftId, extra] = String(query.data ?? "").split(":");
     const user = chatId ? await this.userOf(chatId) : null;
-    if (!user) return telegramApi.answerCallback(query.id, "Chat não conectado ao Finance.");
+    if (!user) return telegramApi.answerCallback(query.id, "Chat não conectado ao Cacau.");
 
     const row = /^[0-9a-f-]{36}$/.test(draftId ?? "") ? await TelegramDao.findDraft(user.id, draftId) : null;
     if (!row) {

@@ -25,7 +25,7 @@ export const QUESTION_EXAMPLES = ["Quanto eu gastei hoje?", "Quanto gastei esse 
 
 export function help(name) {
   return [
-    `Oi${name ? `, ${esc(name.split(" ")[0])}` : ""}! Escreva do seu jeito e eu lanço no Finance:`,
+    `Oi${name ? `, ${esc(name.split(" ")[0])}` : ""}! Escreva do seu jeito e eu lanço no Cacau:`,
     "",
     ...EXAMPLES.map((e) => `• <i>${e}</i>`),
     "",
@@ -39,13 +39,13 @@ export function help(name) {
 }
 
 export const notLinked = () =>
-  "Este chat ainda não está ligado a uma conta do Finance.\n\nAbra o Finance → <b>Configurações → Telegram</b> e toque em <b>Conectar Telegram</b>.";
+  "Este chat ainda não está ligado a uma conta do Cacau.\n\nAbra o Cacau → <b>Configurações → Telegram</b> e toque em <b>Conectar Telegram</b>.";
 
 export const linkInvalid = () => "Esse link de conexão é inválido ou expirou. Gere um novo em <b>Configurações → Telegram</b>.";
 
-export const linked = (name) => `✅ Pronto${name ? `, ${esc(name.split(" ")[0])}` : ""}! Este chat está ligado ao seu Finance.\n\n${help()}`;
+export const linked = (name) => `✅ Pronto${name ? `, ${esc(name.split(" ")[0])}` : ""}! Este chat está ligado ao seu Cacau.\n\n${help()}`;
 
-export const unlinked = () => "Chat desconectado do Finance. Para voltar, gere um novo link em Configurações → Telegram.";
+export const unlinked = () => "Chat desconectado do Cacau. Para voltar, gere um novo link em Configurações → Telegram.";
 
 export function notUnderstood(reason, amountCents) {
   if (reason === "no_description" && amountCents) {
@@ -323,7 +323,7 @@ export const billPick = (bills) => `Qual conta você pagou?\n\n${bills.map((b) =
 /** A part of a card invoice or a loan installment: the bot points to the site. */
 export function siteOnly(bill, url) {
   const where = bill.source === "CARD_INVOICE" ? "abra o Início, toque na fatura e use <b>Adiantar parte da fatura</b>" : "vá em Configurações → Empréstimos e use <b>Adiantar parcelas</b>";
-  return `Pagar só uma parte ${bill.source === "CARD_INVOICE" ? "da fatura" : "da parcela"} é melhor pelo site: ${where}.\n\n<a href="${url}">Abrir o Finance</a>\n\nSe pagou tudo, mande sem o valor, por exemplo: <i>paguei a ${bill.source === "CARD_INVOICE" ? `fatura do ${esc(bill.name)}` : `parcela do ${esc(bill.name)}`}</i>.`;
+  return `Pagar só uma parte ${bill.source === "CARD_INVOICE" ? "da fatura" : "da parcela"} é melhor pelo site: ${where}.\n\n<a href="${url}">Abrir o Cacau</a>\n\nSe pagou tudo, mande sem o valor, por exemplo: <i>paguei a ${bill.source === "CARD_INVOICE" ? `fatura do ${esc(bill.name)}` : `parcela do ${esc(bill.name)}`}</i>.`;
 }
 
 // ── Month questions ──

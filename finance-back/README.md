@@ -1,6 +1,6 @@
 # finance-back
 
-API REST do Finance — Node.js 24, Express 5, Prisma 7, PostgreSQL. JavaScript (ES Modules).
+API REST do Cacau — Node.js 24, Express 5, Prisma 7, PostgreSQL. JavaScript (ES Modules).
 
 A estrutura segue o padrão em camadas do Desk-API: **routes → forms → controllers → services → daos**, com `utils`, `shared` e `middlewares` separados. Cada pasta tem um README com o contrato dela.
 

@@ -44,7 +44,7 @@ const schema = z
       .optional()
       .transform((v) => v?.replace(/\s+/g, "")),
     RESEND_API_KEY: z.string().optional(),
-    /** Sender shown in the e-mails. Default: "Finance <GMAIL_USER>" with Gmail. */
+    /** Sender shown in the e-mails. Default: "Cacau <GMAIL_USER>" with Gmail. */
     MAIL_FROM: z.string().optional(),
     /** Telegram bot (@BotFather). Without the token the bot is off and "Conectar Telegram" is hidden. */
     TELEGRAM_BOT_TOKEN: z.string().optional(),
@@ -95,7 +95,7 @@ if (!parsed.success) {
 export const env = Object.freeze({
   ...parsed.data,
   AUTH_SECRET: parsed.data.AUTH_SECRET ?? TEST_AUTH_SECRET,
-  MAIL_FROM: parsed.data.MAIL_FROM || (parsed.data.MAIL_PROVIDER === "gmail" ? `Finance <${parsed.data.GMAIL_USER}>` : "Finance <onboarding@resend.dev>"),
+  MAIL_FROM: parsed.data.MAIL_FROM || (parsed.data.MAIL_PROVIDER === "gmail" ? `Cacau <${parsed.data.GMAIL_USER}>` : "Cacau <onboarding@resend.dev>"),
   isProduction: parsed.data.NODE_ENV === "production",
   isTest: parsed.data.NODE_ENV === "test",
 });

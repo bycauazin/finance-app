@@ -3,9 +3,9 @@ import { cn } from "@/lib/cn";
 import { useResolvedTheme } from "@/lib/theme";
 import { BOX_H, BOX_W, BOX_X, BOX_Y, VALUES, drawSprite, paletteFor } from "./note-sprite";
 
-// Theme colors: navy face and lime band in the dark theme, creme face and green band in the light one.
+// Green lines only; the face is filled with the page color so section lines behind it do not show through.
 const BAND = { stroke: "var(--accent)" };
-const FACE = { fill: "var(--paper-2)", stroke: "var(--accent)" };
+const FACE = { fill: "var(--bg)", stroke: "var(--accent)" };
 const TICKS = Array.from({ length: 36 }, (_, i) => (i / 36) * Math.PI * 2);
 
 /** A coin seen from the front: face, milled band, inner ring and a big $ sign, in the colors of the theme. */

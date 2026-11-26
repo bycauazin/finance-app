@@ -25,3 +25,9 @@ Assinatura no cartao continua guardada pelo mes da fatura; o mes da cobranca e c
 
 ### 2026-11-25 11:15 · claude
 Adicionar desejo também pela IA (intent add_wish); a IA continua sem receber dados do app.
+
+## 2026-11-25 · Testes do front e a letra do drive
+O vitest do finance-front falha em todos os arquivos ("reading 'config'") quando o diretório atual usa `c:` minúsculo (VS Code/Git Bash). Rodar a partir de `C:\Users\...\finance-front` (PowerShell `Set-Location` com C maiúsculo) passa. Não é problema de código.
+
+## 2026-11-25 · Visual do Cacau
+Decisão do usuário: manter o visual original do Finance e trocar só o azul-marinho pelo carvão `#222222`; o verde continua igual (lima no escuro, `#4f7f00` no claro); marrom cacau `#694633` só como detalhe (~10%: nome CACAU, "by" da assinatura, pontinhos dos marcadores, "sem planilha."). No escuro o texto marrom usa `#b07f60` (o `#694633` não lê sobre carvão). Logo adesivo: contorno bege, fita marrom, interior verde.

@@ -404,7 +404,7 @@ export function WishList({ accounts, cards, onExpenseSaved }) {
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-paid-soft text-paid"><Trophy className="size-5" aria-hidden /></span>
             <div>
               <p className="break-words font-[620]">{view.item.name}</p>
-              <p className="text-sm text-muted">Você também pode lançar o que pagou no Finance.</p>
+              <p className="text-sm text-muted">Você também pode lançar o que pagou no Cacau.</p>
             </div>
           </div>
           <div className="grid gap-2">

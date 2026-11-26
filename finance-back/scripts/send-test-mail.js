@@ -11,9 +11,9 @@ async function main() {
   const to = z.email().parse(process.argv[2] ?? "");
   await MailService.send({
     to,
-    subject: "Teste de e-mail do Finance",
-    text: "Se você recebeu este e-mail, o envio do Finance está funcionando.\n\n— Finance",
-    html: "<p>Se você recebeu este e-mail, o envio do Finance está funcionando.</p><p>— Finance</p>",
+    subject: "Teste de e-mail do Cacau",
+    text: "Se você recebeu este e-mail, o envio do Cacau está funcionando.\n\n— Cacau",
+    html: "<p>Se você recebeu este e-mail, o envio do Cacau está funcionando.</p><p>— Cacau</p>",
   });
   console.log(env.MAIL_PROVIDER === "console" ? "\nMAIL_PROVIDER=console: o e-mail foi só mostrado acima, nada foi enviado." : `\n✔ E-mail enviado para ${to} (via ${env.MAIL_PROVIDER}). Confira a caixa de entrada e o spam.`);
 }

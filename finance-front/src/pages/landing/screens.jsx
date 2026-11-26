@@ -1,5 +1,6 @@
 import { ArrowDownLeft, ArrowUpRight, Check, Eye, MoreHorizontal, PiggyBank, Receipt, TrendingDown, Wallet } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
+import { BrandMark, BrandWord } from "@/components/layout/Brand";
 import { cn } from "@/lib/cn";
 import { AreaChart, CategoryLegend, Kpi, RadialTicks, ShareBars } from "./charts";
 import { ACCOUNTS, AVAILABLE, brl, CATEGORIES, CHAT, HISTORY, MONTH, OCT_SPENT, SAVED, SAVED_TOTAL, SAVINGS, brlShort, pct } from "./demo-data";
@@ -34,7 +35,7 @@ export function Scaled({ width, height, className, children }) {
   );
 }
 
-export function BrowserFrame({ children, url = "financebycauazin.vercel.app/mes", className }) {
+export function BrowserFrame({ children, url = "cacaubc.vercel.app/mes", className }) {
   return (
     <div className={cn("overflow-hidden rounded-sm border border-rule-strong bg-bg shadow-[0_40px_90px_-40px_rgba(0,0,0,.6)]", className)}>
       <div className="flex h-8 items-center gap-1.5 border-b border-rule bg-sunk px-3">
@@ -52,7 +53,7 @@ export function BrowserFrame({ children, url = "financebycauazin.vercel.app/mes"
 
 export function Phone({ children, className }) {
   return (
-    <div className={cn("w-full rounded-[34px] border border-rule-strong bg-[#0a1226] p-[7px] shadow-[0_30px_70px_-30px_rgba(0,0,0,.7)]", className)}>
+    <div className={cn("w-full rounded-[34px] border border-rule-strong bg-[#1b1b1b] p-[7px] shadow-[0_30px_70px_-30px_rgba(0,0,0,.7)]", className)}>
       <div className="overflow-hidden rounded-[28px] bg-bg">
         <Scaled width={300} height={610}>
           <div className="flex h-7 items-center justify-center">
@@ -67,8 +68,9 @@ export function Phone({ children, className }) {
 
 // ───────── pieces ─────────
 
+/** App icon (charcoal tile), e.g. the bot's avatar in the chat. */
 function MiniLogo() {
-  return <img src="/logo.svg" alt="" className="size-6 rounded-[7px]" />;
+  return <img src="/logo.svg?v=4" alt="" className="size-7 rounded-[8px]" />;
 }
 
 function Tick({ on }) {
@@ -85,8 +87,8 @@ function Tick({ on }) {
 function AppTopBar({ active }) {
   return (
     <div className="flex h-14 items-center gap-6 border-b border-rule px-6">
-      <span className="flex items-center gap-2 text-[15px] font-[680]">
-        <MiniLogo /> Finance
+      <span className="flex items-center gap-2 text-[15px] font-[680] text-ink">
+        <BrandMark className="h-7" /> <BrandWord />
       </span>
       <nav className="flex gap-1 text-[13px] text-muted">
         {["Mês", "Meu dinheiro", "Relatórios", "Configurações"].map((t) => (
@@ -370,7 +372,7 @@ export function ChatThread({ shown = CHAT.length, typing = false }) {
       <div className="flex items-center gap-2.5 border-b border-rule pt-1 pb-2.5">
         <MiniLogo />
         <div>
-          <p className="text-[13.5px] font-[620]">Finance</p>
+          <p className="brand-word text-[12.5px]">Cacau</p>
           <p className="text-[11px] text-paid">{typing ? "digitando…" : "bot · online"}</p>
         </div>
       </div>

@@ -414,7 +414,7 @@ export function DailySpending({ items, month, isCurrent, cards }) {
     <Section
       icon={CalendarDays}
       title="Dia a dia"
-      className="[--d1:#21624c] [--d2:#687638] dark:[--d1:#38845e] dark:[--d2:#80904c]"
+      className="[--d1:#21624c] [--d2:var(--cacau)] dark:[--d1:#38845e] dark:[--d2:var(--cacau)]"
       help="Quanto você gastou em cada dia: Pix, débito, dinheiro e compras à vista no cartão. Parcelas, faturas e contas fixas não entram. Toque numa barra para ver o dia."
     >
       <dl className="grid grid-cols-3 gap-px border-y border-rule bg-rule">

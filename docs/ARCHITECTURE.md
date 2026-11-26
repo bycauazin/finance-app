@@ -1,4 +1,4 @@
-# Finance — Arquitetura e regras de negócio
+# Cacau — Arquitetura e regras de negócio
 
 Documento vivo. Registra as decisões que valem para todas as fases.
 

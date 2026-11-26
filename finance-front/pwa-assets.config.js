@@ -7,11 +7,11 @@ import { defineConfig } from "@vite-pwa/assets-generator/config";
 export default defineConfig({
   headLinkOptions: { preset: "2023" },
   preset: {
-    // The logo already has its navy rounded square: no extra margin.
+    // The logo already has its charcoal rounded square: no extra margin.
     transparent: { sizes: [192, 512], padding: 0 },
-    // Android crops maskable icons to a circle/squircle. The drawing already sits inside the
-    // safe zone (central 80%), so no margin; the transparent rounded corners become navy.
-    maskable: { sizes: [512], padding: 0, resizeOptions: { background: "#101b33" } },
+    // Android crops maskable icons to a circle/squircle: a 12% margin keeps the tall ribbon
+    // inside the safe zone (central 80%); the margin and rounded corners become charcoal.
+    maskable: { sizes: [512], padding: 0.12, resizeOptions: { background: "#222222" } },
     apple: { sizes: [] },
   },
   images: ["public/logo.svg"],

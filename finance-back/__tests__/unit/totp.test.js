@@ -33,9 +33,9 @@ describe("TOTP", () => {
     const url = new URL(TotpService.otpauthUrl(RFC_KEY, "ana@example.com"));
     expect(url.protocol).toBe("otpauth:");
     expect(url.host).toBe("totp");
-    expect(decodeURIComponent(url.pathname)).toBe("/Finance:ana@example.com");
+    expect(decodeURIComponent(url.pathname)).toBe("/Cacau:ana@example.com");
     expect(url.searchParams.get("secret")).toBe(base32Encode(RFC_KEY));
-    expect(url.searchParams.get("issuer")).toBe("Finance");
+    expect(url.searchParams.get("issuer")).toBe("Cacau");
   });
 
   it("makes recovery codes without look-alike characters", () => {

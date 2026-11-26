@@ -2,6 +2,7 @@ import { ArrowRight, ArrowUp, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
+import { BrandMark, BrandSignature, BrandWord } from "@/components/layout/Brand";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { cn } from "@/lib/cn";
 import { btnPrimary, PORTFOLIO, SOCIALS, WHATSAPP, YEAR } from "./public-links";
@@ -15,17 +16,17 @@ const SECTIONS = [
 ];
 
 export function Logo({ className }) {
-  return <img src="/logo.svg" alt="" className={cn("size-8 rounded-[9px]", className)} />;
+  return <BrandMark className={className} />;
 }
 
-/** "Criar conta" for visitors, "Abrir o Finance" when signed in. */
+/** "Criar conta" for visitors, "Abrir o Cacau" when signed in. */
 /** compact: smaller on phones (hero), normal from tablets up. */
 export function StartButton({ className, label, compact }) {
   const { status } = useAuth();
   const signedIn = status === "authenticated";
   return (
     <Link to={signedIn ? "/mes" : "/criar-conta"} className={cn(btnPrimary, compact ? "h-10 text-[13.5px] sm:h-12 sm:text-[14.5px]" : "h-12 text-[14.5px]", className)}>
-      {signedIn ? "Abrir o Finance" : (label ?? "Criar minha conta")}
+      {signedIn ? "Abrir o Cacau" : (label ?? "Criar minha conta")}
       <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
     </Link>
   );
@@ -38,29 +39,23 @@ export function StartButton({ className, label, compact }) {
 export function PublicHeader() {
   const { status } = useAuth();
   const signedIn = status === "authenticated";
-  const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const close = () => setOpen(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   return (
     <header className="fixed inset-x-0 top-0 z-40 px-3 pt-3 sm:px-5">
       <div
         className={cn(
           "mx-auto flex h-14 max-w-[1180px] items-center gap-4 rounded-full border px-2.5 pl-3 text-ink transition-[background,border-color,box-shadow] duration-300",
-          scrolled || open ? "border-ink/12 bg-bg/95 shadow-[var(--shadow-lg)]" : "border-transparent",
+          // Always visible (the same bar as when scrolled): the floating banknotes pass behind it.
+          "border-ink/12 bg-bg/95 shadow-[var(--shadow-lg)] backdrop-blur-md",
         )}
       >
-        <Link to="/" className="flex items-center gap-2.5 text-[16px] font-[680] tracking-[-0.02em]" aria-label="Finance — início">
+        <Link to="/" className="flex items-center gap-2.5 text-[16px] font-[680] tracking-[-0.02em]" aria-label="Cacau — início">
           <Logo />
-          Finance
+          <BrandWord />
+          <BrandSignature className="hidden text-[11px] text-faint lg:inline" />
         </Link>
         <nav
           aria-label="Seções"
@@ -119,14 +114,14 @@ export function PublicFooter() {
       <div className="mx-auto grid max-w-[1180px] gap-8 px-5 py-12 sm:grid-cols-[1.4fr_1fr_1fr] sm:px-8">
         <div>
           <Link to="/" className="flex items-center gap-2.5 text-[16px] font-[680]">
-            <Logo /> Finance
+            <Logo /> <BrandWord /> <BrandSignature className="text-[11px] text-faint" />
           </Link>
           <p className="mt-3 max-w-xs text-[13.5px] leading-relaxed text-muted">
             Seu mês inteiro num lugar só, do celular, do computador ou de uma mensagem no Telegram.
           </p>
         </div>
         <div className="hidden flex-col gap-2 text-[13.5px] sm:flex">
-          <p className="mb-1 text-[12px] font-[600] text-faint">Produto</p>
+          <p className="mb-1 text-[12px] font-[600] text-cacau">Produto</p>
           {SECTIONS.slice(0, 4).map(([to, label]) => (
             <Link key={to} to={to} className="w-fit text-ink-2 hover:text-accent">
               {label}
@@ -134,7 +129,7 @@ export function PublicFooter() {
           ))}
         </div>
         <div className="flex flex-col gap-2 text-[13.5px]">
-          <p className="mb-1 text-[12px] font-[600] text-faint">Contato</p>
+          <p className="mb-1 text-[12px] font-[600] text-cacau">Contato</p>
           <Link to="/contato" className="w-fit text-ink-2 hover:text-accent">
             Fale comigo
           </Link>

@@ -1,4 +1,4 @@
-import { ArrowRight, Download, EyeOff, KeyRound, Monitor, PiggyBank, RotateCcw, Send, ShieldCheck, Smartphone, TrendingDown, Wallet } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, CreditCard, Download, EyeOff, HandCoins, KeyRound, Monitor, PiggyBank, Repeat, RotateCcw, Send, ShieldCheck, Smartphone, Target, TrendingDown, Wallet } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { DemoButton } from "@/components/ui/DemoButton";
@@ -63,7 +63,7 @@ function useInView(ref, threshold = 0.35, once = false) {
 
 const SectionTitle = ({ kicker, children, className }) => (
   <div data-reveal className={className}>
-    <p className="mb-3 flex items-center gap-2 text-[12.5px] font-[600] text-accent">
+    <p className="mb-3 flex items-center gap-2 text-[12.5px] font-[600] text-cacau">
       <span className="size-1.5 rounded-full bg-accent" aria-hidden /> {kicker}
     </p>
     <h2 className="display text-[28px] leading-[1.08] font-[560] sm:text-[44px] sm:leading-[1.06]">{children}</h2>
@@ -88,7 +88,7 @@ function Hero() {
           {/* data-calm: notes passing under the text, the buttons or the mosaic blur (see NoteField) */}
           <div data-calm>
             <p className="mb-7 inline-flex items-center gap-2.5 rounded-full border border-ink/20 bg-paper-2/85 px-3.5 py-1.5 text-[12.5px] font-[560] animate-[fade-up_600ms_ease_100ms_backwards]">
-              <span className="size-1.5 rounded-full bg-accent" aria-hidden /> Finanças pessoais · bycauazin
+              <span className="size-1.5 rounded-full bg-cacau" aria-hidden /> Finanças pessoais · bycauazin
             </p>
             <h1 id="hero-title" className="text-[42px] leading-[0.98] font-[520] tracking-[-0.035em] [perspective:600px] sm:text-[64px] lg:text-[72px]">
               <span className="rise-line" style={{ "--d": "200ms" }}>
@@ -98,7 +98,7 @@ function Hero() {
                 organizado e
               </span>
               <span className="rise-line" style={{ "--d": "440ms" }}>
-                <em className="accent-word">sem planilha.</em>
+                <em className="accent-word accent-cacau">sem planilha.</em>
               </span>
             </h1>
             <p className="mt-6 max-w-[470px] text-[16px] leading-relaxed text-ink/80 animate-[fade-up_700ms_ease_650ms_backwards] sm:mt-7 sm:text-[17px]">
@@ -116,7 +116,7 @@ function Hero() {
           {/* Mosaic: the computer and the phone at once, big enough to read what the app shows (also on phones). */}
           <div data-calm="box" className="relative mx-auto w-[78%] max-w-[720px] pb-8 sm:w-full animate-[fade-up_900ms_ease_500ms_backwards] sm:pb-10 lg:pb-0">
             <div className="float-a w-[88%]">
-              <BrowserFrame url="financebycauazin.vercel.app/relatorios">
+              <BrowserFrame url="cacaubc.vercel.app/relatorios">
                 <DesktopReports />
               </BrowserFrame>
             </div>
@@ -209,7 +209,7 @@ function Telegram() {
           </SectionTitle>
           <p data-reveal className="mt-5 max-w-[520px] text-[15.5px] leading-relaxed text-ink-2 sm:text-[16.5px]" style={{ "--reveal-delay": "80ms" }}>
             Nada de abrir app e preencher formulário na fila do mercado. Escreva como falaria com alguém: o bot entende valor, data, parcelas e cartão, e lança
-            no Finance.
+            no Cacau.
           </p>
           <ol className="order-3 flex flex-col sm:mt-10 lg:order-none">
             {BOT_STEPS.map(([n, title, text], i) => (
@@ -219,7 +219,7 @@ function Telegram() {
                 className="feature-row grid grid-cols-[40px_1fr] gap-3 border-t border-rule py-3.5 last:border-b sm:grid-cols-[52px_1fr] sm:gap-4 sm:py-5"
                 style={{ "--reveal-delay": `${120 + i * 90}ms` }}
               >
-                <span className="feature-num font-mono text-[13px] text-faint transition-colors">{n}</span>
+                <span className="feature-num font-mono text-[13px] text-cacau transition-colors">{n}</span>
                 <span>
                   <span className="block text-[16px] font-[600] sm:text-[17px]">{title}</span>
                   <span className="mt-1 block text-[14px] leading-relaxed text-muted sm:text-[14.5px]">{text}</span>
@@ -287,13 +287,13 @@ function Showcase() {
       <div ref={ref} className="mx-auto max-w-[1180px] px-5 py-16 sm:px-8 sm:py-20 md:py-28">
         <div className="flex flex-col justify-between gap-6 sm:gap-8 md:flex-row md:items-end">
           <SectionTitle kicker="No computador e no celular">
-            O mesmo Finance, <em className="accent-word">em qualquer tela.</em>
+            O mesmo Cacau, <em className="accent-word">em qualquer tela.</em>
           </SectionTitle>
           {/* data-reveal on a wrapper: React rewrites the tablist's className and would drop is-visible. */}
           <div data-reveal>
             <div
               role="tablist"
-              aria-label="Telas do Finance"
+              aria-label="Telas do Cacau"
               className={cn("flex w-fit gap-1 rounded-full border border-rule bg-paper p-1", (paused || !inView) && "paused")}
             >
               {SCREENS.map((sc, i) => (
@@ -337,7 +337,7 @@ function Showcase() {
           <div key={s.key} className="relative">
             {/* The computer only from tablets up: on a phone, the phone screen says it all. */}
             <div className="screen-in hidden sm:block sm:w-[92%] md:w-[84%]">
-              <BrowserFrame url={`financebycauazin.vercel.app/${s.url}`}>
+              <BrowserFrame url={`cacaubc.vercel.app/${s.url}`}>
                 <Desk />
               </BrowserFrame>
             </div>
@@ -417,15 +417,15 @@ function Charts() {
   );
 }
 
-// ───────── Features: numbered list, not a grid of identical cards ─────────
+// ───────── Features: a list with an icon each (green), not a grid of identical cards ─────────
 
 const FEATURES = [
-  ["Entradas e saídas", "Salário, contas e gastos numa lista que você marca como pago."],
-  ["Contas fixas", "Aluguel, internet e assinaturas entram sozinhas todo mês."],
-  ["Cartões e parcelas", "Cada parcela cai na fatura certa, com o limite à vista."],
-  ["Reserva e investimentos", "Caixinhas, investimentos e a meta da reserva de emergência."],
-  ["Empréstimos e dívidas", "Quanto falta pagar, para quem e quando vence."],
-  ["Metas do mês", "50/30/20 ou do seu jeito, com uma nota para cada mês fechado."],
+  ["Entradas e saídas", "Salário, contas e gastos numa lista que você marca como pago.", ArrowLeftRight],
+  ["Contas fixas", "Aluguel, internet e assinaturas entram sozinhas todo mês.", Repeat],
+  ["Cartões e parcelas", "Cada parcela cai na fatura certa, com o limite à vista.", CreditCard],
+  ["Reserva e investimentos", "Caixinhas, investimentos e a meta da reserva de emergência.", PiggyBank],
+  ["Empréstimos e dívidas", "Quanto falta pagar, para quem e quando vence.", HandCoins],
+  ["Metas do mês", "50/30/20 ou do seu jeito, com uma nota para cada mês fechado.", Target],
 ];
 
 function Features() {
@@ -444,9 +444,11 @@ function Features() {
           </div>
         </div>
         <ol className="grid grid-cols-2 gap-x-4 sm:gap-x-10">
-          {FEATURES.map(([title, text], i) => (
+          {FEATURES.map(([title, text, Icon], i) => (
             <li key={title} data-reveal className="feature-row border-t border-rule py-4 sm:py-6" style={{ "--reveal-delay": `${(i % 2) * 80}ms` }}>
-              <span className="feature-num font-mono text-[12.5px] text-faint transition-colors">{String(i + 1).padStart(2, "0")}</span>
+              <span className="feature-num grid size-9 place-items-center rounded-sm bg-accent-soft text-accent transition-colors">
+                <Icon className="size-[18px]" strokeWidth={1.9} aria-hidden />
+              </span>
               <p className="mt-2 text-[15px] leading-snug font-[600] sm:mt-3 sm:text-[18px]">{title}</p>
               <p className="mt-1.5 text-[13px] leading-relaxed text-muted sm:text-[14.5px]">{text}</p>
             </li>

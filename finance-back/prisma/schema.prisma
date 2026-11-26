@@ -1,4 +1,4 @@
-// Finance — PostgreSQL schema
+// Cacau — PostgreSQL schema
 //
 // Conventions (see docs/ARCHITECTURE.md):
 // - Every user-owned table has `user_id` and a composite unique (id, user_id).

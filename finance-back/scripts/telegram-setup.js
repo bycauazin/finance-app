@@ -10,7 +10,7 @@
 // This script only talks to Telegram: it never hashes passwords or signs tokens, so the
 // server secret is not needed here (.env.production usually does not have it).
 process.env.AUTH_SECRET ??= "telegram-setup-does-not-use-the-auth-secret";
-process.env.APP_ORIGIN ??= "https://financebycauazin.vercel.app";
+process.env.APP_ORIGIN ??= "https://cacaubc.vercel.app";
 const { env } = await import("../src/config/env.js");
 const { telegramApi } = await import("../src/services/telegram/telegramApi.js");
 
@@ -36,7 +36,7 @@ await telegramApi.setWebhook(url, env.TELEGRAM_WEBHOOK_SECRET);
 // (/hoje, /entradas and /saldo still work if typed.)
 await telegramApi.setCommands([
   { command: "ajuda", description: "Ver exemplos do que escrever" },
-  { command: "desconectar", description: "Desligar este chat do Finance" },
+  { command: "desconectar", description: "Desligar este chat do Cacau" },
 ]);
 console.log(`Webhook set: ${url}`);
 console.log("Commands set: /ajuda /desconectar");

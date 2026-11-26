@@ -28,10 +28,10 @@ function useLeaveDemo() {
 function DemoBanner() {
   const leave = useLeaveDemo();
   return (
-    <div className="border-b border-warn/30 bg-warn-soft text-warn">
+    <div className="border-b border-cacau/30 bg-cacau/10 text-cacau">
       <div className="mx-auto flex max-w-[1080px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 text-[13px] sm:px-6">
         <span className="flex items-center gap-2 font-[560]">
-          <Presentation className="size-4 shrink-0" aria-hidden /> Conta de demonstração · dados fictícios
+          <Presentation className="size-4 shrink-0 text-accent" aria-hidden /> Conta de demonstração · dados fictícios
         </span>
         <button type="button" onClick={leave} className="font-[620] underline underline-offset-2 hover:no-underline">
           Sair da demonstração
@@ -49,7 +49,7 @@ function UserMenu() {
   const tour = useTour();
   const initials = user?.name?.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   const items = [
-    { label: "Tour pelo Finance", icon: Compass, onSelect: tour.start },
+    { label: "Tour pelo Cacau", icon: Compass, onSelect: tour.start },
     { label: "Como usar", icon: CircleHelp, onSelect: () => navigate("/ajuda") },
     { label: "Configurações", icon: Settings, onSelect: () => navigate("/configuracoes") },
     { label: "Página de apresentação", icon: Globe, onSelect: () => navigate("/") },
@@ -185,7 +185,7 @@ function AppShell() {
 
       <header className="sticky top-0 z-30 border-b border-rule bg-bg">
         <div className="mx-auto flex h-14 max-w-[1080px] items-center gap-6 px-4 sm:px-6 md:h-16">
-          <NavLink to="/mes" aria-label="Finance — início">
+          <NavLink to="/mes" aria-label="Cacau — início">
             <Brand />
           </NavLink>
 

@@ -1,5 +1,6 @@
 import { AlertCircle, ArrowLeft, CircleCheck, MailCheck } from "lucide-react";
 import { Link } from "react-router";
+import { BrandMark, BrandSignature, BrandWord } from "@/components/layout/Brand";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { cn } from "@/lib/cn";
 import { useTheme } from "@/lib/theme";
@@ -30,9 +31,10 @@ export function AuthShell({ eyebrow, title, children }) {
       </div>
 
       <header className="flex items-center justify-between px-5 pt-5 sm:px-8">
-        <Link to="/" aria-label="Finance — início" className="flex items-center gap-2.5 text-[16px] font-[680] tracking-[-0.02em]">
-          <img src="/logo.svg" alt="" className="size-8 rounded-[9px]" />
-          Finance
+        <Link to="/" aria-label="Cacau — início" className="flex items-center gap-2.5 text-[16px] font-[680] tracking-[-0.02em]">
+          <BrandMark />
+          <BrandWord />
+          <BrandSignature className="hidden text-[11px] text-faint sm:inline" />
         </Link>
         <ThemeToggle className="size-10 border-ink/25! text-ink! hover:border-ink!" />
       </header>
@@ -44,7 +46,7 @@ export function AuthShell({ eyebrow, title, children }) {
               <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" aria-hidden />
               Voltar para o início
             </Link>
-            {eyebrow && <p className="label mb-2">{eyebrow}</p>}
+            {eyebrow && <p className="label mb-2 font-[600] text-cacau!">{eyebrow}</p>}
             <h1 className="display text-[28px]">{title}</h1>
             {children}
           </div>

@@ -54,7 +54,7 @@ export function TelegramSettings() {
       <Card>
         <CardHeader
           title="Lançar pelo Telegram"
-          description="Mande uma mensagem do seu jeito e o bot lança no Finance. Antes de salvar, ele mostra o resumo para você conferir."
+          description="Mande uma mensagem do seu jeito e o bot lança no Cacau. Antes de salvar, ele mostra o resumo para você conferir."
           actions={s.linked ? <Badge tone="positive">Conectado</Badge> : null}
         />
         <div className="flex flex-col gap-4 px-5 py-5">

@@ -1,5 +1,21 @@
 # finance-app · estado atual
 
+## Tarefa atual (2026-11-25, noite): Finance → Cacau · branch feat/cacau → main
+
+Pedido do usuário: renomear para **Cacau**, logo oficial (adesivo do landing-page), assinatura `<bycauazin/>`, abertura animada, e o visual: **manter o original do Finance trocando só o azul-marinho pelo carvão `#222222`; o verde continua igual; marrom `#694633` como detalhe (~10%)**. Ver DECISIONS.md (2026-11-25 · Visual do Cacau).
+
+Feito: tokens (index.css, --cacau), landing (painel "bolha" #2b2b2b, notas e moedas verdes, "sem planilha." marrom, pontinhos e rótulos marrons), nome CACAU (BrandWord, DM Serif Display, escolhida pelo usuário) + <bycauazin/> no topo da landing, login e app; logo e ícones (fita marrom, interior verde, quadrado carvão); SiteIntro; textos Finance→Cacau em front/back/docs; endereço cacaubc.vercel.app nos prints e no telegram-setup.
+Testes: front 35 ok (rodar de C:\ maiúsculo, ver DECISIONS), lint sem erros, build ok; back 392 ok.
+Fonte do CACAU: DM Serif Display (opção 04 da página de fontes), em .brand-word e .intro-word.
+Depois do deploy (usuário): domínio cacaubc.vercel.app na Vercel, APP_ORIGIN, webhook do Telegram (npm run telegram:setup ou scripts/telegram-setup.js), nome do bot no BotFather.
+
+## Anotações do usuário (2026-11-25) · a fazer
+
+1. **Escolher a logo.** Decidir estilo e paleta na página de estudo (https://claude.ai/artifact/DReu3JXyue83X4RCfkNGvs): selo com cor fixa x seguir o site, traçado/fita engrossada, nome "bycauazin" e monograma "BC". O usuário cola a escolha no chat e aí aplica nos projetos.
+2. **Animação de entrada no site.** Ao abrir o site, uma animação de abertura. Em aberto: cada projeto com uma animação diferente, ou a mesma animação com as cores de cada um.
+3. **Tela de carregamento.** Enquanto o site carrega, a logo no meio da tela com um indicador de carregamento animado e bonito.
+4. **Transição de janela.** Animação ao trocar de tela/janela no Finance. O routine-app já tem (keyframes em `routine-front/src/index.css`: dialog-in, slide-from-right/left); usar como referência.
+
 
 ## Ponto de retomada (2026-11-25, tarde)
 

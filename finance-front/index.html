@@ -3,18 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="Finance — gestão financeira pessoal · bycauazin" />
+    <meta name="description" content="Cacau — gestão financeira pessoal · bycauazin" />
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="theme-color" content="#101b33" />
-    <link rel="icon" href="/favicon.ico" sizes="48x48" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#222222" />
+    <link rel="icon" href="/favicon.ico?v=4" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4" />
     <!-- Installed app (PWA): the manifest is added by vite-plugin-pwa; on iPhone these open it full screen. -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Finance" />
-    <title>Finance · bycauazin</title>
+    <meta name="apple-mobile-web-app-title" content="Cacau" />
+    <title>Cacau · bycauazin</title>
     <script>
       // Resolve the theme before first paint (no flash). Preference: "light" | "dark" | "system".
       (function () {
@@ -23,7 +23,23 @@
         var dark = pref === "dark" || (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = dark ? "dark" : "light";
       })();
+      // Opening animation (src/components/layout/SiteIntro.jsx): on every load of the landing page (/),
+      // once per browser session elsewhere, never with reduced motion; ?intro forces it. data-intro is set before first paint; a 7 s timer frees the
+      // page if the JavaScript fails.
+      (function () {
+        try {
+          var d = document.documentElement, force = location.pathname === "/" || /[?&]intro\b/.test(location.search);
+          if (!force && (sessionStorage.getItem("cacau-intro") || matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+          d.setAttribute("data-intro", "on");
+          setTimeout(function () { d.removeAttribute("data-intro"); }, 7000);
+        } catch (e) {}
+      })();
     </script>
+    <!-- While the bundle loads, the intro's charcoal is already on screen (no flash of the page). -->
+    <style>
+      html[data-intro="on"], html[data-intro="on"] body { background: #222222; overflow: hidden; }
+      html[data-intro="on"] #root > :not(.intro) { visibility: hidden; }
+    </style>
   </head>
   <body>
     <div id="root"></div>

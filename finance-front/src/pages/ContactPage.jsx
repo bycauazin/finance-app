@@ -33,7 +33,7 @@ export function ContactPage() {
       return;
     }
     setError("");
-    const text = `Olá, Cauã! ${name.trim() ? `Aqui é ${name.trim()}. ` : ""}[Finance · ${topic}]\n\n${message.trim()}`;
+    const text = `Olá, Cauã! ${name.trim() ? `Aqui é ${name.trim()}. ` : ""}[Cacau · ${topic}]\n\n${message.trim()}`;
     window.open(`${WHATSAPP}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   };
 
@@ -47,7 +47,7 @@ export function ContactPage() {
             <span className="panel-shade" aria-hidden />
             <div className="mx-auto max-w-[1180px] px-5 pt-32 pb-16 sm:px-8 md:pt-40 md:pb-20">
               <p className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-ink/20 bg-paper-2/85 px-3.5 py-1.5 text-[12.5px] font-[560]">
-                <span className="size-1.5 rounded-full bg-accent" aria-hidden /> Contato
+                <span className="size-1.5 rounded-full bg-cacau" aria-hidden /> Contato
               </p>
               <h1 data-calm className="max-w-[720px] text-[42px] leading-[1] font-[520] tracking-[-0.035em] sm:text-[60px]">
                 <span className="rise-line" style={{ "--d": "100ms" }}>
@@ -58,7 +58,7 @@ export function ContactPage() {
                 </span>
               </h1>
               <p data-calm className="mt-6 max-w-[480px] text-[16.5px] leading-relaxed text-ink/80 animate-[fade-up_700ms_ease_400ms_backwards]">
-                Quem responde é o Cauã, que fez o Finance. Normalmente no mesmo dia.
+                Quem responde é o Cauã, que fez o Cacau. Normalmente no mesmo dia.
               </p>
             </div>
           </div>
@@ -96,7 +96,7 @@ export function ContactPage() {
                 onChange={(e) => setMessage(e.target.value)}
                 rows={6}
                 maxLength={1500}
-                placeholder="Conte o que aconteceu ou o que você gostaria de ver no Finance."
+                placeholder="Conte o que aconteceu ou o que você gostaria de ver no Cacau."
                 className={cn(field, "resize-y")}
                 aria-invalid={!!error}
                 aria-describedby={error ? "contact-error" : undefined}

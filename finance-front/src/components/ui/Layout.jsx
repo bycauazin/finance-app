@@ -12,7 +12,7 @@ export function PageHeader({ eyebrow, title, description, actions }) {
     <header className="flex flex-col gap-3 pb-1">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          {eyebrow && <p className="label mb-0.5">{eyebrow}</p>}
+          {eyebrow && <p className="label mb-0.5 font-[600] text-cacau!">{eyebrow}</p>}
           <h1 className="flex items-center gap-1.5 text-[22px] font-[640] tracking-[-0.02em] md:text-[26px]">
             {title}
             {description && <HelpButton open={showHelp} onClick={() => setShowHelp((v) => !v)} about={title} />}

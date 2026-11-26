@@ -86,7 +86,7 @@ export function ToastProvider({ children }) {
 
   // The app just reloaded into a new version (src/lib/pwa.js).
   useEffect(() => {
-    if (takeUpdatedNotice()) push("success", "Atualizado. Você está na versão mais nova do Finance.");
+    if (takeUpdatedNotice()) push("success", "Atualizado. Você está na versão mais nova do Cacau.");
   }, [push]);
 
   const toast = useMemo(() => ({ success: (m) => push("success", m, takeRecentAction()), error: (m) => push("error", m) }), [push]);

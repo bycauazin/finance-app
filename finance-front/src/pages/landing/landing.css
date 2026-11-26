@@ -1,8 +1,8 @@
-@import "@fontsource-variable/bricolage-grotesque/index.css";
+/* Bricolage Grotesque is loaded globally in index.css (the CACAU wordmark uses it too). */
 
 /* Landing and contact page only (loaded with their chunk). */
 
-/* The highlighted words of a title: a characterful grotesque, bold, in the accent (lime). */
+/* The highlighted words of a title: a characterful grotesque, bold, in the accent (green). */
 .accent-word {
   font-family: "Bricolage Grotesque Variable", var(--font-sans);
   font-style: normal;
@@ -10,15 +10,20 @@
   letter-spacing: -0.035em;
   color: var(--accent);
 }
+/* A second highlight in cacau brown, used sparingly (the 10% detail). */
+.accent-word.accent-cacau {
+  color: var(--cacau);
+}
 
-/* The panel of the hero, the final call and the sign-in screens: navy in the dark theme
-   (and wherever data-theme="dark" is forced), creme in the light theme. */
+/* The panel of the hero, the final call and the sign-in screens: a charcoal "bubble" a step
+   lighter than the page in the dark theme (and wherever data-theme="dark" is forced), creme
+   in the light theme. (The class keeps its old name, navy-panel.) */
 .navy-panel {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   border-radius: var(--radius-sm);
-  background: #14213d;
+  background: #2b2b2b;
   color: #f4ede0;
 }
 .navy-panel .panel-shade {
@@ -27,8 +32,8 @@
   z-index: -2;
   pointer-events: none;
   background:
-    linear-gradient(90deg, rgb(20 33 61 / 0.96) 0%, rgb(20 33 61 / 0.82) 46%, rgb(20 33 61 / 0.55) 100%),
-    linear-gradient(0deg, rgb(20 33 61 / 0.9), transparent 45%);
+    linear-gradient(90deg, rgb(43 43 43 / 0.96) 0%, rgb(43 43 43 / 0.82) 46%, rgb(43 43 43 / 0.55) 100%),
+    linear-gradient(0deg, rgb(43 43 43 / 0.9), transparent 45%);
 }
 /* Layers: app screen (-3) < navy shade (-2) < floating banknotes (-1, in front so they keep their color) < text. */
 /* The app screen behind the hero, blurred and faded: the "photo" of the background. */
@@ -61,14 +66,14 @@
 }
 /* Final call: the shade darkens (or lightens) only the top and sides. */
 .navy-panel .panel-shade.panel-shade-center {
-  background: radial-gradient(70% 90% at 50% 100%, transparent, rgb(20 33 61 / 0.85));
+  background: radial-gradient(70% 90% at 50% 100%, transparent, rgb(43 43 43 / 0.85));
 }
 [data-theme="light"] .navy-panel:not([data-theme="dark"]) .panel-shade.panel-shade-center {
   background: radial-gradient(70% 90% at 50% 100%, transparent, rgb(251 247 240 / 0.85));
 }
 /* Sign-in screens: the shade keeps the middle (the form) calm. */
 .navy-panel .panel-shade.panel-shade-auth {
-  background: radial-gradient(60% 70% at 50% 45%, rgb(20 33 61 / 0.55), rgb(20 33 61 / 0.94));
+  background: radial-gradient(60% 70% at 50% 45%, rgb(43 43 43 / 0.55), rgb(43 43 43 / 0.94));
 }
 [data-theme="light"] .navy-panel:not([data-theme="dark"]) .panel-shade.panel-shade-auth {
   background: radial-gradient(60% 70% at 50% 45%, rgb(251 247 240 / 0.5), rgb(244 237 224 / 0.92));
