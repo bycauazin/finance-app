@@ -127,6 +127,18 @@ describe("CSRF protection", () => {
     expect(evil.status).toBe(403);
   });
 
+  it("accepts the address the request was sent to (a new domain before APP_ORIGIN changes)", async () => {
+    const { agent } = await createLoggedInUser();
+    const sameHost = await agent.post("/api/v1/auth/logout").set("Host", "cacaubc.vercel.app").set("Origin", "https://cacaubc.vercel.app");
+    expect(sameHost.status).toBe(204);
+  });
+
+  it("rejects an origin whose host differs from the request's", async () => {
+    const { agent } = await createLoggedInUser();
+    const res = await agent.post("/api/v1/auth/logout").set("Host", "cacaubc.vercel.app").set("Origin", "https://cacaubc.vercel.app.evil.example");
+    expect(res.status).toBe(403);
+  });
+
   it("rejects form-encoded bodies", async () => {
     const { agent } = await createLoggedInUser();
     const res = await agent
