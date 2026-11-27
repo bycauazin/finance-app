@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byAccount, byCategory, sortCommitments, cardInvoices, commitmentsEnding, dailySpending, monthSubscriptions, punctuality, repeatedByCategory, spendingLines, upcomingBills } from "./insights";
+import { byAccount, byCategory, cardOneOffLines,sortCommitments, cardInvoices, commitmentsEnding, dailySpending, monthSubscriptions, punctuality, repeatedByCategory, spendingLines, upcomingBills } from "./insights";
 
 const line = (over) => ({ kind: "EXPENSE", source: "ONE_OFF", status: "PAID", name: "x", icon: "tag", color: "#000", amountCents: 1000, dueDate: null, paidAt: null, accountId: null, ...over });
 
@@ -73,6 +73,21 @@ describe("categories in the reports", () => {
     const rows = repeatedByCategory(lines, categories);
     expect(rows.map((r) => [r.label, r.count, r.cents])).toEqual([["Lanches e delivery", 3, 6600]]);
     expect(rows[0].lines.map((l) => l.name)).toEqual(["iFood", "Pastel", "Pastel"]);
+  });
+
+  it("counts card purchases in 1x in the month they were made, next to Pix", () => {
+    const cards = [{
+      name: "Nubank",
+      purchases: [
+        { description: "Lanche", icon: "utensils", color: "#e0843c", categoryId: "snacks", totalCents: 7000, installmentCount: 1, purchaseDate: "2026-11-20" },
+        { description: "Tênis", icon: "shirt", color: "#c00", categoryId: "snacks", totalCents: 30_000, installmentCount: 3, purchaseDate: "2026-11-21" },
+        { description: "Lanche antigo", icon: "utensils", color: "#e0843c", categoryId: "snacks", totalCents: 2000, installmentCount: 1, purchaseDate: "2026-10-30" },
+      ],
+    }];
+    const lines = [...spendingLines([line({ name: "Pastel", categoryId: "snacks", amountCents: 1600, paidAt: "2026-11-09" })]), ...cardOneOffLines(cards, "2026-11")];
+    const rows = repeatedByCategory(lines, categories);
+    expect(rows.map((r) => [r.label, r.count, r.cents])).toEqual([["Lanches e delivery", 2, 8600]]);
+    expect(rows[0].lines.map((l) => [l.name, l.card ?? null])).toEqual([["Pastel", null], ["Lanche", "Nubank"]]);
   });
 
   it("lists subscriptions (card + fixed bills in Assinaturas) and splits card invoices", () => {

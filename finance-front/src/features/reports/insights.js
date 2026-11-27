@@ -131,10 +131,23 @@ function leafOf(line, byId) {
 }
 
 /**
- * Purchases paid on the spot (Pix/débito/dinheiro) that happened more than
- * once in the month, per category (Lanches e delivery, Uber e 99…): how many
- * times and how much in total, with the purchases themselves. Debt payments
- * stay out.
+ * Card purchases paid in one go (1x) made in month `ym`, as spending lines
+ * dated on the purchase day: an "avulso" of this month even though the
+ * invoice is paid in the next one. `cards` from GET /cards.
+ */
+export function cardOneOffLines(cards = [], ym) {
+  return cards.flatMap((c) =>
+    (c.purchases ?? [])
+      .filter((p) => p.installmentCount === 1 && p.purchaseDate?.slice(0, 7) === ym && p.totalCents > 0)
+      .map((p) => ({ name: p.description, icon: p.icon, color: p.color, amountCents: p.totalCents, categoryId: p.categoryId ?? null, source: "CARD", card: c.name, date: p.purchaseDate, cardOneOff: true, group: groupOfIcon(p.icon) })),
+  );
+}
+
+/**
+ * Purchases of a single go (Pix/débito/dinheiro, and card purchases in 1x
+ * from cardOneOffLines) that happened more than once in the month, per
+ * category (Lanches e delivery, Uber e 99…): how many times and how much in
+ * total, with the purchases themselves. Debt payments stay out.
  * @returns {{ key: string, label: string, icon: string, color: string, cents: number, count: number, lines: object[] }[]}
  */
 export function repeatedByCategory(lines, categories = [], minCount = 2) {
@@ -142,7 +155,7 @@ export function repeatedByCategory(lines, categories = [], minCount = 2) {
   const debts = categories.find((c) => c.name === "Dívidas e empréstimos")?.id;
   const map = new Map();
   for (const l of lines) {
-    if (l.source !== "ONE_OFF" || (debts && l.categoryId === debts)) continue;
+    if ((l.source !== "ONE_OFF" && !l.cardOneOff) || (debts && l.categoryId === debts)) continue;
     const leaf = leafOf(l, byId);
     const row = map.get(leaf.key) ?? { ...leaf, cents: 0, count: 0, lines: [] };
     row.cents += l.amountCents;

@@ -5,7 +5,62 @@
  * With registerType "autoUpdate", a new version takes over and the page
  * reloads by itself. A flag kept for that reload lets the toast say "Atualizado".
  */
+import { useEffect, useState } from "react";
+
 const UPDATED_KEY = "finance-pwa-updated";
+
+/**
+ * Chrome/Android fire "beforeinstallprompt" once, early, when the app can be
+ * installed. It is kept here so a button can show the install prompt later
+ * (Safari on iPhone never fires it: there it is Compartilhar → Tela de Início).
+ */
+let deferredPrompt = null;
+const listeners = new Set();
+const notify = () => listeners.forEach((fn) => fn());
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    notify();
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredPrompt = null;
+    notify();
+  });
+}
+
+/** Opened as the installed app (home screen icon), not in the browser. */
+export function isStandalone() {
+  return window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+
+/** Which install steps to show: "ios", "android" or "desktop". */
+export function platform() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "ios";
+  if (/Android/i.test(ua)) return "android";
+  return "desktop";
+}
+
+/** { canPrompt, install } — install() opens the browser's own "Instalar app" dialog. */
+export function useInstallPrompt() {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const fn = () => setTick((t) => t + 1);
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }, []);
+  async function install() {
+    const prompt = deferredPrompt;
+    if (!prompt) return false;
+    prompt.prompt();
+    const { outcome } = await prompt.userChoice;
+    deferredPrompt = null;
+    notify();
+    return outcome === "accepted";
+  }
+  return { canPrompt: Boolean(deferredPrompt), install };
+}
 
 export function startPwa() {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;

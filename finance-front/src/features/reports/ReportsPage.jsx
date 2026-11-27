@@ -29,6 +29,7 @@ import {
   categoryChange,
   monthSubscriptions,
   repeatedByCategory,
+  cardOneOffLines,
   spendingLines,
   upcomingBills,
 } from "./insights";
@@ -185,7 +186,10 @@ export function ReportsPage() {
       : null;
     const upcoming = upcomingBills(items, detail.data.carryOver, 50).length;
     const paidFrom = byAccount(items, accounts.data ?? []).length;
-    const repeated = repeatedByCategory(lines, categories);
+    const repeated = repeatedByCategory(
+      [...lines, ...cardOneOffLines(cards.data ?? [], month)],
+      categories,
+    );
     const subs = monthSubscriptions(items, categories);
     const invoices = cardInvoices(items);
     return (

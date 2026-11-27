@@ -1,5 +1,9 @@
 # finance-app · estado atual
 
+## Em andamento (2026-11-26, noite) · não commitado
+
+- "O que mais se repete" conta compras 1x no cartão no mês da compra (cardOneOffLines). Nova aba Configurações → Instalar app (InstallSettings.jsx, useInstallPrompt em lib/pwa.js). Testes 36 ok, lint e build ok. Falta: usuário testar no celular depois do deploy; commit quando pedir.
+
 ## Ponto de retomada (2026-11-26, madrugada)
 
 - Cacau no ar em https://cacaubc.vercel.app (financebycauazin.vercel.app redireciona com 308). main em f8c05ef.

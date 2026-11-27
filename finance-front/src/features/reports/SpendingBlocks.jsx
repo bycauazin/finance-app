@@ -39,7 +39,7 @@ export function UncategorizedNotice({ lines, month, isCurrent }) {
 export function RepeatedSpending({ rows }) {
   const [open, setOpen] = useState(null);
   return (
-    <Section icon={Repeat2} title="O que mais se repete" help="Compras no Pix, débito ou dinheiro feitas mais de uma vez no mês, por categoria. Toque numa linha para ver cada compra.">
+    <Section icon={Repeat2} title="O que mais se repete" help="Compras avulsas (Pix, débito, dinheiro ou cartão à vista) feitas mais de uma vez no mês, por categoria. A compra no cartão conta no mês em que foi feita, mesmo sendo paga na fatura seguinte. Toque numa linha para ver cada compra.">
       {rows.length ? (
         <LimitedList items={rows}>
           {(r) => {
@@ -60,7 +60,7 @@ export function RepeatedSpending({ rows }) {
                 {isOpen && (
                   <div className="border-t border-dashed border-rule bg-sunk/50 px-4 pt-1 pb-1 animate-[fade-up_160ms_ease-out] md:px-5">
                     <LimitedList items={r.lines} limit={6} plain>
-                      {(l, i) => <LineRow key={`${l.name}-${i}`} line={{ ...l, source: null }} />}
+                      {(l, i) => <LineRow key={`${l.name}-${i}`} line={{ ...l, source: l.cardOneOff ? "CARD" : null }} />}
                     </LimitedList>
                   </div>
                 )}

@@ -1,4 +1,4 @@
-import { CircleHelp, CreditCard, Gauge, HandCoins, History, Repeat, Send, ShieldCheck, Tags, UserRound, Users, Wallet } from "lucide-react";
+import { CircleHelp, CreditCard, Gauge, HandCoins, History, Repeat, Send, ShieldCheck, Smartphone, Tags, UserRound, Users, Wallet } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
@@ -12,6 +12,7 @@ const TABS = [
   { to: "/configuracoes/contas", label: "Contas e caixinhas", icon: Wallet },
   { to: "/configuracoes/metas", label: "Metas", icon: Gauge },
   { to: "/configuracoes/telegram", label: "Telegram", icon: Send },
+  { to: "/configuracoes/instalar", label: "Instalar app", icon: Smartphone },
   { to: "/configuracoes/perfil", label: "Perfil e senha", icon: UserRound },
   { to: "/configuracoes/seguranca", label: "Segurança", icon: ShieldCheck },
   { to: "/configuracoes/categorias", label: "Categorias", icon: Tags },

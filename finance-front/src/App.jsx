@@ -56,6 +56,7 @@ const router = createBrowserRouter([
               { path: "contas", lazy: page(() => import("@/features/accounts/AccountsPage"), "ManageAccountsPage") },
               { path: "metas", lazy: page(() => import("@/features/settings/BudgetSettings"), "BudgetSettings") },
               { path: "telegram", lazy: page(() => import("@/features/settings/TelegramSettings"), "TelegramSettings") },
+              { path: "instalar", lazy: page(() => import("@/features/settings/InstallSettings"), "InstallSettings") },
               { path: "perfil", lazy: page(() => import("@/features/settings/ProfileSettings"), "ProfileSettings") },
               { path: "seguranca", lazy: page(() => import("@/features/settings/SecuritySettings"), "SecuritySettings") },
               { path: "categorias", lazy: page(() => import("@/features/categories/CategoriesSettings"), "CategoriesSettings") },
