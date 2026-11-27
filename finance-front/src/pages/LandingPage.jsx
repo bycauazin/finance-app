@@ -1,7 +1,10 @@
-import { ArrowLeftRight, ArrowRight, CreditCard, Download, EyeOff, HandCoins, KeyRound, Monitor, PiggyBank, Repeat, RotateCcw, Send, ShieldCheck, Smartphone, Target, TrendingDown, Wallet } from "lucide-react";
+import SproutIcon from "@/components/ui/SproutIcon";
+import { ArrowLeftRight, ArrowRight, CheckCheck, CreditCard, Download, EyeOff, HandCoins, KeyRound, Link2, MessageCircle, Monitor, PiggyBank, Repeat, RotateCcw, Send, ShieldCheck, Smartphone, Target, TrendingDown, Wallet } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { SLOGAN } from "@/components/layout/Brand";
 import { DemoButton } from "@/components/ui/DemoButton";
+import { GrowthVine } from "@/components/ui/GrowthVine";
 import { SectionRail } from "@/components/ui/SectionRail";
 import { cn } from "@/lib/cn";
 import { useTheme } from "@/lib/theme";
@@ -98,10 +101,16 @@ function Hero() {
                 organizado e
               </span>
               <span className="rise-line" style={{ "--d": "440ms" }}>
-                <em className="accent-word accent-cacau">sem planilha.</em>
+                <em className="accent-word">sem planilha.</em>
               </span>
             </h1>
-            <p className="mt-6 max-w-[470px] text-[16px] leading-relaxed text-ink/80 animate-[fade-up_700ms_ease_650ms_backwards] sm:mt-7 sm:text-[17px]">
+            <p className="mt-6 flex max-w-[520px] flex-wrap items-center gap-x-2 gap-y-1 text-[15px] animate-[fade-up_700ms_ease_600ms_backwards] sm:mt-7 sm:text-[16.5px]">
+              <span className="inline-flex items-center gap-1.5 font-[620] whitespace-nowrap text-cacau">
+                <SproutIcon className="size-[18px] shrink-0" /> {SLOGAN}
+              </span>
+              <span className="text-ink/70">Cada real guardado é uma semente.</span>
+            </p>
+            <p className="mt-3 max-w-[470px] text-[16px] leading-relaxed text-ink/80 animate-[fade-up_700ms_ease_650ms_backwards] sm:text-[17px]">
               Contas fixas, cartão, salário e cada gasto do dia num lugar só. E para lançar um gasto, basta mandar uma mensagem no Telegram.
             </p>
             <div className="mt-7 flex flex-row flex-wrap items-center gap-2.5 animate-[fade-up_700ms_ease_800ms_backwards] sm:mt-9 sm:gap-3">
@@ -141,9 +150,9 @@ function Hero() {
 // ───────── Telegram (focal) ─────────
 
 const BOT_STEPS = [
-  ["01", "Conecte uma vez", "Em Configurações, um toque abre o bot já ligado à sua conta."],
-  ["02", "Escreva do seu jeito", "“gastei 35 no almoço”, “paguei 22 de uber ontem”, “recebi 200 do freela”."],
-  ["03", "Confira e salve", "O bot mostra o resumo antes de lançar. Errou? Corrige ali mesmo."],
+  [Link2, "Conecte uma vez", "Em Configurações, um toque abre o bot já ligado à sua conta."],
+  [MessageCircle, "Escreva do seu jeito", "“gastei 35 no almoço”, “paguei 22 de uber ontem”, “recebi 200 do freela”."],
+  [CheckCheck, "Confira e salve", "O bot mostra o resumo antes de lançar. Errou? Corrige ali mesmo."],
 ];
 
 /** Messages already on screen when the phone appears; the rest of the conversation plays. */
@@ -212,14 +221,16 @@ function Telegram() {
             no Cacau.
           </p>
           <ol className="order-3 flex flex-col sm:mt-10 lg:order-none">
-            {BOT_STEPS.map(([n, title, text], i) => (
+            {BOT_STEPS.map(([Icon, title, text], i) => (
               <li
-                key={n}
+                key={title}
                 data-reveal
                 className="feature-row grid grid-cols-[40px_1fr] gap-3 border-t border-rule py-3.5 last:border-b sm:grid-cols-[52px_1fr] sm:gap-4 sm:py-5"
                 style={{ "--reveal-delay": `${120 + i * 90}ms` }}
               >
-                <span className="feature-num font-mono text-[13px] text-cacau transition-colors">{n}</span>
+                <span className="feature-num grid size-9 place-items-center rounded-sm bg-accent-soft text-accent transition-colors">
+                  <Icon className="size-[18px]" strokeWidth={1.9} aria-hidden />
+                </span>
                 <span>
                   <span className="block text-[16px] font-[600] sm:text-[17px]">{title}</span>
                   <span className="mt-1 block text-[14px] leading-relaxed text-muted sm:text-[14.5px]">{text}</span>
@@ -423,7 +434,7 @@ const FEATURES = [
   ["Entradas e saídas", "Salário, contas e gastos numa lista que você marca como pago.", ArrowLeftRight],
   ["Contas fixas", "Aluguel, internet e assinaturas entram sozinhas todo mês.", Repeat],
   ["Cartões e parcelas", "Cada parcela cai na fatura certa, com o limite à vista.", CreditCard],
-  ["Reserva e investimentos", "Caixinhas, investimentos e a meta da reserva de emergência.", PiggyBank],
+  ["Reserva e investimentos", "Caixinhas e investimentos para ver a reserva crescer, mês a mês.", PiggyBank],
   ["Empréstimos e dívidas", "Quanto falta pagar, para quem e quando vence.", HandCoins],
   ["Metas do mês", "50/30/20 ou do seu jeito, com uma nota para cada mês fechado.", Target],
 ];
@@ -506,7 +517,7 @@ function FinalCall() {
             Comece pelo <em className="accent-word">mês de hoje.</em>
           </h2>
           <p className="mt-5 max-w-[440px] text-[16px] leading-relaxed text-ink/80">
-            Cadastre as contas fixas uma vez e acompanhe o resto no dia a dia, pelo app ou pelo Telegram.
+            Plante a primeira semente: cadastre as contas fixas uma vez e acompanhe o resto no dia a dia, pelo app ou pelo Telegram.
           </p>
           <div className="mt-8 flex w-full flex-col justify-center gap-3 sm:mt-9 sm:w-auto sm:flex-row sm:flex-wrap">
             <StartButton className="w-full sm:w-auto" />
@@ -547,6 +558,7 @@ export function LandingPage() {
       <FloatingActions />
       <MoneyTrail />
       {/* "the content" for the fits-beside rule: the 1180px column, not the full-width bands */}
+      <GrowthVine fitSelector="#telegram > *" />
       <SectionRail fitSelector="#telegram > *" />
     </div>
   );

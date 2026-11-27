@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { useOpenDemo } from "@/auth/useOpenDemo";
 import { Menu } from "@/components/ui/Menu";
+import { GrowthVine } from "@/components/ui/GrowthVine";
 import { SectionRail } from "@/components/ui/SectionRail";
 import { HelpLauncher, TourProvider, useTour } from "@/features/tour/Tour";
 import { cn } from "@/lib/cn";
@@ -186,8 +187,8 @@ function AppShell() {
 
       <header className="sticky top-0 z-30 border-b border-rule bg-bg">
         <div className="mx-auto flex h-14 max-w-[1080px] items-center gap-6 px-4 sm:px-6 md:h-16">
-          <NavLink to="/mes" aria-label="Cacau — início">
-            <Brand />
+          <NavLink to="/mes" aria-label="Cacau — início" className="min-w-0">
+            <Brand slogan />
           </NavLink>
 
           <DesktopNav />
@@ -202,6 +203,7 @@ function AppShell() {
         </div>
       </header>
 
+      <GrowthVine rootRef={mainRef} />
       <SectionRail rootRef={mainRef} />
       <main ref={mainRef} id="conteudo" className="mx-auto w-full max-w-[1080px] px-4 pt-5 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 md:pt-9 md:pb-20">
         <div key={`${section}|${hidden}`} data-tour="page" className="page-enter">

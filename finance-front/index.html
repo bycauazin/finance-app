@@ -7,8 +7,8 @@
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#222222" />
     <link rel="icon" href="/favicon.ico?v=5" sizes="48x48" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=5" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=5" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=6" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6" />
     <!-- Installed app (PWA): the manifest is added by vite-plugin-pwa; on iPhone these open it full screen. -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -28,6 +28,7 @@
       // page if the JavaScript fails.
       (function () {
         try {
+          if (/[?&]carregando/.test(location.search)) return; // loading screen test (src/main.jsx)
           var d = document.documentElement, force = location.pathname === "/" || /[?&]intro\b/.test(location.search);
           if (!force && (sessionStorage.getItem("cacau-intro") || matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
           d.setAttribute("data-intro", "on");
@@ -40,9 +41,56 @@
       html[data-intro="on"], html[data-intro="on"] body { background: #222222; overflow: hidden; }
       html[data-intro="on"] #root > :not(.intro) { visibility: hidden; }
     </style>
+    <!-- Loading screen (same markup as src/components/layout/LoadingScreen.jsx): the logo inside a
+         turning green ring and three seeds that sprout in turn. Styles live here so it shows before the
+         bundle; it fades in after 180 ms so a fast load never flashes it. -->
+    <style>
+      .boot { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: #f4ede0; animation: boot-in 260ms ease-out 180ms backwards; }
+      [data-theme="dark"] .boot { background: #222222; }
+      .boot-stack { display: flex; flex-direction: column; align-items: center; gap: 26px; }
+      .boot-ring { position: relative; display: grid; place-items: center; width: 124px; height: 124px; }
+      .boot-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: boot-spin 1.4s linear infinite; }
+      .boot-track { stroke: #e2d7c4; }
+      .boot-arc { stroke: #4f7f00; stroke-dasharray: 60 327; animation: boot-arc 1.4s ease-in-out infinite; }
+      [data-theme="dark"] .boot-track { stroke: #383838; }
+      [data-theme="dark"] .boot-arc { stroke: #c8f25a; }
+      .boot-logo { height: 64px; width: auto; animation: boot-breathe 2.8s ease-in-out infinite; }
+      .boot-logo.is-dark, [data-theme="dark"] .boot-logo.is-light { display: none; }
+      [data-theme="dark"] .boot-logo.is-dark { display: block; }
+      .boot-seeds { display: flex; gap: 9px; }
+      .boot-seeds i { width: 7px; height: 9px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #694633; animation: boot-seed 1.4s ease-in-out infinite; }
+      [data-theme="dark"] .boot-seeds i { background: #b8865f; }
+      .boot-seeds i:nth-child(2) { animation-delay: 0.18s; }
+      .boot-seeds i:nth-child(3) { animation-delay: 0.36s; }
+      .boot-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      @keyframes boot-in { from { opacity: 0; } }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+      @keyframes boot-arc { 0% { stroke-dasharray: 20 327; } 50% { stroke-dasharray: 170 327; } 100% { stroke-dasharray: 20 327; stroke-dashoffset: -327; } }
+      @keyframes boot-breathe { 50% { transform: scale(0.94); } }
+      @keyframes boot-seed { 0%, 100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-6px) scale(1.15); background: #4f7f00; } }
+      [data-theme="dark"] .boot-seeds i { animation-name: boot-seed-dark; }
+      @keyframes boot-seed-dark { 0%, 100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-6px) scale(1.15); background: #c8f25a; } }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-ring svg, .boot-arc { animation: none; }
+        .boot-arc { stroke-dasharray: 90 327; }
+        .boot-logo, .boot-seeds i { animation-duration: 4s; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="status">
+        <div class="boot-stack">
+          <div class="boot-ring">
+            <svg viewBox="0 0 124 124" aria-hidden="true"><circle class="boot-track" cx="62" cy="62" r="52" fill="none" stroke-width="3" /><circle class="boot-arc" cx="62" cy="62" r="52" fill="none" stroke-width="3" stroke-linecap="round" /></svg>
+            <img class="boot-logo is-light" src="/logo-sticker-light.svg?v=6" alt="" width="30" height="64" />
+            <img class="boot-logo is-dark" src="/logo-sticker.svg?v=6" alt="" width="30" height="64" />
+          </div>
+          <div class="boot-seeds" aria-hidden="true"><i></i><i></i><i></i></div>
+          <span class="boot-sr">Carregando o Cacau…</span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -1,3 +1,4 @@
+import SproutIcon from "@/components/ui/SproutIcon";
 import { cn } from "@/lib/cn";
 
 /**
@@ -11,11 +12,11 @@ import { cn } from "@/lib/cn";
 export function BrandMark({ onBrand = false, className }) {
   // cn() does not resolve conflicts: the default height only applies when none is given.
   const size = cn(!/(^|\s)h-/.test(className ?? "") && "h-10", "w-auto shrink-0", className);
-  if (onBrand) return <img src="/logo-sticker.svg?v=4" alt="" width={19} height={40} className={size} />;
+  if (onBrand) return <img src="/logo-sticker.svg?v=6" alt="" width={19} height={40} className={size} />;
   return (
     <>
-      <img src="/logo-sticker-light.svg?v=4" alt="" width={19} height={40} className={cn(size, "dark:hidden")} />
-      <img src="/logo-sticker.svg?v=4" alt="" width={19} height={40} className={cn(size, "hidden dark:block")} />
+      <img src="/logo-sticker-light.svg?v=6" alt="" width={19} height={40} className={cn(size, "dark:hidden")} />
+      <img src="/logo-sticker.svg?v=6" alt="" width={19} height={40} className={cn(size, "hidden dark:block")} />
     </>
   );
 }
@@ -35,13 +36,37 @@ export function BrandWord({ className }) {
   return <span className={cn("brand-word", className)}>Cacau</span>;
 }
 
-/** Wordmark: logo + CACAU, signed <bycauazin/>. */
-export function Brand({ className, signature = true, onBrand = false }) {
+/** The slogan that ties the name to the idea: cacau is a seed, money grows when you plant it. */
+export const SLOGAN = "Plante hoje, colha amanhã.";
+
+export function BrandSlogan({ className }) {
   return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <BrandMark onBrand={onBrand} />
+    <span className={cn("brand-slogan inline-flex min-w-0 items-center gap-1", className)}>
+      <SproutIcon className="size-3.5 shrink-0" />
+      <span className="truncate">{SLOGAN}</span>
+    </span>
+  );
+}
+
+/** Wordmark: logo + CACAU, signed <bycauazin/>; with `slogan`, the slogan on a second line. */
+export function Brand({ className, signature = true, onBrand = false, slogan = false }) {
+  const word = (
+    <>
       <BrandWord className="text-[17px]" />
       {signature && <BrandSignature className="hidden text-[11px] text-faint sm:inline" />}
+    </>
+  );
+  return (
+    <span className={cn("inline-flex min-w-0 items-center gap-2.5", className)}>
+      <BrandMark onBrand={onBrand} />
+      {slogan ? (
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="flex items-center gap-2.5 leading-none">{word}</span>
+          <BrandSlogan className="text-[11.5px] leading-none text-muted" />
+        </span>
+      ) : (
+        word
+      )}
     </span>
   );
 }

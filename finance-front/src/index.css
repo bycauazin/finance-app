@@ -47,6 +47,7 @@
   --highlight-soft: rgb(79 127 0 / 0.05);
   --focus-ring: rgb(79 127 0 / 0.3);
   --cacau: #694633;
+  --leaf: #6f9a3e; /* decoration only (GrowthVine): the vivid green stays for money */
 
   --paid: #0f7a6e;
   --paid-soft: rgb(15 122 110 / 0.1);
@@ -81,7 +82,8 @@
   --highlight: rgb(200 242 90 / 0.17);
   --highlight-soft: rgb(200 242 90 / 0.06);
   --focus-ring: rgb(200 242 90 / 0.4);
-  --cacau: #b07f60;
+  --cacau: #b8865f;
+  --leaf: #89b978;
 
   --paid: #3cc9b0;
   --paid-soft: rgb(60 201 176 / 0.13);
@@ -759,4 +761,92 @@ input::-ms-clear {
 @media (prefers-reduced-motion: reduce) {
   .rail, .rail .rail-item, .rail .rail-active svg { animation: none !important; }
   .rail .rail-marker, .rail .rail-tip, .rail .rail-progress span, .rail button { transition: none; }
+}
+
+/* GrowthVine (left side, mirrors the rail): a cacau seedling that grows with the scroll.
+   Stem in cacau, leaves in --leaf (an olive, not the money green), a pod at the end. */
+.vine {
+  position: fixed;
+  top: 50%;
+  left: 38px;
+  z-index: 25;
+  width: 2px;
+  height: min(56vh, 480px);
+  transform: translateY(-50%);
+  pointer-events: none;
+  animation: rail-in 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.vine-track,
+.vine-stem {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+}
+.vine-track {
+  background: var(--rule);
+}
+.vine-stem {
+  background: var(--cacau);
+  transform-origin: top;
+  transition: transform 120ms linear;
+}
+.vine-seed {
+  position: absolute;
+  left: 50%;
+  width: 7px;
+  height: 9px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: var(--cacau);
+  transform: translate(-50%, -50%);
+  transition: top 120ms linear;
+}
+.vine-leaf {
+  position: absolute;
+  width: 20px;
+  height: 13px;
+  fill: var(--leaf);
+  transform: translateY(-50%) scale(0);
+  transition: transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.vine-leaf[data-side="right"] {
+  left: 1px;
+  transform-origin: left center;
+}
+.vine-leaf[data-side="left"] {
+  right: 1px;
+  transform-origin: right center;
+}
+.vine-leaf-on[data-side="right"] {
+  transform: translateY(-50%) rotate(-20deg) scale(1);
+}
+.vine-leaf-on[data-side="left"] {
+  transform: translateY(-50%) rotate(20deg) scale(1);
+}
+.vine-rib {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+.vine-pod {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 14px;
+  height: 22px;
+  fill: var(--cacau);
+  transform: translate(-50%, -30%) scale(0);
+  transform-origin: top center;
+  transition: transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.vine-pod-on {
+  transform: translate(-50%, -30%) scale(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vine,
+  .vine * {
+    animation: none;
+    transition: none;
+  }
 }

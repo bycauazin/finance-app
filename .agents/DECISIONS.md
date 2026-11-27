@@ -31,3 +31,12 @@ O vitest do finance-front falha em todos os arquivos ("reading 'config'") quando
 
 ## 2026-11-25 · Visual do Cacau
 Decisão do usuário: manter o visual original do Finance e trocar só o azul-marinho pelo carvão `#222222`; o verde continua igual (lima no escuro, `#4f7f00` no claro); marrom cacau `#694633` só como detalhe (~10%: nome CACAU, "by" da assinatura, pontinhos dos marcadores, "sem planilha."). No escuro o texto marrom usa `#b07f60` (o `#694633` não lê sobre carvão). Logo adesivo: contorno bege, fita marrom, interior verde.
+
+## 2026-11-26 · Marrom por tema e tela de carregamento
+Decisão do usuário: o marrom escuro `#694633` fica só no tema claro. No escuro (e em toda superfície carvão: abertura, ícones do app, aba no tema escuro do sistema), texto e fita da logo usam o marrom claro `#b8865f`. O verde vivo continua reservado para dinheiro. A tela de carregamento (logo + anel verde + três sementes) fica inline no index.html e em LoadingScreen.jsx. A metáfora de plantar/colher entra só em momentos pontuais (metas, carregamento, telas vazias, mês fechado), nunca nos nomes do menu.
+
+### 2026-11-26 23:32 · claude
+Marrom escuro só no tema claro; no escuro #b8865f. Tela de carregamento inline no index.html.
+
+## 2026-11-27 · Título da landing todo em verde
+Pedido do usuário: "sem planilha." volta para o verde (como "dinheiro"); o marrom fica no slogan "Plante hoje, colha amanhã." logo abaixo. Slogan fixo (não frase do dia), também embaixo do nome no cabeçalho do app.

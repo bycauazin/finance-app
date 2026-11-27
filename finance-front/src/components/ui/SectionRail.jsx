@@ -31,7 +31,7 @@ const BY_WORD = [
 ];
 
 /** The page's stops: marked blocks, or else its top-level cards (".sheet") with their titles. */
-function findSections(root) {
+export function findSections(root) {
   const marked = [...root.querySelectorAll("[data-rail]")];
   if (marked.length) return marked.map((el) => ({ el, label: el.dataset.rail, icon: el.dataset.railIcon }));
   return [...root.querySelectorAll(".sheet")]

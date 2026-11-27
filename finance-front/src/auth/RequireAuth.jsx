@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router";
-import { ErrorState, Spinner } from "@/components/ui/States";
+import { LoadingScreen } from "@/components/layout/LoadingScreen";
+import { ErrorState } from "@/components/ui/States";
 import { OFFLINE_MESSAGE } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
 
@@ -12,11 +13,7 @@ export function RequireAuth() {
   const location = useLocation();
 
   if (status === "loading") {
-    return (
-      <div className="grid min-h-dvh place-items-center">
-        <Spinner label="Verificando sessão…" />
-      </div>
-    );
+    return <LoadingScreen label="Verificando sessão…" />;
   }
   // No network when the app opened (installed app, offline): say so instead of sending to the login.
   if (status === "offline") {

@@ -2,14 +2,16 @@ import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { AuthProvider } from "@/auth/AuthProvider";
 import { RequireAuth } from "@/auth/RequireAuth";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Spinner } from "@/components/ui/States";
+import { LoadingScreen } from "@/components/layout/LoadingScreen";
 import { ToastProvider } from "@/components/ui/Toast";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 
 /** Loads a route's component on demand (one chunk per screen). */
 const page = (loader, exportName) => async () => ({ Component: (await loader())[exportName] });
 
-const router = createBrowserRouter([
+// While a screen's code loads on the first visit: the logo loading screen.
+const router = createBrowserRouter(
+  [
   // Public presentation: always shown at "/", signed in or not (no personal data on it).
   { path: "/", lazy: page(() => import("@/pages/LandingPage"), "LandingPage") },
   { path: "/contato", lazy: page(() => import("@/pages/ContactPage"), "ContactPage") },
@@ -25,7 +27,7 @@ const router = createBrowserRouter([
     ? [{
         path: "/dev/inicio/:month?",
         lazy: page(() => import("@/features/month/MonthLayoutPreview"), "MonthPreviewGate"),
-        HydrateFallback: () => <Spinner className="p-10" />,
+        HydrateFallback: LoadingScreen,
         children: [{
           element: <AppLayout />,
           children: [{ index: true, lazy: page(() => import("@/features/month/MonthLayoutPreview"), "MonthLayoutPreview") }],
@@ -37,7 +39,7 @@ const router = createBrowserRouter([
     children: [
       {
         element: <AppLayout />,
-        HydrateFallback: () => <Spinner className="p-10" />,
+        HydrateFallback: LoadingScreen,
         children: [
           { path: "mes", lazy: page(() => import("@/features/month/MonthPage"), "MonthPage") },
           { path: "mes/:month", lazy: page(() => import("@/features/month/MonthPage"), "MonthPage") },
@@ -76,7 +78,8 @@ const router = createBrowserRouter([
       },
     ],
   },
-]);
+  ].map((route) => ({ HydrateFallback: LoadingScreen, ...route })),
+);
 
 export function App() {
   return (

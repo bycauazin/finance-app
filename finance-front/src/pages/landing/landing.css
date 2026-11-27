@@ -10,11 +10,6 @@
   letter-spacing: -0.035em;
   color: var(--accent);
 }
-/* A second highlight in cacau brown, used sparingly (the 10% detail). */
-.accent-word.accent-cacau {
-  color: var(--cacau);
-}
-
 /* The panel of the hero, the final call and the sign-in screens: a charcoal "bubble" a step
    lighter than the page in the dark theme (and wherever data-theme="dark" is forced), creme
    in the light theme. (The class keeps its old name, navy-panel.) */
@@ -273,8 +268,8 @@
   inset-inline: 0;
   top: -1px;
   height: 2px;
-  transform: scaleX(0);
-  transform-origin: left;
+  /* Its right end rides with the coin's center (same timing as coin-across), so it never runs ahead. */
+  transform: translateX(calc(-100% - 27px));
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 70%, transparent) 70%, var(--accent));
   opacity: 0;
 }
@@ -301,7 +296,9 @@
   opacity: 0;
 }
 .coin-run.is-running .coin-run-line {
-  animation: coin-line calc(var(--roll) + 0.9s) linear forwards;
+  animation:
+    coin-line var(--roll) linear forwards,
+    coin-line-fade calc(var(--roll) + 0.9s) linear forwards;
 }
 .coin-run.is-running .coin-run-track {
   animation: coin-across var(--roll) linear forwards;
@@ -320,10 +317,14 @@
   96% { opacity: 1; }
   100% { transform: translateX(calc(100% + 44px)); opacity: 0; }
 }
+/* coin center = -44px + 17px + (100% + 88px) × progress → line end = that, from -100% */
 @keyframes coin-line {
-  0% { transform: scaleX(0); opacity: 1; }
-  74% { transform: scaleX(1); opacity: 1; }
-  100% { transform: scaleX(1); opacity: 0; }
+  0% { transform: translateX(calc(-100% - 27px)); }
+  100% { transform: translateX(61px); }
+}
+@keyframes coin-line-fade {
+  0%, 79% { opacity: 1; }
+  100% { opacity: 0; }
 }
 @keyframes coin-pop {
   0% { transform: translate(0, 0) rotate(0) scale(0.5); opacity: 0; }
