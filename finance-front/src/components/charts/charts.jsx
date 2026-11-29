@@ -34,6 +34,13 @@ export function AreaChart({ data, valueKey, labelKey = "m", width = 520, height 
   const pts = data.map((d, i) => [x(i), y(d[valueKey])]);
   const line = smooth(pts);
   const area = `${line} L${x(data.length - 1)},${height - pad.b} L${x(0)},${height - pad.b} Z`;
+  // Months in the red: everything under zero (line, area, points, values) turns red.
+  const hasNegative = lo < 0;
+  const zeroY = Math.min(Math.max(y(0), 0), height);
+  const zeroAt = zeroY / height;
+  // With negatives the fill goes from the line to the zero line (green above, red below).
+  const toZero = `${line} L${x(data.length - 1)},${zeroY} L${x(0)},${zeroY} Z`;
+  const tone = (v) => (v < 0 ? "var(--late)" : "var(--accent)");
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
@@ -46,6 +53,21 @@ export function AreaChart({ data, valueKey, labelKey = "m", width = 520, height 
           <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.38" />
           <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
         </linearGradient>
+        <linearGradient id={`fill-red-${id}`} x1="0" x2="0" y1={zeroY} y2={height - pad.b} gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="var(--late)" stopOpacity="0.32" />
+          <stop offset="100%" stopColor="var(--late)" stopOpacity="0.04" />
+        </linearGradient>
+        {/* Line color: green above zero, red below (hard stop at the zero line) */}
+        <linearGradient id={`stroke-${id}`} x1="0" x2="0" y1="0" y2={height} gradientUnits="userSpaceOnUse">
+          <stop offset={zeroAt} stopColor="var(--accent)" />
+          <stop offset={zeroAt} stopColor="var(--late)" />
+        </linearGradient>
+        <clipPath id={`above-${id}`}>
+          <rect x="0" y="0" width={width} height={zeroY} />
+        </clipPath>
+        <clipPath id={`below-${id}`}>
+          <rect x="0" y={zeroY} width={width} height={Math.max(height - zeroY, 0)} />
+        </clipPath>
         <filter id={`glow-${id}`} x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="3" />
         </filter>
@@ -61,8 +83,16 @@ export function AreaChart({ data, valueKey, labelKey = "m", width = 520, height 
           strokeDasharray="3 5"
         />
       ))}
-      <path d={area} fill={`url(#fill-${id})`} className="chart-fade" />
-      <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" pathLength="1" className="chart-draw" />
+      {hasNegative ? (
+        <>
+          <path d={toZero} fill={`url(#fill-${id})`} clipPath={`url(#above-${id})`} className="chart-fade" />
+          <path d={toZero} fill={`url(#fill-red-${id})`} clipPath={`url(#below-${id})`} className="chart-fade" />
+          <line x1={pad.l} x2={width - pad.r} y1={zeroY} y2={zeroY} stroke="var(--late)" strokeOpacity="0.45" strokeDasharray="4 4" />
+        </>
+      ) : (
+        <path d={area} fill={`url(#fill-${id})`} className="chart-fade" />
+      )}
+      <path d={line} fill="none" stroke={hasNegative ? `url(#stroke-${id})` : "var(--accent)"} strokeWidth="2.5" strokeLinecap="round" pathLength="1" className="chart-draw" />
       {pts.map(([px, py], i) => (
         <g
           key={i}
@@ -72,9 +102,9 @@ export function AreaChart({ data, valueKey, labelKey = "m", width = 520, height 
           opacity={active === undefined || active === i ? 1 : 0.55}
         >
           {onPick && <rect x={px - 24} y={pad.t - 20} width={48} height={height - pad.t + 20} fill="transparent" />}
-          <circle cx={px} cy={py} r="7" fill="var(--accent)" opacity="0.55" filter={`url(#glow-${id})`} />
-          <circle cx={px} cy={py} r="4.2" fill="var(--paper)" stroke="var(--accent)" strokeWidth="2.4" />
-          <text x={px} y={py - 13} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"} fontSize="11.5" fontWeight="600" fill="var(--ink)" className="tabular-nums">
+          <circle cx={px} cy={py} r="7" fill={tone(values[i])} opacity="0.55" filter={`url(#glow-${id})`} />
+          <circle cx={px} cy={py} r="4.2" fill="var(--paper)" stroke={tone(values[i])} strokeWidth="2.4" />
+          <text x={px} y={py - 13} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"} fontSize="11.5" fontWeight="600" fill={values[i] < 0 ? "var(--late)" : "var(--ink)"} className="tabular-nums">
             {format(data[i][valueKey])}
           </text>
           <text x={px} y={height - 6} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"} fontSize="11" fill="var(--muted)">

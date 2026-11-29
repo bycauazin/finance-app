@@ -1,10 +1,10 @@
 # finance-app · estado atual
 
-## Em andamento (2026-11-28) · empréstimos visíveis · não commitado
+## Publicado (2026-11-28) · empréstimos visíveis · main em 59cad92
 
 - Pedido: empréstimos na tela Início e em Meu dinheiro → Dívidas (junto de "quem eu devo"); botão visível para quitar as últimas parcelas (valor da parcela, quanto paguei, desconto nos juros registrado); empréstimo sempre separado de cartão.
 - Feito (só front): LoansBoard.jsx (lista + ações, variant page/section) e loan-totals.js; LoansPage virou cabeçalho + LoansBoard; botão "Quitar últimas parcelas" em cada empréstimo ativo (PrepayDialog com verb="Quitar"); quadro "Desconto nos juros". DebtsTab.jsx: total devido (pessoas + empréstimos) + DebtsSection + LoansBoard section (#emprestimos). Início: atalho "Empréstimos: faltam R$…" e grupos "Cartões" e "Empréstimos" separados no Para pagar. Relatórios: quadros Cartões e Empréstimos separados (Metrics aceita 5 itens).
-- Testes front 36 ok, build ok, lint sem avisos novos. Falta: usuário conferir no navegador/celular; commit quando pedir.
+- Testes front 36 ok, build ok, lint sem avisos novos. Publicado na main (59cad92). Falta: usuário conferir no site depois do deploy.
 
 ## Em andamento (2026-11-26, noite) · não commitado
 
