@@ -33,7 +33,7 @@ function dateLabel(item) {
   if (!item.dueDate) return null;
   const day = Number(item.dueDate.slice(8));
   if (item.kind === "SALARY") return `cai dia ${day}`;
-  if (item.kind !== "EXPENSE") return `entrou dia ${day}`;
+  if (item.kind !== "EXPENSE") return item.status === "PENDING" ? `cai dia ${day}` : `entrou dia ${day}`;
   if (["RECURRING", "CARD_INVOICE", "LOAN"].includes(item.source)) return `vence dia ${day}`;
   return `gasto dia ${day}`;
 }

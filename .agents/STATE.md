@@ -1,5 +1,10 @@
 # finance-app · estado atual
 
+## Publicado (2026-11-28) · entrada prevista (a receber)
+
+- Bug: entrada extra com data futura (13º em 18/12, lançado em 28/11) era gravada como recebida e somava no saldo na hora. Agora: data futura → linha PENDING "a receber" (Entrada rápida, formulário do mês e bot do Telegram); entra na previsão (summary.extras.plannedCents, balanceCents, "+ A receber"); o saldo só muda no "Recebi". Servidor recusa criar item pago com data futura (422 em paidAt). Saída rápida com data futura vira "a pagar". Empréstimo recebido e compra de desejo exigem data de hoje ou anterior.
+- Testes: back 397 ok (+2 integração em months.test.js, +1 unitário), front 36 ok, build ok. Sem migração.
+
 ## Publicado (2026-11-28) · empréstimos visíveis · main em 59cad92
 
 - Pedido: empréstimos na tela Início e em Meu dinheiro → Dívidas (junto de "quem eu devo"); botão visível para quitar as últimas parcelas (valor da parcela, quanto paguei, desconto nos juros registrado); empréstimo sempre separado de cartão.

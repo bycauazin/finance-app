@@ -319,7 +319,7 @@ export function ReportsPage() {
                   })}
                   income={
                     nowRow.summary.salary.plannedCents +
-                    nowRow.summary.extras.receivedCents
+                    (nowRow.summary.extras.plannedCents ?? nowRow.summary.extras.receivedCents)
                   }
                   budget={budget}
                   toPayCount={

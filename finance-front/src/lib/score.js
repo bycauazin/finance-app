@@ -65,7 +65,7 @@ export function scoreLabel(score) {
  */
 export function monthScore(summary, budget = DEFAULT_BUDGET, reserveCents = 0) {
   const b = { ...DEFAULT_BUDGET, ...budget };
-  const income = summary.salary.plannedCents + summary.extras.receivedCents;
+  const income = summary.salary.plannedCents + (summary.extras.plannedCents ?? summary.extras.receivedCents);
   if (income <= 0) return null;
   const src = summary.expenses.bySource;
   const needs = src.recurring + src.loans;

@@ -61,9 +61,12 @@ function Segmented({ value, onChange, options, label }) {
 
 /**
  * The everyday shortcut: "Saída" (money out) or "Entrada" (money in).
- * - Saída no Pix/débito → a line of the month, already paid from the account.
+ * - Saída no Pix/débito → a line of the month, already paid from the account
+ *   (dated ahead: a bill "a pagar" on that day; the account moves when paid).
  * - Saída no crédito → a purchase on the card (1x or installments), it goes to the invoices.
- * - Entrada (dinheiro) → extra income, already received in the account.
+ * - Entrada (dinheiro) → extra income, already received in the account
+ *   (dated ahead: "a receber" on that day, counted in the forecast; the
+ *   account moves only when you tap "Recebi").
  * The benefit account (Caju) is a normal account here: pick it in "Entrou em" /
  * "Saiu de" — its credit counts as income, its purchases as spending.
  * - Entrada (empréstimo) → money from a loan / FGTS advance: in the account,
@@ -124,6 +127,9 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
   const perInstallment = credit && count > 1 && amountMode === "installment";
   const totalCents = perInstallment ? amount * count : amount;
   const parts = useMemo(() => (credit ? splitInstallments(totalCents, count) : []), [credit, totalCents, count]);
+  // A date still ahead: nothing moved yet, so the line is "a receber" / "a pagar".
+  const ahead = !credit && /^\d{4}-\d{2}-\d{2}$/.test(date) && date > today();
+  const aheadDay = ahead ? `${date.slice(8, 10)}/${date.slice(5, 7)}` : "";
   const firstInvoice = credit && card && /^\d{4}-\d{2}-\d{2}$/.test(date) ? invoiceMonthFor(date, card.closingDay, card.dueDay) : null;
 
   async function submit(e) {
@@ -133,6 +139,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
     if (amount <= 0) fieldErrors.amountCents = "Informe o valor.";
     if (!name.trim()) fieldErrors.name = loanIn ? "De onde veio? Ex.: Empréstimo Nubank" : income ? "De onde veio? Ex.: Freela" : "Com o que gastou? Ex.: Mercado";
     if (credit && !card) fieldErrors.cardId = "Escolha o cartão.";
+    if (ahead && (loanIn || wish)) fieldErrors.date = loanIn ? "Registre o empréstimo no dia em que o dinheiro entrou." : "Use o dia em que comprou.";
     if (Object.keys(fieldErrors).length) return setErrors(fieldErrors);
 
     const description = name.trim();
@@ -164,14 +171,13 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
             icon,
             color,
             categoryId: category?.id ?? null,
-            paid: true,
-            paidAt: date,
-            accountId: accountId || null,
+            ...(ahead ? { paid: false } : { paid: true, paidAt: date, accountId: accountId || null }),
             wishId: wish?.id,
           },
         });
         const account = usableAccounts.find((a) => a.id === accountId);
-        toast.success(`${loanIn ? "Empréstimo" : income ? "Entrada" : "Saída"} de ${formatBRL(amount)} registrad${loanIn ? "o" : "a"}${account ? ` ${income ? "no" : "do"} ${account.name}` : ""}.`);
+        if (ahead) toast.success(income ? `Entrada de ${formatBRL(amount)} a receber em ${aheadDay}.` : `Conta de ${formatBRL(amount)} a pagar em ${aheadDay}.`);
+        else toast.success(`${loanIn ? "Empréstimo" : income ? "Entrada" : "Saída"} de ${formatBRL(amount)} registrad${loanIn ? "o" : "a"}${account ? ` ${income ? "no" : "do"} ${account.name}` : ""}.`);
       }
       onSaved();
       onClose();
@@ -345,7 +351,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
             )}
           </>
         ) : (
-          usableAccounts.length > 1 && (
+          usableAccounts.length > 1 && !ahead && (
             <Field label={income ? "Entrou em" : "Saiu de"}>
               {(a11y) => (
                 <Select {...a11y} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
@@ -361,7 +367,7 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
           )
         )}
 
-        <Field label="Data" error={errors.date}>
+        <Field label="Data" error={errors.date} hint={income && !loanIn ? "Ainda vai cair? Use o dia previsto: fica a receber." : undefined}>
           {(a11y) => <Input {...a11y} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
         </Field>
 
@@ -385,6 +391,16 @@ export function QuickEntryDialog({ open, onClose, onSaved, mode, accounts, cards
             <>
               Soma ao saldo de <strong className="text-ink">{usableAccounts.find((a) => a.id === accountId)?.name}</strong>. Não conta como renda: fica fora do salário e dos extras. As parcelas você cadastra em Empréstimos.
             </>
+          ) : ahead && !loanIn && !wish ? (
+            income ? (
+              <>
+                Fica <strong className="text-ink">a receber</strong> no dia {aheadDay} e já entra na previsão do mês. O saldo só muda quando você marcar <strong className="text-ink">Recebi</strong>.
+              </>
+            ) : (
+              <>
+                Fica <strong className="text-ink">a pagar</strong> no dia {aheadDay}. O saldo só muda quando você marcar como paga.
+              </>
+            )
           ) : credit ? (
             "Informe o valor para ver em qual fatura entra."
           ) : usableAccounts.length === 0 ? (

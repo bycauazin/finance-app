@@ -147,11 +147,12 @@ class MonthService {
   }
 
   /** Lines, summary and — for the current month — bills left open in earlier months. */
-  /** "Sobra no mês" of today: everyday accounts + salary to come − bills to pay (this month's and the ones left open). */
+  /** "Sobra no mês" of today: everyday accounts + salary and extras to come − bills to pay (this month's and the ones left open). */
   async leftThisMonth(userId) {
     const [accounts, month] = await Promise.all([AccountService.list(userId, {}), this.get(userId, currentYearMonth())]);
     const availableCents = accounts.items.filter((a) => a.isActive && a.group === "available").reduce((t, a) => t + a.currentBalanceCents, 0);
-    const toReceiveCents = Math.max(0, month.summary.salary.plannedCents - month.summary.salary.receivedCents);
+    const { salary, extras } = month.summary;
+    const toReceiveCents = Math.max(0, salary.plannedCents - salary.receivedCents) + Math.max(0, extras.plannedCents - extras.receivedCents);
     const carryCents = month.carryOver
       .filter((i) => i.kind === "EXPENSE" && i.status === "PENDING")
       .reduce((t, i) => t + Math.max(0, i.amountCents - (i.advancedCents ?? 0)), 0);
@@ -292,6 +293,10 @@ class MonthService {
     return withTransaction(async (tx) => {
       const paid = input.paid ?? false;
       const paidAt = paid ? (input.paidAt ?? input.dueDate ?? todayIn()) : null;
+      // Money that has not happened yet cannot be paid/received: send it as pending (a pagar / a receber).
+      if (paidAt && paidAt > todayIn()) {
+        throw new ValidationError("A data ainda não chegou.", { paidAt: "Para uma data futura, registre como a receber ou a pagar." });
+      }
       const accountId = paid ? await AccountService.resolvePaymentAccount(userId, input.accountId, { tx }) : null;
       const item = await MonthItemDao.create(
         userId,

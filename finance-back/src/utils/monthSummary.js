@@ -2,7 +2,9 @@
  * Month summary:
  *   balance = everything that came in (salary + extras + loans received) − bills
  *   result  = salary − bills only (does the salary alone cover the month?)
- * Extras and loans count only once received (never forecast).
+ * Extras count as planned, like the salary: a one-off income dated ahead
+ * ("5 aulas, R$ 250 no dia 18") stays PENDING (a receber) and already counts
+ * in the month's forecast. Loans received count only once received.
  * Pure function: easy to test and reuse in reports.
  *
  * @param {{ kind: string, status: string, amountCents: number, dueDate: string | null }[]} items
@@ -14,7 +16,8 @@ export function summarizeMonth(items, today, advancesOut = []) {
 
   const salaries = active.filter((i) => i.kind === "SALARY");
   const expenses = active.filter((i) => i.kind === "EXPENSE");
-  const extras = active.filter((i) => i.kind === "EXTRA_INCOME" && i.status === "PAID");
+  const extras = active.filter((i) => i.kind === "EXTRA_INCOME");
+  const extrasReceived = extras.filter((i) => i.status === "PAID");
   const loansIn = active.filter((i) => i.kind === "LOAN_RECEIVED" && i.status === "PAID");
 
   const pendingExpenses = expenses.filter((i) => i.status === "PENDING");
@@ -55,7 +58,8 @@ export function summarizeMonth(items, today, advancesOut = []) {
       },
       paidCount: expenses.length - pendingExpenses.length,
     },
-    extras: { receivedCents: sum(extras) },
+    /** One-off income: planned = all of it (pending ones are "a receber"), received = already in. */
+    extras: { plannedCents: sum(extras), receivedCents: sum(extrasReceived) },
     /** Loans / FGTS advances received: cash in, never part of the result. */
     loansReceived: { receivedCents: sum(loansIn) },
     /** Salary minus the month's bills (negative = salary alone does not cover them). */

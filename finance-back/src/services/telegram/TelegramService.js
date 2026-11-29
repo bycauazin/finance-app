@@ -485,8 +485,8 @@ class TelegramService {
           icon: d.icon,
           color: d.color,
           categoryId: d.categoryId,
-          paid: true,
-          paidAt: d.date,
+          // A date still ahead becomes a line to pay / to receive (the money did not move yet).
+          ...(d.date <= todayIn() ? { paid: true, paidAt: d.date } : { paid: false }),
           // null = "no account" for the service; undefined = the primary account.
           accountId: d.accountId ?? undefined,
           wishId: d.kind === "EXPENSE" ? (d.wishId ?? undefined) : undefined,

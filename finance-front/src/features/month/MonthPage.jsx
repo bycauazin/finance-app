@@ -20,7 +20,7 @@ import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
 import { sumShown } from "@/lib/amounts";
 import { monthBills, monthLeftover } from "@/lib/amounts";
-import { monthLeft } from "@/lib/month-left";
+import { monthLeft, toReceive } from "@/lib/month-left";
 import { ripple } from "@/lib/ripple";
 import { currentMonth, isYearMonth, monthLabel, monthShort } from "@/lib/months";
 import { useApi } from "@/lib/use-api";
@@ -362,7 +362,7 @@ export function MonthPage({ monthPath = "/mes" }) {
 
   // Month at a glance: received so far, still to receive, bills left.
   const inCents = s ? s.salary.receivedCents + s.extras.receivedCents + (s.loansReceived?.receivedCents ?? 0) : 0;
-  const toReceiveCents = s ? Math.max(0, s.salary.plannedCents - s.salary.receivedCents) : 0;
+  const toReceiveCents = s ? toReceive(s) : 0;
   const pendingCount = s ? s.expenses.count - s.expenses.paidCount : 0;
   // Hero: the primary account big; other everyday accounts beside it, never summed into it.
   const otherAccounts = (accounts.data ?? []).filter((a) => a.isActive && !a.isPrimary && (a.group === "available" || a.group === "benefit"));
@@ -749,7 +749,9 @@ export function MonthPage({ monthPath = "/mes" }) {
                 ) : (
                   <div className="border-t border-rule-strong bg-sunk py-3">
                     <TotalLine label="Salário" cents={s.salary.plannedCents} />
-                    {s.extras.receivedCents > 0 && <TotalLine label="+ Extras recebidos" cents={s.extras.receivedCents} tone="paid" />}
+                    {s.extras.plannedCents > 0 && (
+                      <TotalLine label={s.extras.plannedCents > s.extras.receivedCents ? "+ Extras (recebidos e a receber)" : "+ Extras recebidos"} cents={s.extras.plannedCents} tone="paid" />
+                    )}
                     {s.loansReceived?.receivedCents > 0 && <TotalLine label="+ Empréstimos recebidos" cents={s.loansReceived.receivedCents} tone="paid" />}
                     <TotalLine label="− Contas do mês" cents={monthBills(s)} />
                     <TotalLine label={monthLeftover(s) < 0 ? "Falta no mês" : "Sobra no mês"} cents={monthLeftover(s)} strong tone={monthLeftover(s) < 0 ? "late" : "paid"} />

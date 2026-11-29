@@ -26,7 +26,7 @@ const schema = z.object({
 
 const PRESETS = {
   EXPENSE: { title: "Gasto avulso", icon: "receipt", color: colorForIcon("receipt"), dateLabel: "Vencimento", placeholder: "Ex.: Conserto, presente" },
-  EXTRA_INCOME: { title: "Entrada extra", icon: "laptop", color: colorForIcon("laptop"), dateLabel: "Recebido em", placeholder: "Ex.: Freela, venda" },
+  EXTRA_INCOME: { title: "Entrada extra", icon: "laptop", color: colorForIcon("laptop"), dateLabel: "Data (recebido ou previsto)", placeholder: "Ex.: Freela, venda" },
   LOAN_RECEIVED: { title: "Empréstimo recebido", icon: "hand-coins", color: colorForIcon("hand-coins"), dateLabel: "Recebido em", placeholder: "Ex.: Empréstimo Nubank" },
 };
 
@@ -89,7 +89,8 @@ export function ItemFormDialog({ open, onClose, onSaved, month, kind = "EXPENSE"
             color: values.color,
             categoryId: cat.categoryId,
             // Extras are recorded when the money arrives.
-            ...(isExtra ? { paid: true, paidAt: values.date || defaultDate(month) } : {}),
+            // Extras already received are paid on that day; dated ahead they stay "a receber" (loans need a past date).
+            ...(isExtra && (effectiveKind === "LOAN_RECEIVED" || (values.date || defaultDate(month)) <= today()) ? { paid: true, paidAt: values.date || defaultDate(month) } : {}),
           },
         });
         toast.success(isExtra ? "Entrada registrada." : "Gasto adicionado.");

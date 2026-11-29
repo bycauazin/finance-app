@@ -302,3 +302,39 @@ describe("required #15: isolation", () => {
     expect((await alice.month("2026-01")).items[0].status).toBe("PENDING");
   });
 });
+
+describe("one-off income planned ahead (a receber)", () => {
+  // "Dei 5 aulas, R$ 250 cai no dia 18 do mês que vem."
+  const next = addMonthsToYearMonth(currentYearMonth(), 1);
+  const lessons = (overrides = {}) => ({ kind: "EXTRA_INCOME", name: "5 aulas", amountCents: 25_000, dueDate: `${next}-18`, icon: "laptop", color: "#3fae74", ...overrides });
+
+  it("stays pending: counts in that month's forecast and moves no money until 'Recebi'", async () => {
+    const t = await setup();
+    await t.post("/accounts", sampleAccount({ initialBalanceCents: 100_000, initialBalanceDate: "2026-01-01" }));
+    const res = await t.post(`/months/${next}/items`, lessons());
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ status: "PENDING", paidAt: null });
+    expect(await t.balance()).toBe(100_000);
+
+    const m = await t.month(next);
+    expect(m.summary.extras).toEqual({ plannedCents: 25_000, receivedCents: 0 });
+    expect(m.summary.balanceCents).toBe(25_000);
+    // it is a one-off: nothing the month after
+    expect((await t.month(addMonthsToYearMonth(next, 1))).items.filter((i) => i.kind === "EXTRA_INCOME")).toHaveLength(0);
+
+    // the day it arrives: "Recebi" puts it in the account
+    expect((await t.post(`/month-items/${res.body.data.id}/pay`, {})).status).toBe(200);
+    expect(await t.balance()).toBe(125_000);
+    expect((await t.month(next)).summary.extras).toEqual({ plannedCents: 25_000, receivedCents: 25_000 });
+  });
+
+  it("refuses to create it as already received with a date that has not come yet", async () => {
+    const t = await setup();
+    await t.post("/accounts", sampleAccount({ initialBalanceCents: 100_000, initialBalanceDate: "2026-01-01" }));
+    const res = await t.post(`/months/${next}/items`, lessons({ paid: true, paidAt: `${next}-18` }));
+    expect(res.status).toBe(422);
+    expect(res.body.fields).toHaveProperty("paidAt");
+    expect(await t.balance()).toBe(100_000);
+    expect((await t.month(next)).items.filter((i) => i.kind === "EXTRA_INCOME")).toHaveLength(0);
+  });
+});

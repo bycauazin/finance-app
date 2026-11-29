@@ -43,6 +43,13 @@ describe("summarizeMonth", () => {
     expect(s.extras.receivedCents).toBe(30_000);
   });
 
+  it("a one-off income planned ahead (pending) counts in the forecast, not as received", () => {
+    const s = summarizeMonth([item("SALARY", 1000), item("EXPENSE", 400), item("EXTRA_INCOME", 250), item("EXTRA_INCOME", 50, "PAID")], "2026-11-11");
+    expect(s.extras).toEqual({ plannedCents: 30_000, receivedCents: 5_000 });
+    expect(s.balanceCents).toBe(100_000 + 30_000 - 40_000);
+    expect(s.resultCents).toBe(60_000); // still salary − bills only
+  });
+
   it("ignores skipped items and pending salary is still planned", () => {
     const s = summarizeMonth(
       [item("SALARY", 1931), item("EXPENSE", 100), item("EXPENSE", 50, "SKIPPED")],
