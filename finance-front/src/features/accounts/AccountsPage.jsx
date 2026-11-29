@@ -19,7 +19,7 @@ import { coverageText } from "@/lib/score";
 import { currentMonth } from "@/lib/months";
 import { useApi } from "@/lib/use-api";
 import { useAuth } from "@/auth/AuthProvider";
-import { DebtsSection } from "@/features/debts/DebtsSection";
+import { DebtsTab } from "@/features/debts/DebtsTab";
 import { SavingsTab } from "./SavingsTab";
 import { AccountFormDialog } from "./AccountFormDialog";
 import { GROUPS, accountTypeLabel } from "./account-types";
@@ -154,7 +154,7 @@ export function AccountsPage({ manage = false }) {
   const closeMove = () => setMove({ type: null, account: null, toId: null });
   const { user } = useAuth();
   // Meu dinheiro has three tabs; #dividas / #investimentos open one directly.
-  const [tab, setTab] = useState(() => (typeof window !== "undefined" && window.location.hash === "#dividas" ? "debts" : window.location.hash === "#investimentos" ? "savings" : "accounts"));
+  const [tab, setTab] = useState(() => (typeof window !== "undefined" && ["#dividas", "#emprestimos"].includes(window.location.hash) ? "debts" : window.location.hash === "#investimentos" ? "savings" : "accounts"));
   const [newType, setNewType] = useState(null);
 
   async function patch(account, body, message) {
@@ -274,7 +274,7 @@ export function AccountsPage({ manage = false }) {
             />
           )}
 
-          {!manage && tab === "debts" && <DebtsSection accounts={accounts} onChanged={reload} />}
+          {!manage && tab === "debts" && <DebtsTab accounts={accounts} onChanged={reload} />}
 
           {(manage || tab === "accounts") && (
           <>

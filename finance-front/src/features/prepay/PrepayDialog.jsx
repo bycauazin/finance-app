@@ -22,10 +22,11 @@ const pctOf = (part, whole) => (whole > 0 ? Math.round((part / whole) * 1000) / 
  *   title: string, path: string, count: number,
  *   candidates: { number: number, month: string, amountCents: number }[],
  *   note: React.ReactNode,
- *   accounts?: object[] // loans only: date + account the money left from
+ *   accounts?: object[], // loans only: date + account the money left from
+ *   verb?: string // button word: "Adiantar" (cards) or "Quitar" (loans)
  * }} props
  */
-export function PrepayDialog({ open, onClose, onSaved, title, path, count, candidates, note, accounts }) {
+export function PrepayDialog({ open, onClose, onSaved, title, path, count, candidates, note, accounts, verb = "Adiantar" }) {
   const toast = useToast();
   const usable = (accounts ?? []).filter((a) => a.isActive && a.group !== "benefit");
   const [selected, setSelected] = useState(1);
@@ -64,7 +65,8 @@ export function PrepayDialog({ open, onClose, onSaved, title, path, count, candi
       const body = { count: selected, paidCents };
       if (accounts) Object.assign(body, { date, accountId: accountId || null });
       const res = await api(path, { method: "POST", body });
-      toast.success(discountCents > 0 ? `Parcelas adiantadas com ${formatBRL(discountCents)} de desconto.` : "Parcelas adiantadas.");
+      const done = verb === "Quitar" ? "quitadas" : "adiantadas";
+      toast.success(discountCents > 0 ? `Parcelas ${done} com ${formatBRL(discountCents)} de desconto.` : `Parcelas ${done}.`);
       onSaved(res.data);
       onClose();
     } catch (error) {
@@ -87,7 +89,7 @@ export function PrepayDialog({ open, onClose, onSaved, title, path, count, candi
             Cancelar
           </Button>
           <Button type="submit" form="prepay-form" loading={saving} disabled={!candidates.length}>
-            Adiantar {selected} {selected === 1 ? "parcela" : "parcelas"}
+            {verb} {selected} {selected === 1 ? "parcela" : "parcelas"}
           </Button>
         </>
       }
@@ -154,7 +156,7 @@ export function PrepayDialog({ open, onClose, onSaved, title, path, count, candi
           </div>
         </div>
 
-        <Field label={mode === "paid" ? "Valor pago para adiantar" : "Desconto que você teve"} error={errors.amount}>
+        <Field label={mode === "paid" ? verb === "Quitar" ? "Quanto você pagou" : "Valor pago para adiantar" : "Desconto que você teve"} error={errors.amount}>
           {(a11y) => <MoneyInput {...a11y} value={amount} onChange={setAmount} />}
         </Field>
 

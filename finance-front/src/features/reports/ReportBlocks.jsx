@@ -81,7 +81,7 @@ export function LimitedList({ items, limit = LIST_LIMIT, grid = false, plain = f
 function MetricTile({ m }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className={cn("bg-paper px-3 py-3 md:px-5", m.icon && "flex items-start gap-3")}>
+    <div className={cn("bg-paper px-3 py-3 md:px-5", m.icon && "flex items-start gap-3", m.wide && "max-sm:col-span-2")}>
       {/* Icon on the left of the tile: only the drawing, in the color of its meaning */}
       {m.icon && <m.icon className={cn("mt-0.5 size-[26px] shrink-0 max-sm:size-[22px]", ICON_TONE[m.iconTone ?? m.tone ?? "accent"] ?? "text-accent")} strokeWidth={1.8} aria-hidden />}
       <div className="min-w-0">
@@ -97,11 +97,11 @@ function MetricTile({ m }) {
   );
 }
 
-/** A row of numbers: 2 per line on the phone, 4 on larger screens. */
+/** A row of numbers: 2 per line on the phone, 4 (or 5) on larger screens. `wide` spans the phone row. */
 export function Metrics({ items, label }) {
   return (
     <section className="sheet overflow-hidden" aria-label={label}>
-      <dl className="grid grid-cols-2 gap-px bg-rule sm:grid-cols-4">
+      <dl className={cn("grid grid-cols-2 gap-px bg-rule", items.length === 5 ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4")}>
         {items.map((m) => (
           <MetricTile key={m.label} m={m} />
         ))}

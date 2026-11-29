@@ -13,6 +13,7 @@ import { WishList } from "@/features/wishes/WishList";
 import { FirstSteps } from "@/features/help/FirstSteps";
 import { QuickEntryDialog } from "@/features/quick/QuickEntryDialog";
 import { LoanFormDialog } from "@/features/loans/LoanFormDialog";
+import { loanTotals } from "@/features/loans/loan-totals";
 import { RecurringFormDialog } from "@/features/recurring/RecurringFormDialog";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -265,6 +266,7 @@ export function MonthPage({ monthPath = "/mes" }) {
     window.history.replaceState(null, "", `#${PARTS.find((p) => p.key === key).hash}`);
   };
   const debts = useApi("/debts");
+  const loans = useApi("/loans");
 
   // Slide direction when changing months (set when navigating).
   const [direction, setDirection] = useState("none");
@@ -277,6 +279,7 @@ export function MonthPage({ monthPath = "/mes" }) {
     rules.reload();
     cards.reload();
     debts.reload();
+    loans.reload();
   };
 
   async function action(item, path, message) {
@@ -340,7 +343,9 @@ export function MonthPage({ monthPath = "/mes" }) {
   const salaries = items.filter((i) => i.kind === "SALARY");
   const bills = items.filter((i) => i.kind === "EXPENSE");
   const fixedBills = bills.filter((i) => i.source === "RECURRING");
-  const cardBills = bills.filter((i) => i.source === "CARD_INVOICE" || i.source === "LOAN");
+  const cardBills = bills.filter((i) => i.source === "CARD_INVOICE");
+  const loanBills = bills.filter((i) => i.source === "LOAN");
+  const loansInfo = loanTotals(loans.data);
   // One-off lines newest first, so the last one registered is on top (to pick up from the bank history).
   const oneOffBills = newestFirst(bills.filter((i) => i.source !== "RECURRING" && i.source !== "CARD_INVOICE" && i.source !== "LOAN"));
   // Extras and loans received: money in that is not part of "salary − bills".
@@ -387,7 +392,7 @@ export function MonthPage({ monthPath = "/mes" }) {
     onUnskip: (item) => action(item, "unskip", "Linha restaurada."),
     onDelete: setToDelete,
     onAddPurchase: (cardId) => setPurchaseForm({ open: true, cardId }),
-    onOpenSource: (item) => navigate(item.source === "CARD_INVOICE" ? "/configuracoes/cartoes" : "/configuracoes/emprestimos"),
+    onOpenSource: (item) => navigate(item.source === "CARD_INVOICE" ? "/configuracoes/cartoes" : "/dinheiro#emprestimos"),
   };
 
   let rowNumber = 0;
@@ -539,6 +544,22 @@ export function MonthPage({ monthPath = "/mes" }) {
             </Link>
           )}
 
+          {loansInfo.active.length > 0 && (
+            <Link to="/dinheiro#emprestimos" className="sheet flex items-center gap-3 px-4 py-3 transition-colors hover:bg-sunk">
+              <HandCoins className="size-5 shrink-0 text-muted" aria-hidden />
+              <span className="min-w-0 flex-1 text-[14px]">
+                Empréstimos: faltam <span className="num font-[600]">{formatBRL(loansInfo.remainingCents)}</span> em {loansInfo.active.length} {loansInfo.active.length === 1 ? "contrato" : "contratos"}
+                {loansInfo.monthlyCents > 0 && (
+                  <span className="text-muted">
+                    {" "}
+                    · parcela deste mês <span className="num">{formatBRL(loansInfo.monthlyCents)}</span>
+                  </span>
+                )}
+              </span>
+              <ChevronRight className="size-4 text-muted" aria-hidden />
+            </Link>
+          )}
+
           <WishList accounts={accounts.data} cards={cards.data} onExpenseSaved={refresh} />
 
           {month === currentMonth() && data?.month === month && (
@@ -655,8 +676,15 @@ export function MonthPage({ monthPath = "/mes" }) {
 
                       {cardBills.length > 0 && (
                         <>
-                          <SectionHead title="Cartões e empréstimos" aside={<GroupTotal items={cardBills} paid />} />
+                          <SectionHead title="Cartões" aside={<GroupTotal items={cardBills} paid />} />
                           <ul className="divide-y divide-rule stagger">{cardBills.map((item) => row(item))}</ul>
+                        </>
+                      )}
+
+                      {loanBills.length > 0 && (
+                        <>
+                          <SectionHead title="Empréstimos" aside={<GroupTotal items={loanBills} paid />} />
+                          <ul className="divide-y divide-rule stagger">{loanBills.map((item) => row(item))}</ul>
                         </>
                       )}
 

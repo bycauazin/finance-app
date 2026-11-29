@@ -1,5 +1,6 @@
 import {
   CreditCard,
+  HandCoins,
   Lock,
   Receipt,
   Repeat,
@@ -432,6 +433,7 @@ function OutMetrics({ summary }) {
           icon: Receipt,
           iconTone: "accent",
           label: "Contas do mês",
+          wide: true,
           value: formatBRL(e.plannedCents),
           hint: `${e.paidCount} de ${e.count} pagas`,
           help: "Tudo o que sai no mês: contas fixas, faturas dos cartões, empréstimos e saídas avulsas.",
@@ -445,10 +447,17 @@ function OutMetrics({ summary }) {
         },
         {
           icon: CreditCard,
-          label: "Cartões e empréstimos",
-          value: formatBRL(src.cards + src.loans),
-          hint: share(src.cards + src.loans),
-          help: "O valor das faturas dos cartões que vencem neste mês, mais as parcelas de empréstimos do mês.",
+          label: "Cartões",
+          value: formatBRL(src.cards),
+          hint: share(src.cards),
+          help: "O valor das faturas dos cartões que vencem neste mês.",
+        },
+        {
+          icon: HandCoins,
+          label: "Empréstimos",
+          value: formatBRL(src.loans),
+          hint: share(src.loans),
+          help: "As parcelas de empréstimos do mês. Empréstimo fica separado do cartão.",
         },
         {
           icon: ShoppingBag,
