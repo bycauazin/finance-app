@@ -125,7 +125,7 @@ function Hero() {
           {/* Mosaic: the computer and the phone at once, big enough to read what the app shows (also on phones). */}
           <div data-calm="box" className="relative mx-auto w-[78%] max-w-[720px] pb-8 sm:w-full animate-[fade-up_900ms_ease_500ms_backwards] sm:pb-10 lg:pb-0">
             <div className="float-a w-[88%]">
-              <BrowserFrame url="cacaubc.vercel.app/relatorios">
+              <BrowserFrame url="cacau.bycauazin.com.br/relatorios">
                 <DesktopReports />
               </BrowserFrame>
             </div>
@@ -348,7 +348,7 @@ function Showcase() {
           <div key={s.key} className="relative">
             {/* The computer only from tablets up: on a phone, the phone screen says it all. */}
             <div className="screen-in hidden sm:block sm:w-[92%] md:w-[84%]">
-              <BrowserFrame url={`cacaubc.vercel.app/${s.url}`}>
+              <BrowserFrame url={`cacau.bycauazin.com.br/${s.url}`}>
                 <Desk />
               </BrowserFrame>
             </div>

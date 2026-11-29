@@ -1,5 +1,9 @@
 # finance-app · estado atual
 
+## Domínio novo (2026-11-28)
+
+- Site agora em https://cacau.bycauazin.com.br (cacaubc.vercel.app e os antigos dão DEPLOYMENT_NOT_FOUND). Webhook do Telegram registrado em https://cacau.bycauazin.com.br/api/telegram/webhook (pending 0, sem erro). Textos da landing, telegram-setup, README e CONTEXT com o domínio novo. APP_ORIGIN na Vercel conferido pelo usuário (domínio novo).
+
 ## Publicado (2026-11-28) · entrada prevista (a receber)
 
 - Bug: entrada extra com data futura (13º em 18/12, lançado em 28/11) era gravada como recebida e somava no saldo na hora. Agora: data futura → linha PENDING "a receber" (Entrada rápida, formulário do mês e bot do Telegram); entra na previsão (summary.extras.plannedCents, balanceCents, "+ A receber"); o saldo só muda no "Recebi". Servidor recusa criar item pago com data futura (422 em paidAt). Saída rápida com data futura vira "a pagar". Empréstimo recebido e compra de desejo exigem data de hoje ou anterior.

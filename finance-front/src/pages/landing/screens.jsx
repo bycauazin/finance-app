@@ -35,7 +35,7 @@ export function Scaled({ width, height, className, children }) {
   );
 }
 
-export function BrowserFrame({ children, url = "cacaubc.vercel.app/mes", className }) {
+export function BrowserFrame({ children, url = "cacau.bycauazin.com.br/mes", className }) {
   return (
     <div className={cn("overflow-hidden rounded-sm border border-rule-strong bg-bg shadow-[0_40px_90px_-40px_rgba(0,0,0,.6)]", className)}>
       <div className="flex h-8 items-center gap-1.5 border-b border-rule bg-sunk px-3">

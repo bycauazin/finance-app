@@ -83,7 +83,7 @@ A configuração está em `vercel.json`. Em produção, as variáveis ficam no p
 |---|---|
 | `DATABASE_URL` | endereço **pooled** do Neon (o host tem `-pooler`) |
 | `AUTH_SECRET` | um segredo **novo**, diferente do de desenvolvimento |
-| `APP_ORIGIN` | o endereço do site, ex.: `https://finance-bycauazin.vercel.app` |
+| `APP_ORIGIN` | o endereço do site, ex.: `https://cacau.bycauazin.com.br` |
 | `MAIL_PROVIDER`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` | iguais aos do `.env` |
 | `SIGNUP_ENABLED` | `"false"` para fechar o cadastro público |
 

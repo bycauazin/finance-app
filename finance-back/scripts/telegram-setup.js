@@ -10,7 +10,7 @@
 // This script only talks to Telegram: it never hashes passwords or signs tokens, so the
 // server secret is not needed here (.env.production usually does not have it).
 process.env.AUTH_SECRET ??= "telegram-setup-does-not-use-the-auth-secret";
-process.env.APP_ORIGIN ??= "https://cacaubc.vercel.app";
+process.env.APP_ORIGIN ??= "https://cacau.bycauazin.com.br";
 const { env } = await import("../src/config/env.js");
 const { telegramApi } = await import("../src/services/telegram/telegramApi.js");
 

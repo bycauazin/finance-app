@@ -1,7 +1,7 @@
 # finance-app · contexto
 
 ## O que é
-Controle financeiro pessoal no formato da "planilha do mês": contas fixas e salário, faturas de cartão com parcelas, empréstimos, avulsos, saldos (disponível, reserva, investido, benefício) e relatórios. Bot do Telegram para lançar gastos e consultar. No ar em https://financebycauazin.vercel.app (Vercel publica a cada push na `main`).
+Controle financeiro pessoal no formato da "planilha do mês": contas fixas e salário, faturas de cartão com parcelas, empréstimos, avulsos, saldos (disponível, reserva, investido, benefício) e relatórios. Bot do Telegram para lançar gastos e consultar. No ar em https://cacau.bycauazin.com.br (Vercel publica a cada push na `main`).
 
 ## Tecnologias e estrutura
 - `finance-back/`: Node 24+, Express 5, Prisma 7, PostgreSQL (Neon em produção). Camadas: routes → forms (zod) → controllers → services → daos.
