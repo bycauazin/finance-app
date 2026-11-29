@@ -4,7 +4,7 @@
    ../landing-page/app/components/site-intro.module.css. */
 
 .intro {
-  --cacau: #b8865f;
+  --brand-word: #a5714c; /* CACAU and the "by": same as the dark theme */
   --intro-green: #c8f25a;
   --intro-ink: #f4ede0;
   position: fixed;
@@ -88,7 +88,7 @@
   align-items: center;
   height: 1.25em;
   /* Same wordmark as the app (.brand-word): DM Serif Display, uppercase, in cacau. */
-  color: var(--cacau);
+  color: var(--brand-word);
   font-family: "DM Serif Display", Georgia, serif;
   font-size: clamp(42px, 10vw, 80px);
   font-weight: 400;

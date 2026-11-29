@@ -70,7 +70,7 @@ export function Phone({ children, className }) {
 
 /** App icon (charcoal tile), e.g. the bot's avatar in the chat. */
 function MiniLogo() {
-  return <img src="/logo.svg?v=6" alt="" className="size-7 rounded-[8px]" />;
+  return <img src="/logo.svg?v=7" alt="" className="size-7 rounded-[8px]" />;
 }
 
 function Tick({ on }) {

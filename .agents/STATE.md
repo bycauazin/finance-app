@@ -1,5 +1,9 @@
 # finance-app · estado atual
 
+## Em andamento (2026-11-29) · cores do ícone · não commitado
+
+- public/logo.svg: contorno afinado para 80 e depois voltou a 150 (pedido do usuário). Regerados pwa-192, pwa-512, maskable (npm run icons) e apple-touch-icon 180 px (sharp). Depois: contorno creme #F2E9DC → branco #FFFFFF e fita #B8865F → #8B5A3C (mais escura), ícones regerados. Site com o mesmo padrão: logo-sticker.svg (contorno branco, fita #8B5A3C), logo-sticker-light.svg (contorno #8B5A3C, fita branca), favicon.svg (as duas versões pelo tema) e favicon.ico regerado; ?v= subiu para 7. README do front e comentário do Brand.jsx atualizados. Nome CACAU e "by" da assinatura em #8B5A3C no claro e #A5714C no escuro (--brand-word em index.css; --cacau da abertura em site-intro.css). Falta: commit quando o usuário pedir.
+
 ## Domínio novo (2026-11-28)
 
 - Site agora em https://cacau.bycauazin.com.br (cacaubc.vercel.app e os antigos dão DEPLOYMENT_NOT_FOUND). Webhook do Telegram registrado em https://cacau.bycauazin.com.br/api/telegram/webhook (pending 0, sem erro). Textos da landing, telegram-setup, README e CONTEXT com o domínio novo. APP_ORIGIN na Vercel conferido pelo usuário (domínio novo).

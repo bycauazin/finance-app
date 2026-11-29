@@ -47,6 +47,8 @@
   --highlight-soft: rgb(79 127 0 / 0.05);
   --focus-ring: rgb(79 127 0 / 0.3);
   --cacau: #694633;
+  /* CACAU wordmark: the logo ribbon brown (a lighter step in the dark theme) */
+  --brand-word: #8b5a3c;
   --leaf: #6f9a3e; /* decoration only (GrowthVine): the vivid green stays for money */
 
   --paid: #0f7a6e;
@@ -83,6 +85,7 @@
   --highlight-soft: rgb(200 242 90 / 0.06);
   --focus-ring: rgb(200 242 90 / 0.4);
   --cacau: #b8865f;
+  --brand-word: #a5714c; /* CACAU a step lighter than the ribbon #8b5a3c, to read on charcoal */
   --leaf: #89b978;
 
   --paid: #3cc9b0;
@@ -238,6 +241,9 @@
   }
   .brand-signature i {
     font-style: normal;
+  }
+  .brand-signature-by {
+    color: var(--brand-word, var(--cacau));
   }
 
   /* CACAU wordmark (chosen by the user on 2026-11-25): DM Serif Display, uppercase,
