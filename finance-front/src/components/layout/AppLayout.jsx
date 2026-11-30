@@ -235,8 +235,9 @@ function AppShell() {
         </ul>
       </nav>
       <HelpLauncher />
-      {/* The cursor trail of the landing, mouse only: no notes while tapping or typing on a phone; off inside dialogs. */}
-      <MoneyTrail solid mouseOnly />
+      {/* The cursor trail of the landing, mouse only: no notes while tapping or typing on a phone; off inside dialogs.
+          Hollow notes like the landing (only the sign-in page uses `solid`). */}
+      <MoneyTrail mouseOnly />
     </div>
   );
 }

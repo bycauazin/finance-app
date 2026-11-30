@@ -1,5 +1,9 @@
 # finance-app · estado atual
 
+## Publicado (2026-11-30) · notas do cursor vazias no app
+
+- O rastro de notas do cursor dentro do app (AppLayout) estava com MoneyTrail solid (notas com fundo opaco/branco). Agora sem solid: notas vazias como na landing; só a tela de login (AuthShell) mantém solid. Testes front 36 ok, build ok.
+
 ## Em andamento (2026-11-29) · cores do ícone · não commitado
 
 - public/logo.svg: contorno afinado para 80 e depois voltou a 150 (pedido do usuário). Regerados pwa-192, pwa-512, maskable (npm run icons) e apple-touch-icon 180 px (sharp). Depois: contorno creme #F2E9DC → branco #FFFFFF e fita #B8865F → #8B5A3C (mais escura), ícones regerados. Site com o mesmo padrão: logo-sticker.svg (contorno branco, fita #8B5A3C), logo-sticker-light.svg (contorno #8B5A3C, fita branca), favicon.svg (as duas versões pelo tema) e favicon.ico regerado; ?v= subiu para 7. README do front e comentário do Brand.jsx atualizados. Nome CACAU e "by" da assinatura em #8B5A3C no claro e #A5714C no escuro (--brand-word em index.css; --cacau da abertura em site-intro.css). Falta: commit quando o usuário pedir.
