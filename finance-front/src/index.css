@@ -1,7 +1,6 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource/major-mono-display/latin-400.css";
-@import "@fontsource/dm-serif-display/latin-400.css";
 @import "@fontsource-variable/bricolage-grotesque/index.css";
 @import "tailwindcss";
 
@@ -10,7 +9,7 @@
  * Made for the phone first, 60-30-10 color rule: charcoal #222222 (dark) or creme
  * (light) is the 60% base, the other one is the 30% of text and lines, green
  * is reserved for actions and highlights, and cacau brown #694633 is a small
- * detail (wordmark, eyebrows, a second title highlight, the "by" of <bycauazin/>). Money colors keep meaning
+ * detail (the seed, eyebrows, a second title highlight, the "by" of <bycauazin/>). Money colors keep meaning
  * outside that count: green = money in, confirmed · rose = alerts, negative ·
  * amber = saving / investing
  * Amounts are the protagonists (big, tabular); titles stay discreet.
@@ -47,8 +46,7 @@
   --highlight-soft: rgb(79 127 0 / 0.05);
   --focus-ring: rgb(79 127 0 / 0.3);
   --cacau: #694633;
-  /* CACAU wordmark: the logo ribbon brown (a lighter step in the dark theme) */
-  --brand-word: #8b5a3c;
+  --signature-by: #8b5a3c;
   --leaf: #6f9a3e; /* decoration only (GrowthVine): the vivid green stays for money */
 
   --paid: #0f7a6e;
@@ -85,7 +83,7 @@
   --highlight-soft: rgb(200 242 90 / 0.06);
   --focus-ring: rgb(200 242 90 / 0.4);
   --cacau: #b8865f;
-  --brand-word: #a5714c; /* CACAU a step lighter than the ribbon #8b5a3c, to read on charcoal */
+  --signature-by: #a5714c;
   --leaf: #89b978;
 
   --paid: #3cc9b0;
@@ -243,19 +241,30 @@
     font-style: normal;
   }
   .brand-signature-by {
-    color: var(--brand-word, var(--cacau));
+    color: var(--signature-by, var(--cacau));
   }
 
-  /* CACAU wordmark (chosen by the user on 2026-11-25): DM Serif Display, uppercase,
-     open tracking, in cacau brown. */
   .brand-word {
-    font-family: "DM Serif Display", Georgia, serif;
-    font-weight: 400;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.035em;
+    font-family: var(--font-sans);
+    font-weight: 840;
     font-size: 1.22em;
-    letter-spacing: 0.07em;
+    letter-spacing: -0.066em;
     line-height: 1;
-    text-transform: uppercase;
-    color: var(--brand-word, var(--cacau));
+    color: var(--ink);
+  }
+  .brand-word-on-dark {
+    color: var(--brand-creme);
+  }
+  .brand-word > svg {
+    flex: none;
+    width: 0.70em;
+    height: 0.74em;
+  }
+  .brand-word-last {
+    margin-inline-start: -0.07em;
   }
 
   /* Key figures: Geist, tight, semibold, aligned digits. */

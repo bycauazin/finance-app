@@ -372,7 +372,7 @@ export function ChatThread({ shown = CHAT.length, typing = false }) {
       <div className="flex items-center gap-2.5 border-b border-rule pt-1 pb-2.5">
         <MiniLogo />
         <div>
-          <p className="brand-word text-[12.5px]">Cacau</p>
+          <p className="leading-none"><BrandWord className="text-[12.5px]" /></p>
           <p className="text-[11px] text-paid">{typing ? "digitando…" : "bot · online"}</p>
         </div>
       </div>

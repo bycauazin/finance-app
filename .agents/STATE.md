@@ -1,5 +1,15 @@
 # finance-app · estado atual
 
+## Entrega (2026-12-03) · escrita CACAU e imagem de prévia
+
+- O usuário autorizou aplicar o lettering ao site inteiro, fazer commit e publicar em produção. O componente `BrandWord` atende os cabeçalhos públicos, a área autenticada, as telas de demonstração e a abertura. A prévia reaproveita o desenho do A com a semente.
+- Aplicada à prévia a opção B, “Marrom escuro”, escolhida pelo usuário. A semente forma a barra do segundo A, o U foi aproximado e a assinatura bycauazin ganhou peso. As pranchas editáveis estão em `finance-front/brand/`.
+- A composição mantém a logo oficial grande acima do nome e o fundo carvão com notas e grãos suaves. Os três gráficos usam cartões escuros e uma paleta sem marrom. As barras de gastos e a linha de saldo têm totais em reais, uma cédula com “R$” e uma pilha de moedas redesenhada. Os valores são fictícios e vêm da landing.
+- O usuário escolheu a frase da página inicial: “Seu dinheiro, organizado e sem planilha.” A prévia e os metadados usam a mesma frase, com “dinheiro” e “sem planilha.” em destaque na imagem.
+- `finance-front/public/og-image.png` (1200×630) gerada por código com `npm run og-image` (HTML e fontes embutidas, Chrome/Edge headless e sharp). Metadados Open Graph e Twitter no index.html. O service worker exclui a imagem do precache e do fallback de navegação.
+- Build, 36 testes e lint passaram com avisos preexistentes. PNG, metadados e service worker conferidos no build. A escrita com a semente apareceu no Chrome na página inicial, no login e na abertura.
+- A publicação é disparada pelo push na `main`. Conferir a imagem de prévia e o site no domínio de produção após o deploy.
+
 ## Publicado (2026-11-30) · notas do cursor vazias no app
 
 - O rastro de notas do cursor dentro do app (AppLayout) estava com MoneyTrail solid (notas com fundo opaco/branco). Agora sem solid: notas vazias como na landing; só a tela de login (AuthShell) mantém solid. Testes front 36 ok, build ok.

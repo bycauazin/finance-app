@@ -2,6 +2,8 @@
 
 [AppLayout.jsx](AppLayout.jsx) contém a navegação e a estrutura da área autenticada. [AuthShell.jsx](AuthShell.jsx) envolve as telas de autenticação. Os painéis usam os cantos e as cores de [index.css](../../index.css).
 
+[Brand.jsx](Brand.jsx) reúne o adesivo, a escrita CACAU e a assinatura. O desenho do A com a semente em [cacau-wordmark.js](cacau-wordmark.js) também é usado pelo [gerador da prévia](../../../scripts/make-og-image.mjs). [SiteIntro.jsx](SiteIntro.jsx) usa o mesmo componente para revelar uma letra por vez.
+
 O menu do avatar oferece **Ver demonstração** para contas reais e **Sair da demonstração** para contas fictícias. A troca de sessão usa [useOpenDemo.js](../../auth/useOpenDemo.js).
 
 Os testes do frontend estão descritos no [README da raiz](../../../../README.md#testes).

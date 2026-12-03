@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BrandMark, BrandSignature } from "./Brand";
+import { BrandMark, BrandSignature, BrandWord } from "./Brand";
 import "./site-intro.css";
 
 /**
@@ -11,9 +11,8 @@ import "./site-intro.css";
  */
 export const INTRO_KEY = "cacau-intro";
 
-// Each frame is the word at that moment; a new letter enters typed.
-const WORD = "Cacau";
-const FRAMES = WORD.split("").map((_, i) => [760 + i * 110, WORD.slice(0, i + 1)]);
+// Each frame reveals one more letter of the wordmark.
+const LETTER_TIMES = [760, 870, 980, 1090, 1200];
 const TYPE_AT = 620; // the logo moves up and the typing line appears
 const DONE_AT = 1500; // word complete: the signature comes in
 const LIFT_AT = 2500; // the curtain starts to lift (waits for the page load if it has not finished)
@@ -21,7 +20,7 @@ const LIFT_MS = 900; // same as the transition of .intro[data-phase="lift"]
 
 export function SiteIntro() {
   const [phase, setPhase] = useState("logo");
-  const [frame, setFrame] = useState(-1);
+  const [letterCount, setLetterCount] = useState(0);
   const [gone, setGone] = useState(() => document.documentElement.getAttribute("data-intro") !== "on");
 
   useEffect(() => {
@@ -36,7 +35,7 @@ export function SiteIntro() {
       if (lifted) return;
       lifted = true;
       timers.forEach(clearTimeout);
-      setFrame(FRAMES.length - 1);
+      setLetterCount(LETTER_TIMES.length);
       setPhase("lift");
       try {
         sessionStorage.setItem(INTRO_KEY, "1");
@@ -51,7 +50,7 @@ export function SiteIntro() {
     };
 
     at(TYPE_AT, () => setPhase("type"));
-    FRAMES.forEach(([ms], index) => at(ms, () => setFrame(index)));
+    LETTER_TIMES.forEach((ms, index) => at(ms, () => setLetterCount(index + 1)));
     at(DONE_AT, () => setPhase("done"));
     at(LIFT_AT, () => {
       if (document.readyState === "complete") lift();
@@ -74,8 +73,6 @@ export function SiteIntro() {
 
   if (gone) return null;
 
-  const text = frame >= 0 ? FRAMES[frame][1] : "";
-
   return (
     <div className="intro" data-phase={phase} aria-hidden="true">
       <span className="intro-corner">~/cacau</span>
@@ -84,11 +81,7 @@ export function SiteIntro() {
           <BrandMark onBrand className="intro-mark h-[132px]" />
         </div>
         <p className="intro-word">
-          {text.split("").map((ch, i) => (
-            <span key={i} className="intro-enter">
-              {ch}
-            </span>
-          ))}
+          <BrandWord onBrand className="intro-name" letterCount={letterCount} />
           <span className="intro-caret" />
         </p>
         <p className="intro-tagline">

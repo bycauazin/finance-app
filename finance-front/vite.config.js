@@ -33,8 +33,10 @@ const pwa = VitePWA({
   },
   workbox: {
     globPatterns: ["**/*.{js,css,html,woff2,svg,png,ico}"],
+    // The link preview image is for crawlers: not precached, and opening it goes to the network, not index.html.
+    globIgnores: ["**/og-image.png"],
     navigateFallback: "/index.html",
-    navigateFallbackDenylist: [/^\/api(?:\/|$)/],
+    navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/og-image\.png$/],
     cleanupOutdatedCaches: true,
     runtimeCaching: [{ urlPattern: ({ url }) => url.pathname.startsWith("/api/"), handler: "NetworkOnly" }],
   },

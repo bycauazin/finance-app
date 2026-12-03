@@ -4,7 +4,7 @@
    ../landing-page/app/components/site-intro.module.css. */
 
 .intro {
-  --brand-word: #a5714c; /* CACAU and the "by": same as the dark theme */
+  --signature-by: #a5714c;
   --intro-green: #c8f25a;
   --intro-ink: #f4ede0;
   position: fixed;
@@ -87,25 +87,14 @@
   display: flex;
   align-items: center;
   height: 1.25em;
-  /* Same wordmark as the app (.brand-word): DM Serif Display, uppercase, in cacau. */
-  color: var(--brand-word);
-  font-family: "DM Serif Display", Georgia, serif;
   font-size: clamp(42px, 10vw, 80px);
-  font-weight: 400;
   line-height: 1;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  white-space: pre;
   opacity: 0;
   transition: opacity 0.3s ease;
 }
 
-.intro-word > span {
-  display: inline-block;
-}
-
-.intro-enter {
-  animation: intro-enter 0.24s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+.intro-name {
+  font-size: inherit;
 }
 
 .intro-caret {
@@ -194,11 +183,6 @@
 
 @keyframes intro-mark-in {
   from { opacity: 0; transform: scale(0.45) rotate(-110deg); filter: blur(10px); }
-  to { opacity: 1; transform: none; filter: none; }
-}
-
-@keyframes intro-enter {
-  from { opacity: 0; transform: translateY(0.32em); filter: blur(3px); }
   to { opacity: 1; transform: none; filter: none; }
 }
 

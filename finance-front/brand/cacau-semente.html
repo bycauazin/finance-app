@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cacau · semente no A</title>
+  <style>
+    @font-face {
+      font-family: Geist;
+      src: url("../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2");
+      font-weight: 100 900;
+    }
+    :root { --paper: #f4ede0; --ink: #222222; --leaf: #a8c86f; }
+    * { box-sizing: border-box; margin: 0; }
+    body { font-family: Geist, sans-serif; background: var(--paper); color: var(--ink); }
+    main { max-width: 1200px; padding: 35px 48px 38px; margin: 0 auto; }
+    h1 { font-size: 36px; line-height: 1.12; letter-spacing: -0.045em; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
+    figure { min-width: 0; padding: 8px; border: 1px solid #d8ccba; border-radius: 10px; }
+    .sample { height: 148px; display: grid; place-items: center; border-radius: 5px; background: var(--ink); color: var(--paper); }
+    figcaption { display: flex; gap: 10px; align-items: center; min-height: 34px; padding: 8px 8px 0; font-size: 17px; font-weight: 610; }
+    .number { min-width: 15px; font-size: 13px; font-weight: 750; color: #624731; }
+    .motifs { position: absolute; inset: 0 auto auto 0; width: 0; height: 0; overflow: hidden; }
+    .wordmark { display: flex; align-items: baseline; gap: 2px; font-size: clamp(56px, 10vw, 76px); line-height: 1;
+      font-weight: 840; letter-spacing: -0.066em; --seed: #b98560; --crease: #593923; }
+    .letter { width: .70em; height: .74em; flex: none; }
+    .dark-seed { --seed: #955d40; --crease: #f0c198; }
+    .suffix { align-self: center; flex: none; width: .67em; height: .76em; margin-inline-start: .12em; }
+    .accent { width: .46em; height: .58em; }
+    .pod { width: .76em; height: .82em; }
+    .terminal { width: 1.12em; height: .84em; }
+    @media (max-width: 720px) {
+      main { padding: 22px 16px 24px; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <svg class="motifs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="a-semente" viewBox="0 0 50 53">
+        <path d="M0 53 19 2H31L50 53H39L25 14 11 53Z" fill="currentColor"/>
+        <path d="M11 39C17 30 31 28 39 35C32 44 20 47 11 39Z" fill="var(--seed)"/>
+        <path d="M15 39C22 39 28 34 35 35" fill="none" stroke="var(--crease)" stroke-width="1.35" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="amendoa" viewBox="0 0 40 50">
+        <path d="M12 42C2 34 8 19 19 15C25 12 33 14 35 16C38 24 34 36 24 41C20 44 16 44 12 42Z" fill="#b98560"/>
+        <path d="M13 38C16 30 27 27 30 18" fill="none" stroke="#6a432d" stroke-width="2" stroke-linecap="round"/>
+        <path d="M24 16C24 9 28 5 37 3C38 11 32 15 24 16Z" fill="var(--leaf)"/>
+      </symbol>
+      <symbol id="fruto" viewBox="0 0 60 68">
+        <path d="M29 23C30 17 31 11 35 7" fill="none" stroke="#a8c86f" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M31 17C34 7 45 4 55 7C50 15 42 19 31 17Z" fill="var(--leaf)"/>
+        <path d="M35 22C47 24 48 37 41 48C36 56 28 60 18 64C17 57 10 52 10 42C10 29 22 19 35 22Z" fill="#b67d54"/>
+        <path d="M29 25C18 33 15 48 18 60M36 25C34 37 26 52 19 61M40 28C42 39 35 51 27 55" fill="none" stroke="#6f432b" stroke-width="2" stroke-linecap="round"/>
+        <path d="M25 27C21 29 17 34 16 39" fill="none" stroke="#dcad85" stroke-width="1.6" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="fruto-contorno" viewBox="0 0 60 68">
+        <path d="M28 23C29 18 29 12 34 8M31 17C36 7 46 5 54 8C48 18 39 20 31 17Z" fill="none" stroke="#a8c86f" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M34 24C46 27 46 39 39 49C34 57 27 60 18 64C16 57 10 52 11 42C12 30 23 21 34 24ZM30 27C20 34 16 47 18 61M36 28C36 38 27 54 20 61"
+          fill="none" stroke="#ce9d75" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+    </defs>
+  </svg>
+  <main>
+    <h1>Cacau · semente no A</h1>
+    <div class="grid">
+      <figure>
+        <div class="sample">
+          <div class="wordmark" role="img" aria-label="CACAU com semente marrom na barra do segundo A">
+            CAC<svg class="letter" aria-hidden="true"><use href="#a-semente"/></svg>U
+          </div>
+        </div>
+        <figcaption><span class="number">A</span> Semente marrom</figcaption>
+      </figure>
+      <figure>
+        <div class="sample">
+          <div class="wordmark dark-seed" role="img" aria-label="CACAU com semente em marrom escuro">
+            CAC<svg class="letter" aria-hidden="true"><use href="#a-semente"/></svg>U
+          </div>
+        </div>
+        <figcaption><span class="number">B</span> Marrom escuro</figcaption>
+      </figure>
+      <figure>
+        <div class="sample">
+          <div class="wordmark" role="img" aria-label="CACAU com semente no A e uma amêndoa com folha no final">
+            CAC<svg class="letter" aria-hidden="true"><use href="#a-semente"/></svg>U
+            <svg class="suffix accent" aria-hidden="true"><use href="#amendoa"/></svg>
+          </div>
+        </div>
+        <figcaption><span class="number">C</span> Amêndoa com folha</figcaption>
+      </figure>
+      <figure>
+        <div class="sample">
+          <div class="wordmark" role="img" aria-label="CACAU com semente no A e um fruto de cacau com folha no final">
+            CAC<svg class="letter" aria-hidden="true"><use href="#a-semente"/></svg>U
+            <svg class="suffix pod" aria-hidden="true"><use href="#fruto"/></svg>
+          </div>
+        </div>
+        <figcaption><span class="number">D</span> Fruto com folha</figcaption>
+      </figure>
+      <figure>
+        <div class="sample">
+          <div class="wordmark" role="img" aria-label="CACAU com um fruto pendurado num ramo que sai do U">
+            CAC<svg class="letter" aria-hidden="true"><use href="#a-semente"/></svg>
+            <svg class="terminal" viewBox="0 0 85 64" aria-hidden="true">
+              <path d="M2 7H13V37C13 45 17 50 25 50C33 50 37 45 37 37V7H48V37C48 52 39 60 25 60C11 60 2 52 2 37Z" fill="currentColor"/>
+              <path d="M43 9C51 7 57 7 66 6" fill="none" stroke="#a8c86f" stroke-width="2.6" stroke-linecap="round"/>
+              <use href="#fruto" x="43" y="0" width="40" height="47"/>
+            </svg>
+          </div>
+        </div>
+        <figcaption><span class="number">E</span> Fruto ligado ao U</figcaption>
+      </figure>
+      <figure>
+        <div class="sample">
+          <div class="wordmark dark-seed" role="img" aria-label="CACAU com semente escura no A e contorno de um fruto no final">
+            CAC<svg class="letter" aria-hidden="true"><use href="#a-semente"/></svg>U
+            <svg class="suffix pod" aria-hidden="true"><use href="#fruto-contorno"/></svg>
+          </div>
+        </div>
+        <figcaption><span class="number">F</span> Fruto em traço</figcaption>
+      </figure>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cacau · estudos de lettering</title>
+  <style>
+    @font-face {
+      font-family: Geist;
+      src: url("../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2");
+      font-weight: 100 900;
+    }
+    @font-face {
+      font-family: Bricolage;
+      src: url("../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-standard-normal.woff2");
+      font-weight: 200 800;
+      font-stretch: 75% 100%;
+    }
+    @font-face {
+      font-family: "DM Serif";
+      src: url("../node_modules/@fontsource/dm-serif-display/files/dm-serif-display-latin-400-normal.woff2");
+    }
+    @font-face {
+      font-family: "DM Serif";
+      src: url("../node_modules/@fontsource/dm-serif-display/files/dm-serif-display-latin-400-italic.woff2");
+      font-style: italic;
+    }
+
+    :root { --paper: #f4ede0; --ink: #222222; --lime: #c8f25a; --sage: #a6c988; --bronze: #d4a27c; }
+    * { box-sizing: border-box; margin: 0; }
+    body { font-family: Geist, sans-serif; background: var(--paper); color: var(--ink); }
+    main { max-width: 1200px; padding: 35px 48px 39px; margin: 0 auto; }
+    h1 { font-size: 36px; line-height: 1.12; letter-spacing: -0.045em; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
+    figure { min-width: 0; padding: 8px; border: 1px solid #d8ccba; border-radius: 10px; }
+    .sample { height: 144px; display: grid; place-items: center; border-radius: 5px; background: var(--ink); color: var(--paper); }
+    figcaption { display: flex; gap: 10px; align-items: center; min-height: 34px; padding: 8px 8px 0; font-size: 17px; font-weight: 610; }
+    .number { font-size: 13px; font-weight: 700; color: #624731; font-variant-numeric: tabular-nums; }
+    .name { display: inline-block; line-height: 1; white-space: nowrap; }
+    .serif { font-family: "DM Serif", Georgia, serif; }
+
+    .folha { font-size: 76px; }
+    .folha .last { position: relative; color: var(--lime); }
+    .folha svg { position: absolute; width: 34px; height: 26px; left: 24px; bottom: 46px; }
+
+    .dois-tons { font-family: Bricolage, sans-serif; font-size: 91px; font-weight: 800; letter-spacing: -0.045em; }
+    .dois-tons span { color: var(--sage); }
+
+    .semente { display: flex; gap: 2px; align-items: baseline; font-weight: 840; font-size: 69px; letter-spacing: -0.065em; }
+    .semente svg { width: 48px; height: 51px; }
+
+    .raiz { position: relative; font-size: 78px; font-style: italic; letter-spacing: -0.035em; padding: 0 14px 10px 0; }
+    .raiz .last { color: var(--bronze); }
+    .raiz svg { position: absolute; width: 91px; height: 27px; right: 7px; bottom: 2px; }
+
+    .inclinado { font-family: Bricolage, sans-serif; font-size: 84px; font-weight: 800; font-stretch: 88%;
+      letter-spacing: -0.045em; transform: skewX(-12deg); color: var(--lime); }
+
+    .bloco { width: min(274px, 91%); }
+    .contorno { font-family: Bricolage, sans-serif; font-size: 72px; font-weight: 790; letter-spacing: 0.011em; }
+    .contorno span { color: transparent; -webkit-text-stroke: 1.4px var(--paper); }
+    .contorno span:last-child { -webkit-text-stroke-color: var(--lime); }
+    .continuo { width: min(278px, 91%); }
+
+    @media (max-width: 720px) {
+      main { padding: 22px 16px 24px; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Cacau · estudos de lettering</h1>
+    <div class="grid">
+      <figure>
+        <div class="sample">
+          <div class="name serif folha">Caca<span class="last">u<svg viewBox="0 0 34 26" aria-hidden="true">
+            <path d="M3 24C9 15 18 10 27 6" fill="none" stroke="#c8f25a" stroke-width="3" stroke-linecap="round"/>
+            <path d="M10 18C10 7 22 2 33 2C30 11 22 18 10 18Z" fill="#c8f25a"/>
+            <path d="M14 15C19 11 24 7 29 5" fill="none" stroke="#61812b" stroke-width="1.2" stroke-linecap="round"/>
+          </svg></span></div>
+        </div>
+        <figcaption><span class="number">01</span> Folha no u</figcaption>
+      </figure>
+      <figure>
+        <div class="sample"><div class="name dois-tons"><span>ca</span>cau</div></div>
+        <figcaption><span class="number">02</span> Dois tons</figcaption>
+      </figure>
+      <figure>
+        <div class="sample">
+          <div class="name semente" role="img" aria-label="CACAU com uma semente na barra do segundo A">
+            CAC<svg viewBox="0 0 50 53" aria-hidden="true">
+              <path d="M0 53 19 2H31L50 53H39L25 14 11 53Z" fill="#f4ede0"/>
+              <path d="M11 39C17 30 31 28 39 35C32 44 20 47 11 39Z" fill="#c8f25a"/>
+              <path d="M15 39C22 39 28 34 35 35" fill="none" stroke="#61812b" stroke-width="1.25" stroke-linecap="round"/>
+            </svg>U
+          </div>
+        </div>
+        <figcaption><span class="number">03</span> Semente no A</figcaption>
+      </figure>
+      <figure>
+        <div class="sample">
+          <div class="name serif raiz">Caca<span class="last">u</span>
+            <svg viewBox="0 0 95 29" fill="none" stroke="#d4a27c" stroke-linecap="round" aria-hidden="true">
+              <path d="M91 2C78 25 58 13 44 15C26 17 14 18 4 12" stroke-width="2.6"/>
+              <path d="M52 15C44 15 39 21 32 23M65 17C59 18 56 23 52 26" stroke-width="1.2"/>
+            </svg>
+          </div>
+        </div>
+        <figcaption><span class="number">04</span> Raiz</figcaption>
+      </figure>
+      <figure>
+        <div class="sample"><div class="name inclinado">Cacau</div></div>
+        <figcaption><span class="number">05</span> Inclinado</figcaption>
+      </figure>
+      <figure>
+        <div class="sample">
+          <svg class="bloco" viewBox="0 0 276 62" role="img" aria-label="CACAU em letras geométricas">
+            <g fill="none" stroke="#f4ede0" stroke-width="10" stroke-linejoin="bevel">
+              <path d="M46 9H15L7 17V45L15 53H46M60 54L77 9H87L104 54M67 38H97"/>
+              <path d="M156 9H125L117 17V45L125 53H156M170 54L187 9H197L214 54M177 38H207"/>
+              <path d="M227 7V44L236 53H258L267 44V7"/>
+            </g>
+            <path d="M32 4H48L43 14H32ZM142 4H158L153 14H142Z" fill="#a6c988"/>
+          </svg>
+        </div>
+        <figcaption><span class="number">06</span> Bloco recortado</figcaption>
+      </figure>
+      <figure>
+        <div class="sample"><div class="name contorno">C<span>ACA</span><span>U</span></div></div>
+        <figcaption><span class="number">07</span> Contorno</figcaption>
+      </figure>
+      <figure>
+        <div class="sample">
+          <svg class="continuo" viewBox="0 0 274 101" role="img" aria-label="Cacau em traço cursivo contínuo">
+            <path d="M63 31C61 19 49 15 37 19C17 25 7 45 13 64C19 84 39 87 54 75L63 67
+              C58 71 61 45 79 44C87 43 94 48 96 55L100 44 93 71C89 85 104 79 115 69
+              C110 56 126 41 139 44C146 45 148 49 149 53M115 69C117 82 136 84 153 68
+              C149 60 162 44 175 44C184 44 189 48 191 55L196 44 189 72C186 84 199 80 209 68
+              L216 45M209 68C206 79 213 84 224 78C236 73 242 58 247 44L240 70C236 84 250 80 263 65"
+              fill="none" stroke="#c8f25a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <figcaption><span class="number">08</span> Traço contínuo</figcaption>
+      </figure>
+    </div>
+  </main>
+</body>
+</html>

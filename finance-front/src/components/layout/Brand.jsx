@@ -1,5 +1,6 @@
 import SproutIcon from "@/components/ui/SproutIcon";
 import { cn } from "@/lib/cn";
+import { SEED_A } from "./cacau-wordmark";
 
 /**
  * The official bycauazin sticker logo (spiral ribbon) in Cacau colors: white outline and
@@ -22,7 +23,7 @@ export function BrandMark({ onBrand = false, className }) {
   );
 }
 
-/** Signature chosen on 2026-11-25 for every project: <bycauazin/> in Major Mono Display, "by" in the CACAU brown (--brand-word). */
+/** Signature in Major Mono Display with the “by” in the ribbon brown. */
 export function BrandSignature({ className }) {
   return (
     <b className={cn("brand-signature", className)}>
@@ -32,9 +33,21 @@ export function BrandSignature({ className }) {
   );
 }
 
-/** CACAU in the wordmark font (.brand-word in index.css: DM Serif Display), in the logo ribbon brown #8B5A3C (--brand-word; #A5714C on dark). */
-export function BrandWord({ className }) {
-  return <span className={cn("brand-word", className)}>Cacau</span>;
+/** Uppercase lettering with a seed as the second A's crossbar. */
+export function BrandWord({ className, onBrand = false, letterCount = 5 }) {
+  return (
+    <span className={cn("brand-word", onBrand && "brand-word-on-dark", className)} role="img" aria-label="Cacau">
+      {"CAC".slice(0, letterCount)}
+      {letterCount >= 4 && (
+        <svg viewBox={SEED_A.viewBox} aria-hidden="true">
+          <path d={SEED_A.letter} fill="currentColor" />
+          <path d={SEED_A.seed} fill={SEED_A.seedColor} />
+          <path d={SEED_A.crease} fill="none" stroke={SEED_A.creaseColor} strokeWidth="1.35" strokeLinecap="round" />
+        </svg>
+      )}
+      {letterCount >= 5 && <span className="brand-word-last">U</span>}
+    </span>
+  );
 }
 
 /** The slogan that ties the name to the idea: cacau is a seed, money grows when you plant it. */
@@ -53,7 +66,7 @@ export function BrandSlogan({ className }) {
 export function Brand({ className, signature = true, onBrand = false, slogan = false }) {
   const word = (
     <>
-      <BrandWord className="text-[17px]" />
+      <BrandWord onBrand={onBrand} className="text-[17px]" />
       {signature && <BrandSignature className="hidden text-[11px] text-faint sm:inline" />}
     </>
   );

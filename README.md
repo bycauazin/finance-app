@@ -13,6 +13,8 @@ Tudo em **JavaScript**. Decisões técnicas e regras contábeis: [docs/ARCHITECT
 
 Em [docs/README.md](docs/README.md) está o mapa da documentação. A [prévia interativa do Início em desenvolvimento](finance-front/README.md#prévia-do-início) usa a conta de demonstração do Cacau.
 
+O [README do frontend](finance-front/README.md#prévia-de-link-ogimage) explica como gerar a imagem que acompanha o link do Cacau.
+
 Os [estilos compartilhados do frontend](finance-front/src/README.md) definem cantos de 4 px para painéis e controles retangulares.
 
 O botão **Ver demonstração** aparece na página de apresentação, no login e, para contas reais, no menu do avatar. Abrir a demonstração troca a sessão atual por uma conta fictícia temporária.
