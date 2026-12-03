@@ -1,6 +1,25 @@
 # Cacau · bycauazin
 
-Controle financeiro pessoal no formato da planilha do mês: contas fixas e salário, faturas de cartão com compras parceladas, parcelas de empréstimo, avulsos e extras, cada um com pago/não pago. Mais saldos (disponível, reserva, investido, benefício) e relatórios com previsão.
+[![Cacau: controle financeiro](https://cacau.bycauazin.com.br/og-image.png)](https://cacau.bycauazin.com.br)
+
+**[Abrir o app](https://cacau.bycauazin.com.br)** (tem conta de demonstração)
+
+Comecei o Cacau porque a minha planilha do mês, com faturas parceladas, empréstimos e reserva, estava ficando impossível de manter. Hoje é o que eu e algumas pessoas próximas usamos todo mês: contas fixas e salário, cartões com cada parcela na fatura certa, empréstimos, saldos e relatórios com previsão. Para anotar um gasto, mando uma mensagem para o bot no Telegram.
+
+## Por dentro
+
+- Dinheiro guardado em **centavos inteiros**, para nunca dar erro de arredondamento.
+- Todo cálculo fica no backend, numa API em camadas (rotas → validação com Zod → controllers → services → DAOs), e toda consulta é filtrada pelo usuário.
+- Cada mudança de dinheiro entra num histórico que dá para desfazer.
+- O bot entende as mensagens por regras; a IA (Gemini) só entra quando as regras não dão conta.
+
+Testes com Vitest, unitários e de integração.
+
+## Como foi feito
+
+Fiz com a ajuda de agentes de IA (Claude Code e Codex): eu decido o que construir e como, e eles me ajudam a escrever. As pastas `.agents/`, `AGENTS.md` e `CLAUDE.md` são a memória que os dois compartilham.
+
+## Estrutura
 
 ```
 finance-app/
