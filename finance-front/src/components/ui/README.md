@@ -12,6 +12,6 @@
 
 [Toast.jsx](Toast.jsx) também mostra "Atualizado" depois que o app instalado recarrega numa versão nova ([pwa.js](../../lib/pwa.js)).
 
-Os testes do frontend estão descritos no [README da raiz](../../../../README.md#testes).
+Os testes do frontend estão descritos no [guia de desenvolvimento](../../../../docs/DESENVOLVIMENTO.md#testes).
 
 No celular, o `Dialog` vira uma folha presa ao fundo que acompanha o teclado: ela sobe pela altura coberta (`--kb`) e cabe na área visível (`--vvh`), calculadas pelo `visualViewport`. Os campos ficam com 16 px no celular (regra em index.css) para o iPhone não dar zoom, e a página de trás não rola enquanto a janela está aberta.

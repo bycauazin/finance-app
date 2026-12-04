@@ -5,4 +5,4 @@
 
 Âncoras: `/dinheiro#dividas` e `/dinheiro#emprestimos` abrem a aba e rolam até o bloco.
 
-Os testes do frontend estão descritos no [README da raiz](../../../../README.md#testes).
+Os testes do frontend estão descritos no [guia de desenvolvimento](../../../../docs/DESENVOLVIMENTO.md#testes).

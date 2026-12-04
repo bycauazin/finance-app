@@ -8,4 +8,4 @@ A página de apresentação e o login usam o [botão compartilhado](../component
 
 As seções da apresentação e do contato levam `data-rail` para a [barra lateral de seções](../components/ui/SectionRail.jsx). Ao criar uma seção nova, dê a ela um nome e um ícone.
 
-Os testes do frontend estão descritos no [README da raiz](../../../README.md#testes).
+Os testes do frontend estão descritos no [guia de desenvolvimento](../../../docs/DESENVOLVIMENTO.md#testes).

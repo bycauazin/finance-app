@@ -6,6 +6,6 @@
 
 O menu do avatar oferece **Ver demonstração** para contas reais e **Sair da demonstração** para contas fictícias. A troca de sessão usa [useOpenDemo.js](../../auth/useOpenDemo.js).
 
-Os testes do frontend estão descritos no [README da raiz](../../../../README.md#testes).
+Os testes do frontend estão descritos no [guia de desenvolvimento](../../../../docs/DESENVOLVIMENTO.md#testes).
 
 [LoadingScreen.jsx](LoadingScreen.jsx) é a tela de carregamento (logo no anel verde e três sementes). Os estilos `.boot-*` ficam no `<style>` do [index.html](../../../index.html), junto com uma cópia estática que aparece antes do JavaScript. Para ver a tela parada, abra qualquer página com `?carregando` (ex.: `/login?carregando`). [Brand.jsx](Brand.jsx) também tem o slogan "Plante hoje, colha amanhã." (`SLOGAN`, `BrandSlogan`), mostrado embaixo do nome no cabeçalho do app (`<Brand slogan />`) e no início da landing. [SiteIntro.jsx](SiteIntro.jsx) é a abertura animada e [Brand.jsx](Brand.jsx) traz a logo, o nome CACAU e a assinatura.
